@@ -48,7 +48,7 @@ class Handler(BaseRequestHandler):
 def client(location, action, value, store):
     with socket.socket(socket.AF_UNIX) as connection:
         connection.settimeout(45)
-        connection.connect(location)
+        connection.connect(os.fspath(location))
         send(connection, [action, value, str(store.resolve())])
         return message(connection)
 
