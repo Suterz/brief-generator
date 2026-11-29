@@ -143,16 +143,23 @@ def stated_percentages(text):
                "valid": bool(received) and returned * 100 / received == stated}
 
 
-def cite_measured_values(text, evidence):
+def cite_measured_values(text, evidence, *, available=None):
     """Narrow literal corroboration for quantities, independent of model approval."""
     from fractions import Fraction
 
     pattern = r"(?<![\d.])(\d+(?:\.\d+)?)\s*(kWh|MWh|Wh|kW|MW|W)\b"
-    actual = {(Fraction(number), unit) for number, unit in re.findall(pattern, text)}
-    supported = {(Fraction(number), unit) for source in evidence
-                 for number, unit in re.findall(pattern, source)}
+    def quantities(body):
+        return {(Fraction(number), unit) for number, unit in re.findall(pattern, body)}
+
+    actual = quantities(text)
+    supported = set().union(*(quantities(source) for source in evidence))
     if missing := actual - supported:
-        raise ValueError("cited evidence does not contain " + ", ".join(f"{n} {u}" for n, u in sorted(missing)))
+        details = []
+        for number, unit in sorted(missing):
+            matches = [key for key, source in (available or {}).items() if (number, unit) in quantities(source)]
+            hint = f" (candidate origins: {', '.join(matches)})" if matches else ""
+            details.append(f"{number} {unit}{hint}")
+        raise ValueError("cited evidence does not contain " + ", ".join(details))
 
 
 def verify_teaching_order(ordered, facts):
@@ -215,7 +222,9 @@ def check_brief(request, pack, brief):
             if not computation["valid"]:
                 raise ValueError(f"{row['id']}: displayed arithmetic would be false: {computation['text']}")
         try:
-            cite_measured_values(row["proposition"], [origins[entry] for entry in row["evidence_ids"] if entry in origins])
+            cite_measured_values(row["proposition"],
+                                [origins[entry] for entry in row["evidence_ids"] if entry in origins],
+                                available=origins)
         except ValueError as error:
             raise ValueError(f"{row['id']}: {error}") from error
     ordered = [content["introduction"], *content["steps"], content["conclusion"]]

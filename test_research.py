@@ -16,6 +16,9 @@ class ResearchControls(unittest.TestCase):
             cite_measured_values(claim, ["Efficiency divides returned energy by input."])
         with self.assertRaisesRegex(ValueError, "100 kWh"):
             cite_measured_values(claim, ["The device is rated at 100 kW."])
+        with self.assertRaisesRegex(ValueError, "candidate origins: hypothetical-cycle"):
+            cite_measured_values(claim, ["The device is rated at 100 kW."],
+                                 available={"hypothetical-cycle": "The device takes in 100 kWh."})
         cite_measured_values(claim, ["This hypothetical device takes in 100 kWh."])
 
     def test_numbered_steps_bind_example_and_glossary_to_same_text(self):
