@@ -373,6 +373,17 @@ def repair_explanation_refs(content, packet, call, revision):
     origins.update({key: row["text"] for key, row in material.items()})
     facts = index(content["facts"])
     derivations = index(content["derivations"])
+    example = content["example"]
+    example_prose = " ".join(example[key] for key in ("scenario", "assumptions", "result", "limits"))
+    candidate_example = {"facts": [{"id": "worked-example", "proposition": example_prose,
+                                   "scope": "Worked example; preserve stated conditions and caller status",
+                                   "evidence_ids": example["origin"]}]}
+
+    def example_call(name, skill, data, schema, tokens):
+        return call(f"example-{name}", skill, data, schema, tokens)
+
+    corrected_example = repair_measurement_refs(candidate_example, packet, example_call, revision, pairwise=True)
+    example = {**example, "origin": corrected_example["facts"][0]["evidence_ids"]}
     ordered = [content["introduction"], *content["steps"], content["conclusion"]]
     example_steps = set(content["example"]["steps"])
     requirements = list(dict.fromkeys(
@@ -383,7 +394,7 @@ def repair_explanation_refs(content, packet, call, revision):
         return set().union(*(measured_values(origins[key]) for ref in fact["evidence_ids"]
                             for key in derivations.get(ref, {}).get("operands", [ref]) if key in origins))
 
-    for key in content["example"]["origin"]:
+    for key in example["origin"]:
         earlier = set().union(*(fact_values(fact) for fact in facts.values()))
         if key not in material or not measured_values(origins[key])-earlier:
             continue
@@ -412,7 +423,7 @@ def repair_explanation_refs(content, packet, call, revision):
     updated = [{**step, "fact_ids": list(dict.fromkeys([
         *step["fact_ids"], *(key for key, decision in checked.get(step["id"], {}).items()
                             if decision == "supports_measurement")]))} for step in ordered]
-    return {**content, "facts": list(facts.values()), "introduction": updated[0],
+    return {**content, "example": example, "facts": list(facts.values()), "introduction": updated[0],
             "steps": updated[1:-1], "conclusion": updated[-1]}
 
 

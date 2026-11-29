@@ -27,7 +27,9 @@ class ResearchControls(unittest.TestCase):
         detail = {"id": "intro", "explanation": "The larger pump drew 16 W.", "fact_ids": ["principle"]}
         content = {"introduction": detail, "steps": [], "conclusion": {"id": "end", "explanation": "Compare it.",
                                                      "fact_ids": ["principle"]},
-                   "example": {"origin": ["trial"], "steps": ["intro"]}, "derivations": [],
+                   "example": {"origin": ["trial"], "steps": ["intro"], "scenario": "Compare the trial.",
+                               "assumptions": "Same boundary", "result": "More power", "limits": "One trial"},
+                   "derivations": [],
                    "facts": [{"id": "principle", "proposition": "The trials compare power.", "requirements": ["test"],
                               "evidence_ids": ["principle-source"]}]}
         packet = {"request": {"material": [{"id": "trial", "status": "hypothetical",
