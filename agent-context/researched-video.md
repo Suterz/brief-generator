@@ -1,5 +1,18 @@
 # Researched video
 
+## 2026-11-29 — Matched attribution experiments
+
+| Failure and earliest cause | Prediction and experiment | Result and decision |
+| --- | --- | --- |
+| Battery measurement cited a definition; a whole-brief rewrite repeated the error. | Restrict repair to admissible citation IDs; compare on the same draft and on a pump trial. | List selection v7 returned no additions on both valid repairs (0/2); neither negative escaped. Keep as a comparator. |
+| v7 treated a valid source as unusable even when its text exactly matched the pump claim. | Require one verdict per candidate; distinguish measurement provenance from support for the whole inference. | v8 fixed both valid cases (2/2) without changing prose. It left both negatives failing: same value in the wrong conditions and no source for the value. Keep v8 staged while running full-path tests. |
+| Shadow v2 selected the observation without the apparatus. | Ask for complementary setup, mechanism and result excerpts from identical candidates. | v3 recovered the setup and retained the result, but the causal sentence was not in either arm's candidate list. |
+| Shadow's causal sentence was inside a long paragraph, beyond its line-based retrieval window. | Add sentence-start windows and require literal offsets. Recheck on the existing storage document. | Candidate coverage for the three shadow anchors increased from 2/3 to 3/3. The storage definition stayed available; the separate initial-state clause remained absent in both arms. This measures availability to the selector; run the matched selection and live authoring afterward. |
+
+Workstation evidence: `~/ai/autonomous-daily/researched-video/attribution-controls/`
+and `attribution-pairwise-controls/`. These are development controls, separate
+from the reserved request and the five-brief pilot.
+
 ## 2026-11-29 — Attribution repair instead of whole-brief regeneration
 
 - The battery critic treated explicitly hypothetical caller measurements as
