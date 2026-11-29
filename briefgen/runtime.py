@@ -70,6 +70,7 @@ class Calls:
         self.identity = None
 
     def __call__(self, name, skill, packet, schema, tokens=1800):
+        started = time.monotonic()
         if self.identity is None:
             self.identity = {"runtime_sha256": sha(self.runtime), "weights_sha256": sha(self.weights)}
         config = {"temperature": 0, "seed": 437, "max_tokens": tokens}
@@ -98,5 +99,5 @@ class Calls:
         if choice.get("finish_reason") == "length":
             raise ValueError(f"{name}: local model exhausted its token budget")
         result = validate(schema, json.loads(choice["message"]["content"]))
-        save(path, {"call": meta, "output": result})
+        save(path, {"call": meta, "output": result, "wall_seconds": round(time.monotonic()-started, 3)})
         return result
