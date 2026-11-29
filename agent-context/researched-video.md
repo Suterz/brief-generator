@@ -1,5 +1,22 @@
 # Researched video
 
+## 2026-11-29 — Battery source and repair evidence
+
+- The same DOE PDF from live discovery now yields the actual section 3.1.7
+  definition through literal passage selection, including auxiliary loads
+  and the net-energy boundary. No invented quotation entered the pack.
+- Both dev topics exposed model-authored bad prerequisite references. The
+  checker accepts an actual earlier step or a fact cited by an earlier step;
+  it still rejects a future or unused fact. The regression explicitly
+  reverses proof and result to preserve the failure.
+- Exact percentage validation accepts the written percent unit and evaluates
+  the magnitude, and separately checks equations stated in prose. Structured
+  model format failures get bounded retries; they no longer strand a run
+  after a single `80%` formatting error.
+- Keep the actual earlier candidate available to a repair pass. Specific
+  feedback alone often caused complete regeneration, losing sound pieces
+  of the explanation or substituting a different error.
+
 ## 2026-11-29 — Matched synthesis and source discovery
 
 - Ordinary shadow queries found the CCNY experiment live through the publisher

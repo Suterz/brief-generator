@@ -338,6 +338,7 @@ def prepare(args):
         raise ValueError("unknown synthesis skill version")
     synthesis = SKILLS / "synthesize" / skill_version
     reviewer = synthesis / "review.md" if skill_version in {"v1", "v2"} else SKILLS / "synthesize/v2/review.md"
+    prior = None
     for revision in (1, 2, 3):
         if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
             pack = research(out, call, request, assignment, revision, feedback)
@@ -347,13 +348,20 @@ def prepare(args):
                   "sources": [{"id": s["id"], "publisher": s["publisher"]} for s in pack["sources"]],
                   "findings_to_resolve": feedback}
         schema = bound_content_schema(packet) if skill_version == "v5" else BODY
+        author_packet = dict(packet)
+        if prior is not None:
+            # Keep the actual affected explanation and IDs available for a
+            # targeted repair, without sending a second copy of the source pack.
+            author_packet["previous_explanation"] = {key: prior[key] for key in
+                                                     ("introduction", "steps", "conclusion", "terms", "transfer")}
         try:
-            content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", packet, schema, 3100)
+            content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", author_packet, schema, 3100)
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]
             decide(out, "synthesize", revision, "repair", findings=feedback)
             continue
+        prior = content
         brief = {"schema_version": "ContentBrief/1", "request_sha256": digest(request),
                  "evidence_sha256": digest(pack), "revision": revision, "content": content}
         save(out / f"content-brief-{revision:02d}.json", brief)
