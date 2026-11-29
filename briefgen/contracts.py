@@ -1,5 +1,6 @@
 """Contracts shared with the independent content intake."""
 import hashlib
+from difflib import SequenceMatcher
 import json
 from pathlib import Path
 import re
@@ -94,6 +95,16 @@ def index(rows):
     return result
 
 
+def words(text):
+    return re.findall(r"\w+", text.casefold())
+
+
+def reject_echoed_transfer(question, proposed):
+    first, transfer = words(question), words(proposed)
+    if first == transfer or SequenceMatcher(None, first, transfer, autojunk=False).ratio() >= .9:
+        raise ValueError("transfer repeats the central question; ask for a prediction or application in a changed case")
+
+
 def check_brief(request, pack, brief):
     from .arithmetic import calculate
 
@@ -144,6 +155,13 @@ def check_brief(request, pack, brief):
             raise ValueError("an explanatory step, term, visual, or transfer cites an undefined fact")
     if any(row["first_step"] not in steps for row in content["terms"]):
         raise ValueError("technical term does not name a first-use step")
+    for term in content["terms"]:
+        expression = r"\b" + re.escape(term["term"].casefold()) + r"\b"
+        first = next((row["id"] for row in ordered
+                      if re.search(expression, row["explanation"].casefold())), None)
+        if first and first != term["first_step"]:
+            raise ValueError(f"{term['term']}: first use is {first}, not {term['first_step']}")
+    reject_echoed_transfer(request["question"], content["transfer"]["question"])
     example = content["example"]
     if set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys():
         raise ValueError("worked example does not bind to real material and explanatory steps")

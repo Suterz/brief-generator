@@ -3,12 +3,17 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from briefgen.contracts import TEXT, save, validate
+from briefgen.contracts import TEXT, reject_echoed_transfer, save, validate
 from briefgen.runtime import generation_schema
-from briefgen.workflow import Stop, confirm_live, missing_decision
+from briefgen.workflow import Stop, candidate_passages, confirm_live, missing_decision
 
 
 class ResearchControls(unittest.TestCase):
+    def test_transfer_cannot_simply_repeat_the_opening_question(self):
+        with self.assertRaisesRegex(ValueError, "repeats"):
+            reject_echoed_transfer("Why is the shadow soft?", "Why is the shadow soft?")
+        reject_echoed_transfer("Why is the shadow soft?", "What changes if only the center of the lamp shines?")
+
     def test_vague_request_requires_caller_but_public_unknown_does_not(self):
         self.assertIsNotNone(missing_decision({"audience": "Everyone", "prior": "unknown",
                                                "objective": "Learn about batteries"}))
@@ -19,6 +24,15 @@ class ResearchControls(unittest.TestCase):
         self.assertNotIn("pattern", generation_schema(TEXT))
         with self.assertRaises(ValueError):
             validate(TEXT, "   ")
+
+    def test_passage_candidates_keep_original_offsets_and_conditions(self):
+        text = ("Index of experiments.\n\nThe comparison uses the same inlet pressure "
+                "before and after the valve changes. No other setting changes.\n\nCopyright notice.")
+        assignment = {"searches": ["inlet pressure", "valve comparison"],
+                      "requirements": [{"question": "Which conditions were held fixed?"}]}
+        best = candidate_passages(text, assignment)[0]
+        self.assertIn("same inlet pressure", best["quote"])
+        self.assertEqual(best["quote"], text[best["offset"]:best["offset"] + len(best["quote"])])
 
     def test_warm_cache_requires_live_search_and_document(self):
         with TemporaryDirectory() as folder:

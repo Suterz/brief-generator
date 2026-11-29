@@ -14,6 +14,7 @@ from .runtime import Calls
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
 SELECT = obj(open=seq(ID, 0, 5), followup=seq(TEXT, 0, 2))
 EXTRACT = obj(excerpts=seq(obj(quote=TEXT, requirements=seq(ID, 1, 7)), 0, 6))
+SELECT_PASSAGES = obj(excerpts=seq(obj(id=ID, requirements=seq(ID, 1, 7)), 0, 6))
 
 
 class Stop(ValueError):
@@ -78,6 +79,65 @@ def confirm_live(out):
                 raise Stop("research_unavailable", f"Cached research cannot replace a live {kind} on resume.")
 
 
+def candidate_passages(text, assignment):
+    question = " ".join([*assignment["searches"], *(row["question"] for row in assignment["requirements"])])
+    stop = {"with", "where", "would", "which", "what", "does", "that", "from", "when", "case", "example"}
+
+    def tokens(value):
+        return set(re.findall(r"[a-z]{4,}", value.casefold())) - stop
+
+    wanted = tokens(question)
+    candidates = []
+    for block in re.finditer(r"\S(?:[^\n]|\n(?!\s*\n)){28,720}", text):
+        if not (hits := wanted & tokens(block.group())):
+            continue
+        dots = block.group().count("...")
+        score = len(hits) / (1 + dots + len(block.group())/850)
+        candidates.append((score, block.start(), block.group()))
+    best = sorted(candidates, reverse=True)[:14]
+    return [{"id": f"excerpt-{i}", "quote": excerpt, "offset": offset}
+            for i, (_, offset, excerpt) in enumerate(best, 1)]
+
+
+def add_passage(passages, source_id, text, start, quote, applies, requirements):
+    if (start < 0 or len(quote.split()) < 6 or set(applies) - requirements.keys()
+            or any(p["quote"] == quote for p in passages)):
+        return
+    end = start + len(quote)
+    passages.append({"id": f"passage-{len(passages)+1}", "source_id": source_id,
+                     "quote": quote, "start": start, "end": end,
+                     "context": text[max(0, start-90):end+90], "requirements": applies})
+
+
+def readable_brief(out, request, pack, content):
+    passages = index(pack["passages"])
+    sources = index(pack["sources"])
+    facts = index(content["facts"])
+    evidence = {**passages, **index(pack["material"]), **index(content["derivations"])}
+    lines = [f"# {request['question']}", f"Audience: {request['audience']}", ""]
+    for step in [content["introduction"], *content["steps"], content["conclusion"]]:
+        refs = ", ".join(f"{key} → {', '.join(facts[key]['evidence_ids'])}" for key in step["fact_ids"])
+        lines.extend([f"## {step['id']}", step["explanation"], "", f"Evidence: {refs}", ""])
+    example = content["example"]
+    lines.extend(["## Worked example", example["scenario"], example["assumptions"], example["result"],
+                  example["limits"], f"Origin: {', '.join(example['origin'])}", "", "## Terms at first use"])
+    lines.extend(f"- **{row['term']}** ({row['first_step']}): {row['definition']}" for row in content["terms"])
+    transfer = content["transfer"]
+    lines.extend(["", "## Transfer", transfer["question"], transfer["answer"], transfer["reasoning"],
+                  "", "## Source and calculation key"])
+    for key, item in evidence.items():
+        if "source_id" in item:
+            source = sources[item["source_id"]]
+            quote = " ".join(item["quote"].split())
+            lines.append(f"- `{key}`: [{source['publisher']}]({source['url']}) — {quote}")
+        elif "status" in item:
+            lines.append(f"- `{key}`: caller material ({item['status']}) — {item['text']}")
+        else:
+            lines.append(f"- `{key}`: `{item['expression']} = {item['result']}` "
+                         f"from {', '.join(item['operands'])}")
+    (out / "explanation.md").write_text("\n".join(lines) + "\n")
+
+
 def research(out, call, request, assignment, revision, feedback=()):
     responses = out / "retrieval"
     responses.mkdir(exist_ok=True)
@@ -134,6 +194,25 @@ def research(out, call, request, assignment, revision, feedback=()):
             for ref in result.get("links", []):
                 options.setdefault(ref, {"id": f"candidate-{len(options)+1}",
                                          "url": ref, "title": f"Link from {urlsplit(url).hostname}"})
+            if os.getenv("BRIEFGEN_PASSAGE_SKILL") == "v2":
+                candidates = index(candidate_passages(text, assignment))
+                if not candidates:
+                    continue
+                extracted = call(f"research-{revision}-{source_id}-select-passages",
+                                 SKILLS / "research/v2/select-passages.md",
+                                 {"requirements": assignment["requirements"], "publisher": result["publisher"],
+                                  "candidates": [{"id": item["id"], "quote": item["quote"]}
+                                                 for item in candidates.values()]}, SELECT_PASSAGES, 1100)
+                for row in extracted["excerpts"]:
+                    selected = candidates.get(row["id"])
+                    if selected is not None:
+                        add_passage(passages, source_id, text, selected["offset"], selected["quote"],
+                                    row["requirements"], requirements)
+                    if len(passages) == 14:
+                        break
+                if len(passages) == 14:
+                    break
+                continue
             for start in range(0, min(len(text), 22000), 5500):
                 chunk = text[max(0, start-180):start+5500]
                 extracted = call(f"research-{revision}-{source_id}-{start}", SKILLS / "research/v1/extract.md",
@@ -142,14 +221,7 @@ def research(out, call, request, assignment, revision, feedback=()):
                 for row in extracted["excerpts"]:
                     quote = row["quote"].strip()
                     offset = text.find(quote, max(0, start-180), start+5500)
-                    if (offset < 0 or len(quote.split()) < 6 or set(row["requirements"]) - requirements.keys()
-                            or any(p["quote"] == quote for p in passages)):
-                        continue
-                    end = offset + len(quote)
-                    passages.append({"id": f"passage-{len(passages)+1}", "source_id": source_id,
-                                     "quote": quote, "start": offset, "end": end,
-                                     "context": text[max(0, offset-90):end+90],
-                                     "requirements": row["requirements"]})
+                    add_passage(passages, source_id, text, offset, quote, row["requirements"], requirements)
                     if len(passages) == 14:
                         break
                 if len(passages) == 14:
@@ -201,9 +273,10 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2"}:
+    if skill_version not in {"v1", "v2", "v3"}:
         raise ValueError("unknown synthesis skill version")
     synthesis = SKILLS / "synthesize" / skill_version
+    reviewer = synthesis / "review.md" if skill_version != "v3" else SKILLS / "synthesize/v2/review.md"
     for revision in (1, 2, 3):
         if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
             pack = research(out, call, request, assignment, revision, feedback)
@@ -222,12 +295,13 @@ def prepare(args):
         except ValueError as error:
             feedback.append({"kind": "fidelity", "location": "content", "observation": str(error),
                              "correction": "Correct the reference, prerequisite or exact derivation.", "evidence_ids": []})
-        review = call(f"review-brief-{revision:02d}", synthesis / "review.md",
+        review = call(f"review-brief-{revision:02d}", reviewer,
                       {**packet, "findings_to_resolve": [], "candidate": content}, CRITIQUE, 1500)
         feedback.extend(review["findings"])
         decide(out, "synthesize", revision, "repair" if feedback else "accepted",
                artifact_sha256=digest(brief), findings=feedback)
         if not feedback:
+            readable_brief(out, request, pack, content)
             return {"schema_version": "BriefBundle/1", "request": request, "evidence": pack,
                     "brief": brief, "assignment": assignment}
     raise Stop("withheld", "; ".join(f"{f['location']}: {f['observation']}" for f in feedback))
