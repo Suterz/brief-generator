@@ -177,6 +177,13 @@ def research(out, call, request, assignment, revision, feedback=()):
         return result
 
     sources, passages, options, opened = [], [], {}, set()
+    allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
+    for item in request["material"]:
+        if item["status"] == "lead":
+            for url in re.findall(r"https://[^\s<>\])]+", item["text"]):
+                if urlsplit(url).hostname in allowed:
+                    options.setdefault(url, {"id": f"candidate-{len(options)+1}", "url": url,
+                                             "title": "Caller-supplied lead"})
     requirements = index(assignment["requirements"])
     queries = assignment["searches"][:4]
     healthy_search = False

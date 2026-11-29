@@ -1,5 +1,28 @@
 # Researched video
 
+## 2026-11-29 — Matched synthesis and source discovery
+
+- Ordinary shadow queries found the CCNY experiment live through the publisher
+  index; the short-query Wikimedia/Crossref arms returned no accepted
+  publisher URLs for this request. No article URL was supplied. The recorded
+  work-lamp, ball and wall are source evidence; the narrower-emitter transfer
+  is a prediction, not a claimed observation.
+- The first shadow synthesis exhausted three drafts before authoring. Its
+  introduction repeatedly referenced research IDs instead of earlier steps.
+  On an identical frozen evidence pack, synthesis v2 fixed that ordering,
+  but it repeated the central question as transfer. The changed-case validator
+  rejects that error. The v2 critic cleared both the original and the new
+  drafts, so that critic alone does not establish improvement.
+- The battery researcher found a DOE storage characterization report.
+  Free-form extraction returned quote-like language that did not occur in
+  the snapshot and missed a real definition in section 3.1.7. The v2 research
+  trial selects from indexed literal passages instead of asking for quotations
+  to be copied. Compare extractive coverage on the optics pack as a regression.
+- The public command on a warm cache in a Docker `--network none` namespace
+  returned `research_unavailable` before any storyteller or render submission.
+  A prior completed evaluation and real retrieved publisher documents were
+  available to that control.
+
 ## 2026-11-29 — Early failure controls
 
 - First battery and shadow attempts stopped before research: the installed llama.cpp returned HTTP 500 for an unanchored regular expression in the generation schema. A narrow grammar projection removes regexes only for generation; Python still verifies the full schema before accepting the response. Both topics advanced to live discovery in the next run.
