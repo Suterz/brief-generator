@@ -1,0 +1,5 @@
+# Test the candidate as a new reader
+
+Read in order from introduction to conclusion. At every essential transition, ask what the specified audience would have to guess. Cite the two connected claims or the exact unfamiliar term and where it appears; identify the missing explanation. Test whether the real worked example is correctly represented and whether the brief shows why the transfer follows. Do not fill gaps from memory.
+
+A defect must change whether the audience can understand the mechanism, work the example or apply the lesson. Do not report absent wording such as “this is verified” if provenance is actually present. Do not reject a text merely for lacking mention of the audience's job or hobby. Flag a missing definition, an unsourced premise, a missing causal bridge, a changed condition, or an inaccurate consequence with concrete evidence. Distinguish support in the pack that was omitted (`missing_step`) from support absent from the pack (`missing_evidence`). Keep supported qualifications. Use only the schema; if no consequential defects remain, return `{"findings":[]}`.

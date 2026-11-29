@@ -200,6 +200,10 @@ def prepare(args):
     if any((out / "retrieval").glob("r*-*.json")):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
+    skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
+    if skill_version not in {"v1", "v2"}:
+        raise ValueError("unknown synthesis skill version")
+    synthesis = SKILLS / "synthesize" / skill_version
     for revision in (1, 2, 3):
         if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
             pack = research(out, call, request, assignment, revision, feedback)
@@ -208,7 +212,7 @@ def prepare(args):
                                for p in pack["passages"][:10]],
                   "sources": [{"id": s["id"], "publisher": s["publisher"]} for s in pack["sources"]],
                   "findings_to_resolve": feedback}
-        content = call(f"synthesize-{revision:02d}", SKILLS / "synthesize/v1/SKILL.md", packet, BODY, 3100)
+        content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", packet, BODY, 3100)
         brief = {"schema_version": "ContentBrief/1", "request_sha256": digest(request),
                  "evidence_sha256": digest(pack), "revision": revision, "content": content}
         save(out / f"content-brief-{revision:02d}.json", brief)
@@ -218,7 +222,7 @@ def prepare(args):
         except ValueError as error:
             feedback.append({"kind": "fidelity", "location": "content", "observation": str(error),
                              "correction": "Correct the reference, prerequisite or exact derivation.", "evidence_ids": []})
-        review = call(f"review-brief-{revision:02d}", SKILLS / "synthesize/v1/review.md",
+        review = call(f"review-brief-{revision:02d}", synthesis / "review.md",
                       {**packet, "findings_to_resolve": [], "candidate": content}, CRITIQUE, 1500)
         feedback.extend(review["findings"])
         decide(out, "synthesize", revision, "repair" if feedback else "accepted",
