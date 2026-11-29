@@ -62,6 +62,12 @@ class ResearchControls(unittest.TestCase):
         self.assertEqual(good["calculated_percent"], "80")
         self.assertTrue(good["valid"])
         self.assertFalse(bad["valid"])
+
+    def test_percent_comparison_checks_unit_scale_and_dimension(self):
+        cases = ("1 MWh / 2 kWh = 50%", "1 MWh / 2000 kWh = 50%",
+                 "48 kW / 60 kWh = 80%", "32 W / 40 W = 80%", "32 W / 40 = 80%")
+        self.assertEqual([check["valid"] for case in cases for check in stated_percentages(case)],
+                         [False, True, False, True, False])
     def test_model_can_only_cite_real_evidence_or_a_calculation_slot(self):
         packet = {"passages": [{"id": "passage-seven"}], "requirements": [{"id": "objective"}],
                   "request": {"material": [{"id": "given", "status": "approved"},

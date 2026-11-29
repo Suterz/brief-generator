@@ -134,13 +134,19 @@ def verify_snapshots(pack, store):
 
 def stated_percentages(text):
     number = r"(\d+(?:\.\d+)?)"
-    unit = r"(?:\s*(?:kWh|Wh|MWh))?"
-    formula = rf"{number}{unit}\s*[/÷]\s*{number}{unit}\s*\)?(?:\s*[*×]\s*100)?\s*=\s*{number}\s*%"
+    unit = r"(?:\s*(kWh|Wh|MWh|kW|MW|W)\b)?"
+    formula = rf"(?<![\w.]){number}{unit}\s*[/÷]\s*{number}{unit}\s*\)?(?:\s*[*×]\s*100)?\s*=\s*{number}\s*%"
     from fractions import Fraction
-    for match in re.finditer(formula, text, re.I):
-        returned, received, stated = map(Fraction, match.groups())
-        yield {"text": match.group(), "calculated_percent": str(returned * 100 / received) if received else None,
-               "valid": bool(received) and returned * 100 / received == stated}
+    scales = {"Wh": ("energy", 1), "kWh": ("energy", 1000), "MWh": ("energy", 10**6),
+              "W": ("power", 1), "kW": ("power", 1000), "MW": ("power", 10**6)}
+    for match in re.finditer(formula, text):
+        numerator, numerator_unit, denominator, denominator_unit, display = match.groups()
+        first_type, first_scale = scales.get(numerator_unit, (None, 1))
+        second_type, second_scale = scales.get(denominator_unit, (None, 1))
+        second = Fraction(denominator) * second_scale
+        value = Fraction(numerator) * first_scale * 100 / second if second and first_type == second_type else None
+        yield {"text": match.group(), "calculated_percent": str(value) if value is not None else None,
+               "valid": value == Fraction(display)}
 
 
 def measured_values(text):

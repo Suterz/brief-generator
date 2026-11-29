@@ -1,5 +1,27 @@
 # Researched video
 
+## 2026-11-29 — Attribution repair instead of whole-brief regeneration
+
+- The battery critic treated explicitly hypothetical caller measurements as
+  if they needed to occur in the DOE definition. The shadow pack retrieved
+  the article but selected its observation without the apparatus or a
+  preceding mechanism passage. Treat these as different failures.
+- [RARR](https://aclanthology.org/2023.acl-long.910/) motivates small
+  attribution edits; [ALCE](https://arxiv.org/abs/2305.14627) separates
+  coverage from support. The v7 trial keeps the prose and asks for an
+  evidence-ID-only repair when measured quantities are missing from cited
+  sources. Exact checks still rerun and a separate critic judges meaning
+  and scope. Matching digits alone cannot authorize a new origin.
+- [Contextual Retrieval](https://www.anthropic.com/engineering/contextual-retrieval)
+  motivates retaining the accompanying setup and explanation, rather than
+  relying on an isolated result. Compare v2/v3 excerpt selections against
+  the same bookmarked snapshot and candidate set. No generated context
+  can serve as a source quotation.
+- Measured arithmetic uses exact unit scales and rejects incompatible
+  dimensions. Regression controls cover caller versus retrieved origins,
+  disputed scope, literal numeric absence, and matching versus mismatched
+  power and energy measurements.
+
 ## 2026-11-29 — Battery source and repair evidence
 
 - The same DOE PDF from live discovery now yields the actual section 3.1.7
