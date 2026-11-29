@@ -10,6 +10,25 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_explanation_repair_only_adds_supported_reference(self):
+        from briefgen.workflow import repair_explanation_refs
+        detail = {"id": "intro", "explanation": "The larger pump drew 16 W.", "fact_ids": ["principle"]}
+        content = {"introduction": detail, "steps": [], "conclusion": {"id": "end", "explanation": "Compare it.",
+                                                     "fact_ids": ["principle"]},
+                   "example": {"origin": ["trial"], "steps": ["intro"]}, "derivations": [],
+                   "facts": [{"id": "principle", "proposition": "The trials compare power.", "requirements": ["test"],
+                              "evidence_ids": ["principle-source"]}]}
+        packet = {"request": {"material": [{"id": "trial", "status": "hypothetical",
+                                          "text": "The larger pump drew 16 W."}]},
+                  "passages": [{"id": "principle-source", "quote": "Power is measured in watts."}]}
+
+        def select(name, skill, needs, schema, tokens):
+            self.assertEqual(needs["intro"]["candidate_facts"], {"example-givens-1": detail["explanation"]})
+            return {"intro": {"example-givens-1": "supports_measurement"}}
+        updated = repair_explanation_refs(content, packet, select, 1)
+        self.assertEqual(updated["introduction"]["explanation"], detail["explanation"])
+        self.assertEqual(updated["introduction"]["fact_ids"], ["principle", "example-givens-1"])
+        self.assertEqual(updated["conclusion"], content["conclusion"])
     def test_prose_must_cite_the_measurement_even_when_its_fact_exists(self):
         from briefgen.contracts import verify_prose_measurements
         facts = {"rule": {"evidence_ids": ["definition"]}, "reading": {"evidence_ids": ["observed"]}}

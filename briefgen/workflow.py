@@ -362,6 +362,56 @@ def repair_transfer_question(content, packet, call, revision, *,
     return {**content, "transfer": replacement}
 
 
+def repair_explanation_refs(content, packet, call, revision):
+    material = {row["id"]: row for row in packet["request"]["material"]
+                if row["status"] in {"approved", "hypothetical"}}
+    origins = {row["id"]: row["quote"] for row in packet["passages"]}
+    origins.update({key: row["text"] for key, row in material.items()})
+    facts = index(content["facts"])
+    derivations = index(content["derivations"])
+    ordered = [content["introduction"], *content["steps"], content["conclusion"]]
+    example_steps = set(content["example"]["steps"])
+    requirements = list(dict.fromkeys(
+        req for step in ordered if step["id"] in example_steps
+        for fact_id in step["fact_ids"] if fact_id in facts for req in facts[fact_id]["requirements"]))
+
+    def fact_values(fact):
+        return set().union(*(measured_values(origins[key]) for ref in fact["evidence_ids"]
+                            for key in derivations.get(ref, {}).get("operands", [ref]) if key in origins))
+
+    for key in content["example"]["origin"]:
+        earlier = set().union(*(fact_values(fact) for fact in facts.values()))
+        if key not in material or not measured_values(origins[key])-earlier:
+            continue
+        if not requirements or len(facts) >= 14:
+            raise ValueError(f"cannot retain the measurements of worked example {key}")
+        taken = facts.keys() | derivations.keys() | origins.keys() | {step["id"] for step in ordered}
+        label = next(f"example-givens-{n}" for n in range(1, len(taken)+2) if f"example-givens-{n}" not in taken)
+        facts[label] = {"id": label, "proposition": origins[key], "evidence_ids": [key],
+                        "scope": f"Verbatim caller-supplied {material[key]['status']} worked example",
+                        "requirements": requirements}
+    candidates = {key: fact_values(fact) for key, fact in facts.items()}
+    needs = {}
+    for step in ordered:
+        current = set().union(*(candidates.get(key, set()) for key in step["fact_ids"]))
+        missing = measured_values(step["explanation"])-current
+        eligible = {key: facts[key]["proposition"] for key, values in candidates.items() if values & missing}
+        if eligible and missing <= set().union(*(candidates[key] for key in eligible)):
+            needs[step["id"]] = {"text": step["explanation"], "candidate_facts": eligible}
+    if needs:
+        verdict = choices("supports_measurement", "different_or_uncertain")
+        shape = obj(**{key: obj(**dict.fromkeys(row["candidate_facts"], verdict)) for key, row in needs.items()})
+        checked = call(f"prose-citations-{revision:02d}", SKILLS / "synthesize/v15/prose-citations.md",
+                       needs, shape, 750)
+    else:
+        checked = {}
+    updated = [{**step, "fact_ids": list(dict.fromkeys([
+        *step["fact_ids"], *(key for key, decision in checked.get(step["id"], {}).items()
+                            if decision == "supports_measurement")]))} for step in ordered]
+    return {**content, "facts": list(facts.values()), "introduction": updated[0],
+            "steps": updated[1:-1], "conclusion": updated[-1]}
+
+
 def research(out, call, request, assignment, revision, feedback=()):
     responses = out / "retrieval"
     responses.mkdir(exist_ok=True)
@@ -515,7 +565,7 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {f"v{number}" for number in range(1, 15)}:
+    if skill_version not in {f"v{number}" for number in range(1, 16)}:
         raise ValueError("unknown synthesis skill version")
     numbered = skill_version not in {"v1", "v2", "v3", "v4", "v5"}
     synthesis = SKILLS / "synthesize" / ("v6" if numbered else skill_version)
@@ -551,12 +601,14 @@ def prepare(args):
             save(out / f"draft-content-{revision:02d}.json", content)
             if numbered and skill_version != "v6":
                 content = repair_measurement_refs(content, packet, call, revision, pairwise=skill_version != "v7")
-            if skill_version in {"v9", "v10", "v11", "v12", "v13", "v14"}:
+            if skill_version in {"v9", "v10", "v11", "v12", "v13", "v14", "v15"}:
                 content = repair_transfer_question(content, packet, call, revision, focused=skill_version != "v9",
                                                    bind_case=skill_version not in {"v9", "v10"},
-                                                   isolate=skill_version in {"v12", "v13", "v14"},
-                                                   require_case_fact=skill_version in {"v13", "v14"},
-                                                   retain_caller_case=skill_version == "v14")
+                                                   isolate=skill_version in {"v12", "v13", "v14", "v15"},
+                                                   require_case_fact=skill_version in {"v13", "v14", "v15"},
+                                                   retain_caller_case=skill_version in {"v14", "v15"})
+            if skill_version == "v15":
+                content = repair_explanation_refs(content, packet, call, revision)
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]
