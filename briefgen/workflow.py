@@ -8,7 +8,7 @@ import sys
 from urllib.parse import urlsplit
 
 from .contracts import (ASSIGNMENT, BODY, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
-                        check_brief, digest, index, obj, read, save, seq, validate)
+                        check_brief, digest, index, obj, read, request_input, save, seq, validate)
 from .runtime import Calls
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
@@ -109,6 +109,13 @@ def add_passage(passages, source_id, text, start, quote, applies, requirements):
                      "context": text[max(0, start-90):end+90], "requirements": applies})
 
 
+def relevant_link(url, queries):
+    path = urlsplit(url).path.casefold()
+    lead = set(re.findall(r"[a-z]{4,}", path))
+    sought = set(re.findall(r"[a-z]{4,}", " ".join(queries).casefold()))
+    return len(lead & sought) >= 2
+
+
 def readable_brief(out, request, pack, content):
     passages = index(pack["passages"])
     sources = index(pack["sources"])
@@ -192,8 +199,9 @@ def research(out, call, request, assignment, revision, feedback=()):
                             "retrieved_at": result["retrieved"], "raw_sha256": result["sha256"],
                             "text_sha256": hashlib.sha256(text.encode()).hexdigest()})
             for ref in result.get("links", []):
-                options.setdefault(ref, {"id": f"candidate-{len(options)+1}",
-                                         "url": ref, "title": f"Link from {urlsplit(url).hostname}"})
+                if relevant_link(ref, assignment["searches"]):
+                    options.setdefault(ref, {"id": f"candidate-{len(options)+1}",
+                                             "url": ref, "title": f"Link from {urlsplit(url).hostname}"})
             if os.getenv("BRIEFGEN_PASSAGE_SKILL") == "v2":
                 candidates = index(candidate_passages(text, assignment))
                 if not candidates:
@@ -249,7 +257,18 @@ def prepare(args):
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
     raw = args.input.read_text()
-    request = validate(REQUEST, read(args.input))
+    incoming = request_input(args.input, args.text)
+    call = Calls(out, args.runtime, args.weights, args.lease)
+    (out / "original-request.txt").write_text(raw)
+    if args.text:
+        normalized = call("normalize-request", SKILLS / "evaluate/v2/normalize.md", incoming,
+                          obj(clarification={"type": ["string", "null"]}, request=REQUEST), 1300)
+        if normalized["clarification"]:
+            decide(out, "evaluate", 1, "needs_input", reason=normalized["clarification"])
+            raise Stop("needs_input", normalized["clarification"])
+        request = normalized["request"]
+    else:
+        request = validate(REQUEST, incoming)
     index(request["material"])
     if request["delivery"]["min_seconds"] > request["delivery"]["max_seconds"]:
         raise ValueError("minimum duration exceeds maximum duration")
@@ -257,11 +276,9 @@ def prepare(args):
     if request_path.exists() and read(request_path) != request:
         raise ValueError("request changed; use a new run directory")
     save(request_path, request)
-    (out / "original-request.txt").write_text(raw)
     if clarification := missing_decision(request):
         decide(out, "evaluate", 1, "needs_input", reason=clarification, policy="assignment-preflight/v1")
         raise Stop("needs_input", clarification)
-    call = Calls(out, args.runtime, args.weights, args.lease)
     assignment = call("evaluate-01", SKILLS / "evaluate/v2/SKILL.md", request, ASSIGNMENT, 850)
     if assignment["clarification"]:
         decide(out, "evaluate", 1, "needs_input", reason=assignment["clarification"])

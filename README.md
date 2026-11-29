@@ -7,6 +7,10 @@ python -m pip install -r requirements.txt
 python -m briefgen prepare examples/shadow.json --out /path/to/private/run
 ```
 
+For informal caller notes use `prepare notes.txt --text`. The public
+storyteller command accepts the same notes with `run notes.txt --topic-request`.
+The original notes and the normalized assignment are both retained.
+
 Run from this checkout (or include it on `PYTHONPATH`). The default model,
 llama.cpp binary, and shared GPU lease are the established workstation pins;
 override them with `--weights`, `--runtime` and `--lease`.
@@ -16,6 +20,8 @@ assignment, `research` opens source documents and freezes an evidence pack,
 and `synthesize` makes and checks a readable content brief. The accepted
 `bundle.json` is not a storyboard. Retain the run directory privately: it
 contains original inputs, model responses, source passages and snapshots.
+Read `explanation.md` for the accepted explanation, term definitions, worked
+example origin, and the source or derivation behind each essential step.
 
 The broker uses Crossref, Wikimedia and publisher indexes for discovery. Configure an identifying
 `DAILY_HTTP_AGENT` and a JSON `DAILY_PUBLISHERS` mapping of allowed HTTPS

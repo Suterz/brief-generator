@@ -73,6 +73,10 @@ def read(path):
     return json.loads(path.read_text())
 
 
+def request_input(path, plain=False):
+    return {"schema_version": "TopicRequestText/1", "text": path.read_text()} if plain else read(path)
+
+
 def save(path, value):
     with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
         temporary.write(canonical(value) + b"\n")
