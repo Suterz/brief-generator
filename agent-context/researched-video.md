@@ -1,5 +1,20 @@
 # Researched video
 
+## 2026-11-29 — Latest development withholds
+
+- `sections-battery` and `example-origin-battery` both passed initial synthesis
+  but independent reader review requested a complete-cycle comparison and
+  an explanation of the changed case. The upstream revision then withheld:
+  on the exact claim “For the changed case, the RTE is 80% (40 kWh returned /
+  50 kWh used),” even the per-source reviewer marked the caller's matching
+  hypothetical `different_or_uncertain`. The earlier 2/2 matched attribution
+  result therefore did not transfer to this wording. Retain both outcomes.
+- `sections-shadow` withheld on a repeated drawing. `layout-only-shadow`
+  preserved the reviewed narration but again placed a larger disc over a
+  smaller one. The targeted repair was getting the diagnosis without the
+  previous drawing. The storyteller's next trial supplies the prior layout
+  and the exact conflicting extents; the normal preflight still applies.
+
 ## 2026-11-29 — Separate exercise intent, case evidence, and arithmetic
 
 - The battery run cleared measurement attribution but repeatedly used its
