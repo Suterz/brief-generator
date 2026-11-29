@@ -5,10 +5,21 @@ from unittest.mock import patch
 
 from briefgen.contracts import TEXT, reject_echoed_transfer, save, validate
 from briefgen.runtime import generation_schema
-from briefgen.workflow import Stop, candidate_passages, confirm_live, missing_decision
+from briefgen.workflow import Stop, bound_content_schema, candidate_passages, confirm_live, missing_decision
 
 
 class ResearchControls(unittest.TestCase):
+    def test_model_can_only_cite_real_evidence_or_a_calculation_slot(self):
+        packet = {"passages": [{"id": "passage-seven"}], "requirements": [{"id": "objective"}],
+                  "request": {"material": [{"id": "given", "status": "approved"},
+                                           {"id": "unverified", "status": "lead"}]}}
+        props = bound_content_schema(packet)["properties"]
+        fact = props["facts"]["items"]["properties"]
+        self.assertIn("given", fact["evidence_ids"]["items"]["enum"])
+        self.assertNotIn("unverified", fact["evidence_ids"]["items"]["enum"])
+        self.assertIn("calc-1", fact["evidence_ids"]["items"]["enum"])
+        self.assertNotIn("enum", props["transfer"]["properties"]["fact_ids"]["items"])
+
     def test_transfer_cannot_simply_repeat_the_opening_question(self):
         with self.assertRaisesRegex(ValueError, "repeats"):
             reject_echoed_transfer("Why is the shadow soft?", "Why is the shadow soft?")

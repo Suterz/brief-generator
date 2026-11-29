@@ -9,7 +9,7 @@ import sys
 from urllib.parse import urlsplit
 
 from .contracts import (ASSIGNMENT, BODY, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
-                        check_brief, digest, index, obj, read, request_input, save, seq, validate)
+                        check_brief, choices, digest, index, obj, read, request_input, save, seq, validate)
 from .runtime import Calls
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
@@ -156,6 +156,29 @@ def readable_brief(out, request, pack, content):
             lines.append(f"- `{key}`: `{item['expression']} = {item['result']}` "
                          f"from {', '.join(item['operands'])}")
     (out / "explanation.md").write_text("\n".join(lines) + "\n")
+
+
+def bound_content_schema(packet):
+    """Offer the author only exact citation IDs; future calculations have reserved IDs."""
+    from copy import deepcopy
+
+    schema = deepcopy(BODY)
+    fields = schema["properties"]
+    sources = [item["id"] for item in packet["passages"]]
+    sources.extend(row["id"] for row in packet["request"]["material"]
+                   if row["status"] in {"approved", "hypothetical"})
+    calculations = [f"calc-{n}" for n in range(1, 9)]
+    fact = fields["facts"]["items"]["properties"]
+    fact["evidence_ids"] = seq(choices(*sources, *calculations), 1)
+    fact["requirements"] = seq(choices(*(row["id"] for row in packet["requirements"])), 1)
+    fields["example"]["properties"]["origin"] = seq(choices(*sources), 1)
+    derivation = fields["derivations"]["items"]["properties"]
+    derivation["id"] = choices(*calculations)
+    derivation["operands"] = seq(choices(*sources), 1)
+    for field in ("expression", "result"):
+        derivation[field] = {"type": "string", "minLength": 1, "maxLength": 64,
+                             "pattern": r"^[0-9+*/ .()\-]+$"}
+    return schema
 
 
 def research(out, call, request, assignment, revision, feedback=()):
@@ -310,7 +333,7 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2", "v3", "v4"}:
+    if skill_version not in {"v1", "v2", "v3", "v4", "v5"}:
         raise ValueError("unknown synthesis skill version")
     synthesis = SKILLS / "synthesize" / skill_version
     reviewer = synthesis / "review.md" if skill_version in {"v1", "v2"} else SKILLS / "synthesize/v2/review.md"
@@ -322,7 +345,8 @@ def prepare(args):
                                for p in pack["passages"][:10]],
                   "sources": [{"id": s["id"], "publisher": s["publisher"]} for s in pack["sources"]],
                   "findings_to_resolve": feedback}
-        content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", packet, BODY, 3100)
+        schema = bound_content_schema(packet) if skill_version == "v5" else BODY
+        content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", packet, schema, 3100)
         brief = {"schema_version": "ContentBrief/1", "request_sha256": digest(request),
                  "evidence_sha256": digest(pack), "revision": revision, "content": content}
         save(out / f"content-brief-{revision:02d}.json", brief)
