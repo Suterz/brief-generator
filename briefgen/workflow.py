@@ -8,7 +8,7 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from .contracts import (ASSIGNMENT, BODY, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
+from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
                         check_brief, choices, digest, index, obj, read, request_input, save, seq,
                         stated_percentages, validate)
 from .runtime import Calls
@@ -417,7 +417,8 @@ def prepare(args):
             feedback.append({"kind": "fidelity", "location": "content", "observation": str(error),
                              "correction": "Correct the reference, prerequisite or exact derivation.", "evidence_ids": []})
         review = call(f"review-brief-{revision:02d}", reviewer,
-                      {**packet, "findings_to_resolve": [], "candidate": content}, CRITIQUE, 1500)
+                      {**packet, "findings_to_resolve": [], "candidate": content},
+                      CONCISE_CRITIQUE if reviewer_version == "v3" else CRITIQUE, 1500)
         feedback.extend(review["findings"])
         decide(out, "synthesize", revision, "repair" if feedback else "accepted",
                artifact_sha256=digest(brief), findings=feedback)

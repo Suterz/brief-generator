@@ -58,6 +58,10 @@ BRIEF = obj(schema_version=version("ContentBrief/1"), request_sha256=HASH, evide
 FINDING = obj(kind=choices("missing_evidence", "missing_step", "fidelity", "clarity", "capability", "editorial"),
               location=TEXT, observation=TEXT, correction=TEXT, evidence_ids=seq(ID))
 CRITIQUE = obj(findings=seq(FINDING))
+CONCISE_CRITIQUE = obj(findings=seq(
+    obj(**{**FINDING["properties"], "location": {**TEXT, "maxLength": 100},
+           "observation": {**TEXT, "maxLength": 320}, "correction": {**TEXT, "maxLength": 240},
+           "evidence_ids": seq(ID, 0, 4)}), 0, 3))
 
 
 def canonical(value):
