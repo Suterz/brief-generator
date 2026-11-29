@@ -3,12 +3,20 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from briefgen.contracts import TEXT, reject_echoed_transfer, save, stated_percentages, validate
+from briefgen.contracts import (TEXT, reject_echoed_transfer, save, stated_percentages, validate,
+                                verify_teaching_order)
 from briefgen.runtime import generation_schema
 from briefgen.workflow import Stop, bound_content_schema, candidate_passages, confirm_live, missing_decision
 
 
 class ResearchControls(unittest.TestCase):
+    def test_a_cited_fact_is_not_a_prerequisite_until_an_earlier_step_uses_it(self):
+        setup = {"id": "intro", "requires": [], "fact_ids": ["measurement"]}
+        result = {"id": "result", "requires": ["measurement"], "fact_ids": ["outcome"]}
+        facts = dict.fromkeys(("measurement", "outcome"))
+        verify_teaching_order([setup, result], facts)
+        with self.assertRaisesRegex(ValueError, "missing or occurs later"):
+            verify_teaching_order([result, setup], facts)
     def test_scoped_reported_arithmetic_is_checked_exactly(self):
         good, bad = stated_percentages("(48 kWh / 60 kWh) * 100 = 80%; 75/100 = 95%")
         self.assertEqual(good["calculated_percent"], "80")

@@ -139,6 +139,21 @@ def stated_percentages(text):
                "valid": bool(received) and returned * 100 / received == stated}
 
 
+def verify_teaching_order(ordered, facts):
+    steps = index(ordered)
+    if steps.keys() & facts.keys():
+        raise ValueError("step and fact IDs must not collide")
+    seen_steps, cited_facts = set(), set()
+    for row in ordered:
+        if set(row["requires"]) - (seen_steps | cited_facts):
+            raise ValueError(f"{row['id']}: a prerequisite is missing or occurs later")
+        if set(row["fact_ids"]) - facts.keys():
+            raise ValueError(f"{row['id']}: an explanatory step cites an undefined fact")
+        seen_steps.add(row["id"])
+        cited_facts.update(row["fact_ids"])
+    return steps
+
+
 def check_brief(request, pack, brief):
     from .arithmetic import calculate
 
@@ -184,13 +199,8 @@ def check_brief(request, pack, brief):
             if not computation["valid"]:
                 raise ValueError(f"{row['id']}: displayed arithmetic would be false: {computation['text']}")
     ordered = [content["introduction"], *content["steps"], content["conclusion"]]
-    steps = index(ordered)
-    seen = set()
-    for row in ordered:
-        if set(row["requires"]) - seen:
-            raise ValueError(f"{row['id']}: a prerequisite is missing or occurs later")
-        seen.add(row["id"])
-    for row in [*ordered, *content["terms"], *content["visible_relationships"], content["transfer"]]:
+    steps = verify_teaching_order(ordered, facts)
+    for row in [*content["terms"], *content["visible_relationships"], content["transfer"]]:
         if set(row["fact_ids"]) - facts.keys():
             raise ValueError("an explanatory step, term, visual, or transfer cites an undefined fact")
     if any(row["first_step"] not in steps for row in content["terms"]):
