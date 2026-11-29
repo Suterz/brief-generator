@@ -217,7 +217,7 @@ def numbered_content(content):
             "example": {**content["example"], "steps": [name(n) for n in content["example"]["steps"]]}}
 
 
-def repair_measurement_refs(content, packet, call, revision):
+def repair_measurement_refs(content, packet, call, revision, *, pairwise=False):
     """Ask only for citation changes, then leave semantic verification to the critic."""
     candidates = {row["id"]: {"text": row["quote"], "status": "retrieved"}
                   for row in packet["passages"]}
@@ -239,8 +239,16 @@ def repair_measurement_refs(content, packet, call, revision):
         fields[fact["id"]] = seq(choices(*eligible), 0, min(4, len(eligible)))
     if not fields:
         return content
-    fixes = call(f"measurement-citations-{revision:02d}", SKILLS / "synthesize/v6/citations.md",
-                 affected, obj(**fields), 600)
+    if pairwise:
+        verdict = choices("matching_measurement", "different_or_uncertain")
+        required = {key: obj(**dict.fromkeys(row["candidates"], verdict)) for key, row in affected.items()}
+        checked = call(f"measurement-citations-{revision:02d}", SKILLS / "synthesize/v8/citations.md",
+                       affected, obj(**required), 900)
+        fixes = {key: [source for source, decision in decisions.items() if decision == "matching_measurement"]
+                 for key, decisions in checked.items()}
+    else:
+        fixes = call(f"measurement-citations-{revision:02d}", SKILLS / "synthesize/v6/citations.md",
+                     affected, obj(**fields), 600)
     return {**content, "facts": [
         {**row, "evidence_ids": list(dict.fromkeys([*row["evidence_ids"], *fixes.get(row["id"], [])]))}
         for row in content["facts"]]}
@@ -399,9 +407,9 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6", "v7"}:
+    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8"}:
         raise ValueError("unknown synthesis skill version")
-    synthesis = SKILLS / "synthesize" / ("v6" if skill_version == "v7" else skill_version)
+    synthesis = SKILLS / "synthesize" / ("v6" if skill_version in {"v7", "v8"} else skill_version)
     reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
     if reviewer_version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError("unknown brief reviewer version")
@@ -419,7 +427,7 @@ def prepare(args):
                                for p in pack["passages"][:10]],
                   "sources": [{"id": s["id"], "publisher": s["publisher"]} for s in pack["sources"]],
                   "findings_to_resolve": feedback}
-        schema = (numbered_content_schema(packet) if skill_version in {"v6", "v7"}
+        schema = (numbered_content_schema(packet) if skill_version in {"v6", "v7", "v8"}
                   else bound_content_schema(packet) if skill_version == "v5" else BODY)
         author_packet = dict(packet)
         if prior is not None:
@@ -429,11 +437,11 @@ def prepare(args):
                                                      ("introduction", "steps", "conclusion", "terms", "transfer")}
         try:
             content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", author_packet, schema, 3100)
-            if skill_version in {"v6", "v7"}:
+            if skill_version in {"v6", "v7", "v8"}:
                 content = numbered_content(content)
             save(out / f"draft-content-{revision:02d}.json", content)
-            if skill_version == "v7":
-                content = repair_measurement_refs(content, packet, call, revision)
+            if skill_version in {"v7", "v8"}:
+                content = repair_measurement_refs(content, packet, call, revision, pairwise=skill_version == "v8")
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]
