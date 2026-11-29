@@ -42,6 +42,12 @@ def decide(out, phase, version, status, **details):
 
 
 def broker(action, argument, store):
+    if location := os.getenv("BRIEFGEN_BROKER_SOCKET"):
+        from .broker import client
+        try:
+            return client(location, action, argument, store)
+        except (OSError, ValueError):
+            return {"error": "broker_unavailable", "requests": 0}
     command = [sys.executable, "-B", "-m", "briefgen.fetch", action, argument, str(store)]
     # An explicit launcher can place the broker outside the workers' network namespace.
     if launcher := os.getenv("BRIEFGEN_BROKER"):
@@ -136,7 +142,7 @@ def research(out, call, request, assignment, revision, feedback=()):
                 for row in extracted["excerpts"]:
                     quote = row["quote"].strip()
                     offset = text.find(quote, max(0, start-180), start+5500)
-                    if (offset < 0 or set(row["requirements"]) - requirements.keys()
+                    if (offset < 0 or len(quote.split()) < 6 or set(row["requirements"]) - requirements.keys()
                             or any(p["quote"] == quote for p in passages)):
                         continue
                     end = offset + len(quote)

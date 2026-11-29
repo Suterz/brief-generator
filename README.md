@@ -17,14 +17,19 @@ and `synthesize` makes and checks a readable content brief. The accepted
 `bundle.json` is not a storyboard. Retain the run directory privately: it
 contains original inputs, model responses, source passages and snapshots.
 
-The broker uses Crossref and Wikimedia for discovery. Configure an identifying
+The broker uses Crossref, Wikimedia and publisher indexes for discovery. Configure an identifying
 `DAILY_HTTP_AGENT` and a JSON `DAILY_PUBLISHERS` mapping of allowed HTTPS
 publication hosts to names. `BRAVE_SEARCH_API_KEY` optionally adds broad
 search; its token stays in the broker environment. `BRIEFGEN_BROKER` may point
 to an executable that implements `provider|document argument snapshot-dir`,
 with a JSON response. Discovery results are leads, not approved passages.
 Opening evidence is mandatory even for a caller-rich request.
+`BRIEFGEN_INDEX_HOSTS` optionally lists allowed publisher hosts whose public
+sitemaps should be searched for relevant pages. No direct article URL is seeded
+by publisher-index discovery. A resumed run must also pass live checks.
+To isolate a worker, run `python -m briefgen.broker SOCKET PRIVATE_RUN_ROOT`
+outside its network namespace and set `BRIEFGEN_BROKER_SOCKET=SOCKET` inside.
 
-Initial staging handles structured English requests. The broker retains the
-bounded HTML/text transport; PDF and a runtime Unix-socket deployment need
-separate qualification. No publishing or renderer is run by this package.
+Initial staging handles structured English requests. The broker opens bounded
+HTML, text and PDFs; PDF uses `pdftotext` (Poppler). No publishing or renderer
+is run by this package.
