@@ -1,0 +1,187 @@
+"""Evaluate the request, research it live, then develop and verify the explanation."""
+import hashlib
+import os
+from pathlib import Path
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+from .contracts import (ASSIGNMENT, BODY, BRIEF, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
+                        check_brief, digest, index, obj, read, save, seq, validate)
+from .runtime import Calls
+
+SKILLS = Path(__file__).resolve().parents[1] / "skills"
+SELECT = obj(open=seq(ID, 0, 5), followup=seq(TEXT, 0, 2))
+EXTRACT = obj(excerpts=seq(obj(quote=TEXT, requirements=seq(ID, 1, 7)), 0, 6))
+
+
+class Stop(ValueError):
+    def __init__(self, status, reason):
+        super().__init__(reason)
+        self.status = status
+
+
+def decide(out, phase, version, status, **details):
+    path = out / f"{phase}-{version:02d}-decision.json"
+    value = {"schema_version": "Decision/1", "phase": phase, "status": status, **details}
+    if path.exists() and read(path) != value:
+        raise ValueError(f"{path.name}: decision changed")
+    save(path, value)
+
+
+def broker(action, argument, store):
+    command = [sys.executable, "-B", "-m", "briefgen.fetch", action, argument, str(store)]
+    # An explicit launcher can place the broker outside the workers' network namespace.
+    if launcher := os.getenv("BRIEFGEN_BROKER"):
+        command = [launcher, action, argument, str(store)]
+    try:
+        response = subprocess.run(command, check=True, capture_output=True, text=True, timeout=45)
+        import json
+        return json.loads(response.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return {"error": "broker_unavailable", "requests": 0}
+
+
+def research(out, call, request, assignment, revision, feedback=()):
+    responses = out / "retrieval"
+    responses.mkdir(exist_ok=True)
+    events = []
+
+    def live(action, input_):
+        path = responses / f"r{revision}-{len(events)+1:02d}.json"
+        if path.exists():
+            prior = read(path)
+            if (prior["action"], prior["input"]) != (action, input_):
+                raise ValueError("research checkpoint query changed")
+            result = prior["result"]
+        else:
+            result = broker(action, input_, responses)
+            save(path, {"action": action, "input": input_, "result": result})
+        events.append({"receipt": path.name, "action": action, "error": result.get("error")})
+        return result
+
+    sources, passages, options, opened = [], [], {}, set()
+    requirements = index(assignment["requirements"])
+    queries = assignment["searches"][:4]
+    healthy_search = False
+    for turn in range(2):
+        for query in queries:
+            for provider in ("wikimedia", "crossref", "brave"):
+                result = live(provider, query)
+                healthy_search |= "error" not in result
+                for page in result.get("pages", []):
+                    options.setdefault(page["url"], {"id": f"candidate-{len(options)+1}", **page})
+        if not healthy_search:
+            raise Stop("research_unavailable", "No configured discovery provider completed a live search.")
+        leads = [v for k, v in options.items() if k not in opened][:27]
+        if not leads:
+            break
+        selection = call(f"research-{revision}-{turn}-select", SKILLS / "research/v1/select.md",
+                         {"requirements": assignment["requirements"], "found": leads,
+                          "covered": sorted({r for p in passages for r in p["requirements"]}),
+                          "review_findings": list(feedback)}, SELECT, 700)
+        candidate = index(leads)
+        for key in dict.fromkeys(selection["open"]):
+            if key not in candidate:
+                continue
+            url = candidate[key]["url"]
+            opened.add(url)
+            result = live("document", url)
+            if "error" in result:
+                continue
+            source_id = f"source-{len(sources)+1}"
+            text = result["text"]
+            sources.append({"id": source_id, "url": result["page"], "publisher": result["publisher"],
+                            "retrieved_at": result["retrieved"], "raw_sha256": result["sha256"],
+                            "text_sha256": hashlib.sha256(text.encode()).hexdigest()})
+            for ref in result.get("links", []):
+                options.setdefault(ref, {"id": f"candidate-{len(options)+1}",
+                                         "url": ref, "title": f"Link from {urlsplit(url).hostname}"})
+            for start in range(0, min(len(text), 22000), 5500):
+                chunk = text[max(0, start-180):start+5500]
+                extracted = call(f"research-{revision}-{source_id}-{start}", SKILLS / "research/v1/extract.md",
+                                 {"requirements": assignment["requirements"],
+                                  "publisher": result["publisher"], "document": chunk}, EXTRACT, 1200)
+                for row in extracted["excerpts"]:
+                    quote = row["quote"].strip()
+                    offset = text.find(quote, max(0, start-180), start+5500)
+                    if (offset < 0 or set(row["requirements"]) - requirements.keys()
+                            or any(p["quote"] == quote for p in passages)):
+                        continue
+                    end = offset + len(quote)
+                    passages.append({"id": f"passage-{len(passages)+1}", "source_id": source_id,
+                                     "quote": quote, "start": offset, "end": end,
+                                     "context": text[max(0, offset-90):end+90],
+                                     "requirements": row["requirements"]})
+                    if len(passages) == 14:
+                        break
+                if len(passages) == 14:
+                    break
+            if len(passages) == 14:
+                break
+        if len(passages) == 14:
+            break
+        queries = selection["followup"]
+    if not sources:
+        status = "research_unavailable" if opened else "insufficient_evidence"
+        raise Stop(status, "No underlying publisher document was retrieved; inspect discovery and access receipts.")
+    if not passages:
+        raise Stop("insufficient_evidence", "The opened documents contain no corroborated passage for the assignment.")
+    pack = {"schema_version": "EvidencePack/1", "request_sha256": digest(request),
+            "assignment_sha256": digest(assignment), "sources": sources, "passages": passages,
+            "material": request["material"]}
+    validate(EVIDENCE, pack)
+    save(out / f"evidence-{revision:02d}.json", pack)
+    decide(out, "research", revision, "accepted", artifact_sha256=digest(pack), live=events)
+    return pack
+
+
+def prepare(args):
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
+    raw = args.input.read_text()
+    request = validate(REQUEST, read(args.input))
+    index(request["material"])
+    if request["delivery"]["min_seconds"] > request["delivery"]["max_seconds"]:
+        raise ValueError("minimum duration exceeds maximum duration")
+    request_path = out / "topic-request.json"
+    if request_path.exists() and read(request_path) != request:
+        raise ValueError("request changed; use a new run directory")
+    save(request_path, request)
+    (out / "original-request.txt").write_text(raw)
+    call = Calls(out, args.runtime, args.weights, args.lease)
+    assignment = call("evaluate-01", SKILLS / "evaluate/v1/SKILL.md", request, ASSIGNMENT, 850)
+    if assignment["clarification"]:
+        decide(out, "evaluate", 1, "needs_input", reason=assignment["clarification"])
+        raise Stop("needs_input", assignment["clarification"])
+    index(assignment["requirements"])
+    save(out / "research-assignment.json", assignment)
+    decide(out, "evaluate", 1, "accepted", artifact_sha256=digest(assignment))
+    feedback = []
+    for revision in (1, 2, 3):
+        if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
+            pack = research(out, call, request, assignment, revision, feedback)
+        packet = {"request": request, "requirements": assignment["requirements"],
+                  "passages": [{k: v for k, v in p.items() if k not in {"start", "end", "context"}}
+                               for p in pack["passages"][:10]],
+                  "sources": [{"id": s["id"], "publisher": s["publisher"]} for s in pack["sources"]],
+                  "findings_to_resolve": feedback}
+        content = call(f"synthesize-{revision:02d}", SKILLS / "synthesize/v1/SKILL.md", packet, BODY, 3100)
+        brief = {"schema_version": "ContentBrief/1", "request_sha256": digest(request),
+                 "evidence_sha256": digest(pack), "revision": revision, "content": content}
+        save(out / f"content-brief-{revision:02d}.json", brief)
+        feedback = []
+        try:
+            check_brief(request, pack, brief)
+        except ValueError as error:
+            feedback.append({"kind": "fidelity", "location": "content", "observation": str(error),
+                             "correction": "Correct the reference, prerequisite or exact derivation.", "evidence_ids": []})
+        review = call(f"review-brief-{revision:02d}", SKILLS / "synthesize/v1/review.md",
+                      {**packet, "findings_to_resolve": [], "candidate": content}, CRITIQUE, 1500)
+        feedback.extend(review["findings"])
+        decide(out, "synthesize", revision, "repair" if feedback else "accepted",
+               artifact_sha256=digest(brief), findings=feedback)
+        if not feedback:
+            return {"schema_version": "BriefBundle/1", "request": request, "evidence": pack,
+                    "brief": brief, "assignment": assignment}
+    raise Stop("withheld", "; ".join(f"{f['location']}: {f['observation']}" for f in feedback))

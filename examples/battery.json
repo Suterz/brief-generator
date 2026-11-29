@@ -1,0 +1,14 @@
+{
+  "schema_version": "TopicRequest/1",
+  "question": "Why can the battery that returns more energy be less efficient?",
+  "audience": "Homeowners comparing two storage demonstrations",
+  "prior": "They can read electricity amounts in kilowatt-hours and understand percentages.",
+  "objective": "Explain how to compare round-trip efficiency over complete cycles and calculate it on a changed example.",
+  "takeaway": null,
+  "scope": ["Use matching electrical boundaries and start/end states. Do not infer power, product performance, or why the losses occur."],
+  "delivery": {"language": "English", "tone": "Curious and conversational", "account": "portrait-education", "duration_kind": "target", "min_seconds": 35, "max_seconds": 75},
+  "material": [
+    {"id": "cycles", "status": "hypothetical", "text": "Over full comparable cycles at the same electrical boundary and initial/final charge state, battery A takes in 100 kWh and returns 75 kWh; battery B takes in 60 kWh and returns 48 kWh."},
+    {"id": "changed-case", "status": "hypothetical", "text": "In a changed case under the same conditions a third battery takes in 50 kWh and returns 40 kWh."}
+  ]
+}

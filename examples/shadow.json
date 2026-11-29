@@ -1,0 +1,11 @@
+{
+  "schema_version": "TopicRequest/1",
+  "question": "Why does an extended light source produce a softer shadow edge?",
+  "audience": "Adults photographing objects with a desk lamp",
+  "prior": "They have seen hard and soft shadows and know that an opaque object stops direct light.",
+  "objective": "Explain why a partly lit transition appears and predict how changing the apparent width of the emitting area changes that transition when the object and screen stay fixed.",
+  "takeaway": null,
+  "scope": ["Use a real documented demonstration. Focus on geometric optics; distinguish edge width from overall brightness."],
+  "delivery": {"language": "English", "tone": "Curious, grounded and accessible", "account": "portrait-education", "duration_kind": "target", "min_seconds": 35, "max_seconds": 75},
+  "material": []
+}

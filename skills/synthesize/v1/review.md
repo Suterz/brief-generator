@@ -1,0 +1,5 @@
+# Fresh reader and source critique
+
+Judge the candidate against the original request and evidence, not its polish. Read each step as this particular audience. Where would a first-time reader have to guess a causal link, what a term means, which object a number belongs to, or why the observed result follows? Name the step and the smallest specific repair. A source can state the result without explaining why; do not supply missing reasoning from your memory. Check first-use definitions in the actual prose, worked example origin, scope, the conclusion and the transfer reasoning.
+
+Return only consequential findings, with exact IDs of evidence considered. Use `missing_evidence` for a genuinely unsupported indispensable claim requiring more research; use `missing_step` for a needed bridge that the existing pack supports. Do not reject for optional polish, or for failing to choose a shot. Distinguish caller-approved hypothetical data from an actual observation. If every essential link is understandable and supported, return an empty list.

@@ -1,0 +1,134 @@
+"""Contracts shared with the independent content intake."""
+import hashlib
+import json
+from tempfile import NamedTemporaryFile
+
+from jsonschema import Draft202012Validator
+
+
+def obj(**fields):
+    return {"type": "object", "properties": fields, "required": list(fields),
+            "additionalProperties": False}
+
+
+def seq(item, low=0, high=12):
+    return {"type": "array", "items": item, "minItems": low, "maxItems": high}
+
+
+def choices(*items):
+    return {"enum": items}
+
+
+TEXT = {"type": "string", "minLength": 1, "maxLength": 3000, "pattern": r"\S"}
+ID = {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"}
+HASH = {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+IDS = seq(ID, 1)
+VERSION = lambda name: {"const": name}
+MATERIAL = obj(id=ID, text=TEXT, status=choices("approved", "uncertain", "lead", "hypothetical"))
+DELIVERY = obj(language=TEXT, tone=TEXT, account=ID, duration_kind=choices("target", "hard"),
+               min_seconds={"type": "integer", "minimum": 20, "maximum": 300},
+               max_seconds={"type": "integer", "minimum": 20, "maximum": 300})
+REQUEST = obj(schema_version=VERSION("TopicRequest/1"), question=TEXT, audience=TEXT,
+              prior=TEXT, objective=TEXT, takeaway={"type": ["string", "null"]},
+              scope=seq(TEXT), delivery=DELIVERY, material=seq(MATERIAL))
+ASSIGNMENT = obj(clarification={"type": ["string", "null"]}, requirements=seq(obj(id=ID, question=TEXT), 1, 7),
+                 searches=seq(TEXT, 2, 5))
+PASSAGE = obj(id=ID, source_id=ID, quote=TEXT, start={"type": "integer", "minimum": 0},
+              end={"type": "integer", "minimum": 1}, context=TEXT, requirements=IDS)
+SOURCE = obj(id=ID, url=TEXT, publisher=TEXT, retrieved_at=TEXT, raw_sha256=HASH, text_sha256=HASH)
+EVIDENCE = obj(schema_version=VERSION("EvidencePack/1"), request_sha256=HASH, assignment_sha256=HASH,
+               sources=seq(SOURCE, 1), passages=seq(PASSAGE, 1, 30), material=seq(MATERIAL))
+FACT = obj(id=ID, proposition=TEXT, scope=TEXT, evidence_ids=IDS, requirements=IDS)
+STEP = obj(id=ID, explanation=TEXT, fact_ids=IDS, requires=seq(ID))
+TERM = obj(term=TEXT, definition=TEXT, first_step=ID, fact_ids=IDS)
+DERIVATION = obj(id=ID, expression=TEXT, result=TEXT, operands=IDS)
+BODY = obj(introduction=STEP, facts=seq(FACT, 1, 14), steps=seq(STEP, 1, 9), terms=seq(TERM, 1),
+           example=obj(origin=IDS, scenario=TEXT, assumptions=TEXT, steps=IDS, result=TEXT, limits=TEXT),
+           derivations=seq(DERIVATION), conclusion=STEP,
+           transfer=obj(question=TEXT, answer=TEXT, reasoning=TEXT, fact_ids=IDS),
+           visible_relationships=seq(obj(id=ID, description=TEXT, fact_ids=IDS), 1, 8))
+BRIEF = obj(schema_version=VERSION("ContentBrief/1"), request_sha256=HASH, evidence_sha256=HASH,
+            revision={"type": "integer", "minimum": 1}, content=BODY)
+FINDING = obj(kind=choices("missing_evidence", "missing_step", "fidelity", "clarity", "capability", "editorial"),
+              location=TEXT, observation=TEXT, correction=TEXT, evidence_ids=seq(ID))
+CRITIQUE = obj(findings=seq(FINDING))
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+                      allow_nan=False).encode()
+
+
+def digest(value):
+    return hashlib.sha256(canonical(value)).hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def save(path, value):
+    with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
+        temporary.write(canonical(value) + b"\n")
+        name = temporary.name
+    from pathlib import Path
+    Path(name).replace(path)
+
+
+def validate(schema, value):
+    error = next(Draft202012Validator(schema).iter_errors(value), None)
+    if error is not None:
+        path = "/" + "/".join(map(str, error.absolute_path))
+        raise ValueError(f"{path}: {error.message}")
+    return value
+
+
+def index(rows):
+    result = {row["id"]: row for row in rows}
+    if len(result) != len(rows):
+        raise ValueError("duplicate artifact IDs")
+    return result
+
+
+def check_brief(request, pack, brief):
+    from .arithmetic import calculate
+
+    validate(REQUEST, request)
+    validate(EVIDENCE, pack)
+    validate(BRIEF, brief)
+    if not (digest(request) == brief["request_sha256"] == pack["request_sha256"]
+            and digest(pack) == brief["evidence_sha256"] and pack["material"] == request["material"]):
+        raise ValueError("request, evidence and content revision do not bind")
+    sources, passages = index(pack["sources"]), index(pack["passages"])
+    for passage in passages.values():
+        if (passage["source_id"] not in sources or passage["quote"] not in passage["context"]
+                or passage["end"] - passage["start"] != len(passage["quote"])):
+            raise ValueError(f"{passage['id']}: unbound passage")
+    approved = {row["id"] for row in pack["material"] if row["status"] in {"approved", "hypothetical"}}
+    origins = set(passages) | approved
+    content = brief["content"]
+    facts = index(content["facts"])
+    calculations = index(content["derivations"])
+    if len(origins | set(calculations)) != len(origins) + len(calculations):
+        raise ValueError("evidence and derivation IDs collide")
+    for row in calculations.values():
+        if set(row["operands"]) - origins or calculate(row["expression"]) != calculate(row["result"]):
+            raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
+    for row in facts.values():
+        if set(row["evidence_ids"]) - (origins | set(calculations)):
+            raise ValueError(f"{row['id']}: unsupported evidence reference")
+    ordered = [content["introduction"], *content["steps"], content["conclusion"]]
+    steps = index(ordered)
+    seen = set()
+    for row in ordered:
+        if set(row["requires"]) - seen:
+            raise ValueError(f"{row['id']}: a prerequisite is missing or occurs later")
+        seen.add(row["id"])
+    for row in [*ordered, *content["terms"], *content["visible_relationships"], content["transfer"]]:
+        if set(row["fact_ids"]) - facts.keys():
+            raise ValueError("an explanatory step, term, visual, or transfer cites an undefined fact")
+    if any(row["first_step"] not in steps for row in content["terms"]):
+        raise ValueError("technical term does not name a first-use step")
+    example = content["example"]
+    if set(example["origin"]) - origins or set(example["steps"]) - steps.keys():
+        raise ValueError("worked example does not bind to real material and explanatory steps")
