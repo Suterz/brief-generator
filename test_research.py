@@ -3,12 +3,17 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from briefgen.contracts import TEXT, reject_echoed_transfer, save, validate
+from briefgen.contracts import TEXT, reject_echoed_transfer, save, stated_percentages, validate
 from briefgen.runtime import generation_schema
 from briefgen.workflow import Stop, bound_content_schema, candidate_passages, confirm_live, missing_decision
 
 
 class ResearchControls(unittest.TestCase):
+    def test_scoped_reported_arithmetic_is_checked_exactly(self):
+        good, bad = stated_percentages("(48 kWh / 60 kWh) * 100 = 80%; 75/100 = 95%")
+        self.assertEqual(good["calculated_percent"], "80")
+        self.assertTrue(good["valid"])
+        self.assertFalse(bad["valid"])
     def test_model_can_only_cite_real_evidence_or_a_calculation_slot(self):
         packet = {"passages": [{"id": "passage-seven"}], "requirements": [{"id": "objective"}],
                   "request": {"material": [{"id": "given", "status": "approved"},

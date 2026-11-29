@@ -9,7 +9,8 @@ import sys
 from urllib.parse import urlsplit
 
 from .contracts import (ASSIGNMENT, BODY, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
-                        check_brief, choices, digest, index, obj, read, request_input, save, seq, validate)
+                        check_brief, choices, digest, index, obj, read, request_input, save, seq,
+                        stated_percentages, validate)
 from .runtime import Calls
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
@@ -177,7 +178,7 @@ def bound_content_schema(packet):
     derivation["operands"] = seq(choices(*sources), 1)
     for field in ("expression", "result"):
         derivation[field] = {"type": "string", "minLength": 1, "maxLength": 64,
-                             "pattern": r"^[0-9+*/ .()\-]+$"}
+                             "pattern": r"^[0-9+*/ .()\-]+%?$" if field == "result" else r"^[0-9+*/ .()\-]+$"}
     return schema
 
 
@@ -346,7 +347,13 @@ def prepare(args):
                   "sources": [{"id": s["id"], "publisher": s["publisher"]} for s in pack["sources"]],
                   "findings_to_resolve": feedback}
         schema = bound_content_schema(packet) if skill_version == "v5" else BODY
-        content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", packet, schema, 3100)
+        try:
+            content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", packet, schema, 3100)
+        except ValueError as error:
+            feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
+                         "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]
+            decide(out, "synthesize", revision, "repair", findings=feedback)
+            continue
         brief = {"schema_version": "ContentBrief/1", "request_sha256": digest(request),
                  "evidence_sha256": digest(pack), "revision": revision, "content": content}
         save(out / f"content-brief-{revision:02d}.json", brief)
@@ -363,6 +370,8 @@ def prepare(args):
                artifact_sha256=digest(brief), findings=feedback)
         if not feedback:
             readable_brief(out, request, pack, content)
+            save(out / "exact-calculations.json", [{**check, "fact_id": row["id"]} for row in content["facts"]
+                                                  for check in stated_percentages(row["proposition"])])
             return {"schema_version": "BriefBundle/1", "request": request, "evidence": pack,
                     "brief": brief, "assignment": assignment}
     raise Stop("withheld", "; ".join(f"{f['location']}: {f['observation']}" for f in feedback))

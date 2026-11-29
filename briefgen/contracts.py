@@ -128,6 +128,17 @@ def verify_snapshots(pack, store):
                 raise ValueError(f"{passage['id']}: quotation differs from the saved source snapshot")
 
 
+def stated_percentages(text):
+    number = r"(\d+(?:\.\d+)?)"
+    unit = r"(?:\s*(?:kWh|Wh|MWh))?"
+    formula = rf"{number}{unit}\s*[/÷]\s*{number}{unit}\s*\)?(?:\s*[*×]\s*100)?\s*=\s*{number}\s*%"
+    from fractions import Fraction
+    for match in re.finditer(formula, text, re.I):
+        returned, received, stated = map(Fraction, match.groups())
+        yield {"text": match.group(), "calculated_percent": str(returned * 100 / received) if received else None,
+               "valid": bool(received) and returned * 100 / received == stated}
+
+
 def check_brief(request, pack, brief):
     from .arithmetic import calculate
 
@@ -153,7 +164,10 @@ def check_brief(request, pack, brief):
     if origins.keys() & calculations.keys():
         raise ValueError("evidence and derivation IDs collide")
     for row in calculations.values():
-        if set(row["operands"]) - origins.keys() or calculate(row["expression"]) != calculate(row["result"]):
+        # The result is a magnitude in the calculation's output unit. A
+        # trailing percent sign records that unit, never a modulo operator.
+        result = row["result"].strip().removesuffix("%").strip()
+        if set(row["operands"]) - origins.keys() or calculate(row["expression"]) != calculate(result):
             raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
         literal_numbers = lambda text: {calculate(num) for num in re.findall(r"\d+(?:\.\d+)?", text)}
         operands = set().union(*(literal_numbers(origins[key]) for key in row["operands"]))
@@ -166,6 +180,9 @@ def check_brief(request, pack, brief):
     for row in facts.values():
         if set(row["evidence_ids"]) - (origins.keys() | calculations.keys()):
             raise ValueError(f"{row['id']}: unsupported evidence reference")
+        for computation in stated_percentages(row["proposition"]):
+            if not computation["valid"]:
+                raise ValueError(f"{row['id']}: displayed arithmetic would be false: {computation['text']}")
     ordered = [content["introduction"], *content["steps"], content["conclusion"]]
     steps = index(ordered)
     seen = set()
