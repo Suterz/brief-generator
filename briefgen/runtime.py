@@ -23,6 +23,15 @@ def request(url, data=None):
         Request(url, data, {"Content-Type": "application/json"}), timeout=180)
 
 
+def generation_schema(value):
+    """The pinned llama.cpp cannot compile arbitrary JSON Schema regexes."""
+    if isinstance(value, dict):
+        return {key: generation_schema(item) for key, item in value.items() if key != "pattern"}
+    if isinstance(value, list):
+        return [generation_schema(item) for item in value]
+    return value
+
+
 @contextmanager
 def model_server(runtime, weights, lease, log):
     with lease.open("a") as lock, log.open("a") as stream:
@@ -68,10 +77,11 @@ class Calls:
         request_data = {"messages": [{"role": "system", "content": instructions},
                                      {"role": "user", "content": canonical(packet).decode()}],
                         "response_format": {"type": "json_schema",
-                                            "json_schema": {"name": "result", "schema": schema}}, **config}
+                                            "json_schema": {"name": "result", "schema": generation_schema(schema)}}, **config}
         path = self.out / f"{name}.json"
         meta = {**self.identity, "skill": "/".join(skill.parts[-3:]), "skill_sha256": sha(skill),
-                "input_sha256": digest(packet), "schema_sha256": digest(schema), **config}
+                "input_sha256": digest(packet), "schema_sha256": digest(schema),
+                "generation_schema_sha256": digest(generation_schema(schema)), **config}
         if path.exists():
             receipt = read(path)
             if receipt["call"] != meta:

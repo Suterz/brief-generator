@@ -1,6 +1,8 @@
 """Contracts shared with the independent content intake."""
 import hashlib
 import json
+from pathlib import Path
+import re
 from tempfile import NamedTemporaryFile
 
 from jsonschema import Draft202012Validator
@@ -23,12 +25,15 @@ TEXT = {"type": "string", "minLength": 1, "maxLength": 3000, "pattern": r"\S"}
 ID = {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$"}
 HASH = {"type": "string", "pattern": "^[a-f0-9]{64}$"}
 IDS = seq(ID, 1)
-VERSION = lambda name: {"const": name}
+def version(name):
+    return {"const": name}
+
+
 MATERIAL = obj(id=ID, text=TEXT, status=choices("approved", "uncertain", "lead", "hypothetical"))
 DELIVERY = obj(language=TEXT, tone=TEXT, account=ID, duration_kind=choices("target", "hard"),
                min_seconds={"type": "integer", "minimum": 20, "maximum": 300},
                max_seconds={"type": "integer", "minimum": 20, "maximum": 300})
-REQUEST = obj(schema_version=VERSION("TopicRequest/1"), question=TEXT, audience=TEXT,
+REQUEST = obj(schema_version=version("TopicRequest/1"), question=TEXT, audience=TEXT,
               prior=TEXT, objective=TEXT, takeaway={"type": ["string", "null"]},
               scope=seq(TEXT), delivery=DELIVERY, material=seq(MATERIAL))
 ASSIGNMENT = obj(clarification={"type": ["string", "null"]}, requirements=seq(obj(id=ID, question=TEXT), 1, 7),
@@ -36,7 +41,7 @@ ASSIGNMENT = obj(clarification={"type": ["string", "null"]}, requirements=seq(ob
 PASSAGE = obj(id=ID, source_id=ID, quote=TEXT, start={"type": "integer", "minimum": 0},
               end={"type": "integer", "minimum": 1}, context=TEXT, requirements=IDS)
 SOURCE = obj(id=ID, url=TEXT, publisher=TEXT, retrieved_at=TEXT, raw_sha256=HASH, text_sha256=HASH)
-EVIDENCE = obj(schema_version=VERSION("EvidencePack/1"), request_sha256=HASH, assignment_sha256=HASH,
+EVIDENCE = obj(schema_version=version("EvidencePack/1"), request_sha256=HASH, assignment_sha256=HASH,
                sources=seq(SOURCE, 1), passages=seq(PASSAGE, 1, 30), material=seq(MATERIAL))
 FACT = obj(id=ID, proposition=TEXT, scope=TEXT, evidence_ids=IDS, requirements=IDS)
 STEP = obj(id=ID, explanation=TEXT, fact_ids=IDS, requires=seq(ID))
@@ -47,7 +52,7 @@ BODY = obj(introduction=STEP, facts=seq(FACT, 1, 14), steps=seq(STEP, 1, 9), ter
            derivations=seq(DERIVATION), conclusion=STEP,
            transfer=obj(question=TEXT, answer=TEXT, reasoning=TEXT, fact_ids=IDS),
            visible_relationships=seq(obj(id=ID, description=TEXT, fact_ids=IDS), 1, 8))
-BRIEF = obj(schema_version=VERSION("ContentBrief/1"), request_sha256=HASH, evidence_sha256=HASH,
+BRIEF = obj(schema_version=version("ContentBrief/1"), request_sha256=HASH, evidence_sha256=HASH,
             revision={"type": "integer", "minimum": 1}, content=BODY)
 FINDING = obj(kind=choices("missing_evidence", "missing_step", "fidelity", "clarity", "capability", "editorial"),
               location=TEXT, observation=TEXT, correction=TEXT, evidence_ids=seq(ID))
@@ -71,7 +76,6 @@ def save(path, value):
     with NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
         temporary.write(canonical(value) + b"\n")
         name = temporary.name
-    from pathlib import Path
     Path(name).replace(path)
 
 
@@ -104,18 +108,29 @@ def check_brief(request, pack, brief):
         if (passage["source_id"] not in sources or passage["quote"] not in passage["context"]
                 or passage["end"] - passage["start"] != len(passage["quote"])):
             raise ValueError(f"{passage['id']}: unbound passage")
-    approved = {row["id"] for row in pack["material"] if row["status"] in {"approved", "hypothetical"}}
-    origins = set(passages) | approved
+    approved = {row["id"]: row["text"] for row in pack["material"]
+                if row["status"] in {"approved", "hypothetical"}}
+    if set(approved) & passages.keys():
+        raise ValueError("caller and passage IDs collide")
+    origins = {**{key: row["quote"] for key, row in passages.items()}, **approved}
     content = brief["content"]
     facts = index(content["facts"])
     calculations = index(content["derivations"])
-    if len(origins | set(calculations)) != len(origins) + len(calculations):
+    if origins.keys() & calculations.keys():
         raise ValueError("evidence and derivation IDs collide")
     for row in calculations.values():
-        if set(row["operands"]) - origins or calculate(row["expression"]) != calculate(row["result"]):
+        if set(row["operands"]) - origins.keys() or calculate(row["expression"]) != calculate(row["result"]):
             raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
+        literal_numbers = lambda text: {calculate(num) for num in re.findall(r"\d+(?:\.\d+)?", text)}
+        operands = set().union(*(literal_numbers(origins[key]) for key in row["operands"]))
+        expression = row["expression"].replace(" ", "")
+        # Multiplying or dividing by a literal 100 is a percent conversion,
+        # rather than another measurement to look up.
+        expression = re.sub(r"\*100(?![\d.])", "", expression)
+        if literal_numbers(expression) - operands:
+            raise ValueError(f"{row['id']}: arithmetic introduces an uncited operand")
     for row in facts.values():
-        if set(row["evidence_ids"]) - (origins | set(calculations)):
+        if set(row["evidence_ids"]) - (origins.keys() | calculations.keys()):
             raise ValueError(f"{row['id']}: unsupported evidence reference")
     ordered = [content["introduction"], *content["steps"], content["conclusion"]]
     steps = index(ordered)
@@ -130,5 +145,5 @@ def check_brief(request, pack, brief):
     if any(row["first_step"] not in steps for row in content["terms"]):
         raise ValueError("technical term does not name a first-use step")
     example = content["example"]
-    if set(example["origin"]) - origins or set(example["steps"]) - steps.keys():
+    if set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys():
         raise ValueError("worked example does not bind to real material and explanatory steps")
