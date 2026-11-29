@@ -132,17 +132,20 @@ def verify_snapshots(pack, store):
                 raise ValueError(f"{passage['id']}: quotation differs from the saved source snapshot")
 
 
+UNIT_SCALE = {"Wh": ("energy", 1), "kWh": ("energy", 1000), "MWh": ("energy", 10**6),
+              "W": ("power", 1), "kW": ("power", 1000), "MW": ("power", 10**6)}
+MEASURED_RATIO = r"(\d+(?:\.\d+)?)\s*(Wh|kWh|MWh|W|kW|MW)\s*[/÷]\s*(\d+(?:\.\d+)?)\s*(Wh|kWh|MWh|W|kW|MW)\b"
+
+
 def stated_percentages(text):
     number = r"(\d+(?:\.\d+)?)"
     unit = r"(?:\s*(kWh|Wh|MWh|kW|MW|W)\b)?"
     formula = rf"(?<![\w.]){number}{unit}\s*[/÷]\s*{number}{unit}\s*\)?(?:\s*[*×]\s*100)?\s*=\s*{number}\s*%"
     from fractions import Fraction
-    scales = {"Wh": ("energy", 1), "kWh": ("energy", 1000), "MWh": ("energy", 10**6),
-              "W": ("power", 1), "kW": ("power", 1000), "MW": ("power", 10**6)}
     for match in re.finditer(formula, text):
         numerator, numerator_unit, denominator, denominator_unit, display = match.groups()
-        first_type, first_scale = scales.get(numerator_unit, (None, 1))
-        second_type, second_scale = scales.get(denominator_unit, (None, 1))
+        first_type, first_scale = UNIT_SCALE.get(numerator_unit, (None, 1))
+        second_type, second_scale = UNIT_SCALE.get(denominator_unit, (None, 1))
         second = Fraction(denominator) * second_scale
         value = Fraction(numerator) * first_scale * 100 / second if second and first_type == second_type else None
         yield {"text": match.group(), "calculated_percent": str(value) if value is not None else None,
@@ -186,9 +189,22 @@ def verify_teaching_order(ordered, facts):
 
 def check_equation(expression, result):
     from .arithmetic import calculate
+    from fractions import Fraction
 
     lhs, separator, rhs = expression.partition("=")
-    value = calculate(lhs.strip())
+    def cancel_units(match):
+        numerator, first_unit, denominator, second_unit = match.groups()
+        first_kind, first_scale = UNIT_SCALE[first_unit]
+        second_kind, second_scale = UNIT_SCALE[second_unit]
+        if first_kind != second_kind:
+            raise ValueError("an explicit ratio combines incompatible measurement dimensions")
+        bottom = Fraction(denominator) * second_scale
+        if not bottom:
+            raise ValueError("a ratio cannot divide by zero")
+        value = Fraction(numerator) * first_scale / bottom
+        return f"({value.numerator}/{value.denominator})"
+
+    value = calculate(re.sub(MEASURED_RATIO, cancel_units, lhs).strip())
     if ((separator and value != calculate(rhs.strip()))
             or value != calculate(result.strip().removesuffix("%").strip())):
         raise ValueError("arithmetic expression, equality and reported result disagree")
@@ -225,6 +241,7 @@ def check_brief(request, pack, brief):
         if set(row["operands"]) - origins.keys():
             raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
         lhs = check_equation(row["expression"], row["result"])
+        cite_measured_values(lhs, [origins[key] for key in row["operands"]], available=origins)
         literal_numbers = lambda text: {calculate(num) for num in re.findall(r"\d+(?:\.\d+)?", text)}
         operands = set().union(*(literal_numbers(origins[key]) for key in row["operands"]))
         expression = lhs.replace(" ", "")

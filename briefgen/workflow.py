@@ -191,7 +191,7 @@ def bound_content_schema(packet):
     for field in ("expression", "result"):
         derivation[field] = {"type": "string", "minLength": 1, "maxLength": 64,
                              "pattern": (r"^[0-9+*/ .()\-]+%?$" if field == "result"
-                                         else r"^[0-9+*/ .()\-]+(?:=[0-9+*/ .()\-]+)?$")}
+                                         else r"^[0-9+*/÷ .()=WhkM\-]+$")}
     return schema
 
 
