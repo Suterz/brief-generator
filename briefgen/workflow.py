@@ -292,7 +292,11 @@ def repair_transfer_question(content, packet, call, revision, *,
         return {source for key in used for source in calculations.get(key, {}).get("operands", [key])}
 
     def matches_case(exercise):
-        return (not required_case or required_case["id"] in cited_origins(exercise)
+        if not required_case:
+            return True
+        if set(exercise["fact_ids"]) - facts.keys():
+            return False
+        return (required_case["id"] in cited_origins(exercise)
                 and measured_values(required_case["text"]) <= measured_values(exercise["question"]))
 
     if retain_caller_case and required_case and not any(

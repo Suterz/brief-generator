@@ -90,7 +90,7 @@ class ResearchControls(unittest.TestCase):
         packet = {"request": {"question": "Why does flow change?", "material": [case]},
                   "requirements": [{"id": "practice"}], "passages": []}
         content = {"facts": [{"id": "rule", "proposition": "Flow can change with power.", "evidence_ids": []}],
-                   "derivations": [], "transfer": {"question": "How does flow change?", "fact_ids": ["rule"]}}
+                   "derivations": [], "transfer": {"question": "How does flow change?", "fact_ids": ["old-case-id"]}}
 
         def call(name, skill, data, schema, tokens):
             if name == "transfer-case-01":
