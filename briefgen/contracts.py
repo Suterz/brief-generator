@@ -109,6 +109,25 @@ def reject_echoed_transfer(question, proposed):
         raise ValueError("transfer repeats the central question; ask for a prediction or application in a changed case")
 
 
+def verify_snapshots(pack, store):
+    documents = {}
+    for path in store.glob("r*-*.json"):
+        receipt = read(path)
+        if receipt["action"] == "document" and "text" in receipt["result"]:
+            document = receipt["result"]
+            documents[(document["page"], document["sha256"])] = document["text"]
+    for source in pack["sources"]:
+        raw_hash = source["raw_sha256"]
+        text = documents.get((source["url"], raw_hash))
+        raw = store / f"{raw_hash}.raw"
+        if (not raw.is_file() or hashlib.sha256(raw.read_bytes()).hexdigest() != raw_hash
+                or text is None or hashlib.sha256(text.encode()).hexdigest() != source["text_sha256"]):
+            raise ValueError(f"{source['id']}: retrieved snapshot and extracted text do not bind")
+        for passage in pack["passages"]:
+            if passage["source_id"] == source["id"] and text[passage["start"]:passage["end"]] != passage["quote"]:
+                raise ValueError(f"{passage['id']}: quotation differs from the saved source snapshot")
+
+
 def check_brief(request, pack, brief):
     from .arithmetic import calculate
 

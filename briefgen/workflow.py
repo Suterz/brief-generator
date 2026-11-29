@@ -88,13 +88,26 @@ def candidate_passages(text, assignment):
 
     wanted = tokens(question)
     candidates = []
-    for block in re.finditer(r"\S(?:[^\n]|\n(?!\s*\n)){28,720}", text):
-        if not (hits := wanted & tokens(block.group())):
+    lines = list(re.finditer(r"^[ \t]*\S[^\n]*", text, re.M))
+    for i, line in enumerate(lines):
+        start = line.start()
+        end = min(lines[min(i+3, len(lines)-1)].end(), start+540)
+        quote = text[start:end].strip()
+        offset = text.find(quote, start, end)
+        if len(quote.split()) < 6 or not (hits := wanted & tokens(quote)):
             continue
-        dots = block.group().count("...")
-        score = len(hits) / (1 + dots + len(block.group())/850)
-        candidates.append((score, block.start(), block.group()))
-    best = sorted(candidates, reverse=True)[:14]
+        signal = re.search(r"\b(?:is defined|is the ratio|measured|experiment|because|blocked|results?)\b",
+                           quote, re.I)
+        score = (len(hits) + (2 if signal else 0)) / (1 + quote.count("...") + len(quote)/700)
+        candidates.append((score, offset, quote))
+    best = []
+    for row in sorted(candidates, reverse=True):
+        _, offset, quote = row
+        if any(abs(offset - previous[1]) < min(len(quote), len(previous[2])) * .75 for previous in best):
+            continue
+        best.append(row)
+        if len(best) == 14:
+            break
     return [{"id": f"excerpt-{i}", "quote": excerpt, "offset": offset}
             for i, (_, offset, excerpt) in enumerate(best, 1)]
 
