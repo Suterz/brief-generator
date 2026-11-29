@@ -139,6 +139,18 @@ def stated_percentages(text):
                "valid": bool(received) and returned * 100 / received == stated}
 
 
+def cite_measured_values(text, evidence):
+    """Narrow literal corroboration for quantities, independent of model approval."""
+    from fractions import Fraction
+
+    pattern = r"(?<![\d.])(\d+(?:\.\d+)?)\s*(kWh|MWh|Wh|kW|MW|W)\b"
+    actual = {(Fraction(number), unit) for number, unit in re.findall(pattern, text)}
+    supported = {(Fraction(number), unit) for source in evidence
+                 for number, unit in re.findall(pattern, source)}
+    if missing := actual - supported:
+        raise ValueError("cited evidence does not contain " + ", ".join(f"{n} {u}" for n, u in sorted(missing)))
+
+
 def verify_teaching_order(ordered, facts):
     steps = index(ordered)
     if steps.keys() & facts.keys():
@@ -198,6 +210,10 @@ def check_brief(request, pack, brief):
         for computation in stated_percentages(row["proposition"]):
             if not computation["valid"]:
                 raise ValueError(f"{row['id']}: displayed arithmetic would be false: {computation['text']}")
+        try:
+            cite_measured_values(row["proposition"], [origins[entry] for entry in row["evidence_ids"] if entry in origins])
+        except ValueError as error:
+            raise ValueError(f"{row['id']}: {error}") from error
     ordered = [content["introduction"], *content["steps"], content["conclusion"]]
     steps = verify_teaching_order(ordered, facts)
     for row in [*content["terms"], *content["visible_relationships"], content["transfer"]]:

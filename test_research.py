@@ -3,13 +3,21 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from briefgen.contracts import (TEXT, reject_echoed_transfer, save, stated_percentages, validate,
+from briefgen.contracts import (TEXT, cite_measured_values, reject_echoed_transfer, save, stated_percentages, validate,
                                 verify_teaching_order)
 from briefgen.runtime import generation_schema
 from briefgen.workflow import Stop, bound_content_schema, candidate_passages, confirm_live, missing_decision, numbered_content
 
 
 class ResearchControls(unittest.TestCase):
+    def test_a_reference_on_the_same_topic_is_not_an_operand_source(self):
+        claim = "The first device takes in 100 kWh."
+        with self.assertRaisesRegex(ValueError, "100 kWh"):
+            cite_measured_values(claim, ["Efficiency divides returned energy by input."])
+        with self.assertRaisesRegex(ValueError, "100 kWh"):
+            cite_measured_values(claim, ["The device is rated at 100 kW."])
+        cite_measured_values(claim, ["This hypothetical device takes in 100 kWh."])
+
     def test_numbered_steps_bind_example_and_glossary_to_same_text(self):
         disclosure = {"explanation": "The supported explanation.", "fact_ids": ["fact"]}
         raw = {"introduction": disclosure, "steps": [{**disclosure, "requires_steps": [0]}],

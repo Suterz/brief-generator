@@ -372,7 +372,10 @@ def prepare(args):
     if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6"}:
         raise ValueError("unknown synthesis skill version")
     synthesis = SKILLS / "synthesize" / skill_version
-    reviewer = synthesis / "review.md" if skill_version in {"v1", "v2"} else SKILLS / "synthesize/v2/review.md"
+    reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
+    if reviewer_version not in {"v1", "v2", "v3"}:
+        raise ValueError("unknown brief reviewer version")
+    reviewer = SKILLS / "synthesize" / reviewer_version / "review.md"
     prior = None
     for revision in (1, 2, 3):
         if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
