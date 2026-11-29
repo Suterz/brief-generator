@@ -184,6 +184,17 @@ def verify_teaching_order(ordered, facts):
     return steps
 
 
+def check_equation(expression, result):
+    from .arithmetic import calculate
+
+    lhs, separator, rhs = expression.partition("=")
+    value = calculate(lhs.strip())
+    if ((separator and value != calculate(rhs.strip()))
+            or value != calculate(result.strip().removesuffix("%").strip())):
+        raise ValueError("arithmetic expression, equality and reported result disagree")
+    return lhs
+
+
 def check_brief(request, pack, brief):
     from .arithmetic import calculate
 
@@ -211,12 +222,12 @@ def check_brief(request, pack, brief):
     for row in calculations.values():
         # The result is a magnitude in the calculation's output unit. A
         # trailing percent sign records that unit, never a modulo operator.
-        result = row["result"].strip().removesuffix("%").strip()
-        if set(row["operands"]) - origins.keys() or calculate(row["expression"]) != calculate(result):
+        if set(row["operands"]) - origins.keys():
             raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
+        lhs = check_equation(row["expression"], row["result"])
         literal_numbers = lambda text: {calculate(num) for num in re.findall(r"\d+(?:\.\d+)?", text)}
         operands = set().union(*(literal_numbers(origins[key]) for key in row["operands"]))
-        expression = row["expression"].replace(" ", "")
+        expression = lhs.replace(" ", "")
         # Multiplying or dividing by a literal 100 is a percent conversion,
         # rather than another measurement to look up.
         expression = re.sub(r"\*100(?![\d.])", "", expression)

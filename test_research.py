@@ -10,6 +10,12 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_an_echoed_equality_is_verified_not_discarded(self):
+        from briefgen.contracts import check_equation
+        self.assertEqual(check_equation("40/50 = 0.8", "0.8").strip(), "40/50")
+        self.assertEqual(check_equation("3/8 * 100", "37.5%"), "3/8 * 100")
+        with self.assertRaisesRegex(ValueError, "disagree"):
+            check_equation("40/50 = 0.9", "0.8")
     def test_transfer_repair_uses_only_cited_measurements(self):
         from briefgen.workflow import repair_transfer_question
         request = {"question": "Why does the flow change?", "material": [
@@ -24,6 +30,12 @@ class ResearchControls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "32 W"):
             repair_transfer_question(
                 content, packet, lambda *args: {**accepted, "question": "What changes at 32 W?"}, 1)
+        def choose(name, *args):
+            if name == "transfer-case-01":
+                return {"changed_case_id": "example"}
+            return {**accepted, "question": "Which setup draws more power?"}
+        with self.assertRaisesRegex(ValueError, "stated quantities from example"):
+            repair_transfer_question(content, packet, choose, 1, bind_case=True)
     def test_citation_repair_does_not_rewrite_prose_or_offer_unverified_inputs(self):
         from briefgen.workflow import repair_measurement_refs
 
