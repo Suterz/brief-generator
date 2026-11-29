@@ -10,6 +10,17 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_prose_must_cite_the_measurement_even_when_its_fact_exists(self):
+        from briefgen.contracts import verify_prose_measurements
+        facts = {"rule": {"evidence_ids": ["definition"]}, "reading": {"evidence_ids": ["observed"]}}
+        scene = {"id": "example", "explanation": "In this trial the lamp drew 16 W.", "fact_ids": ["rule"]}
+        content = {"introduction": scene, "steps": [], "conclusion": {"fact_ids": []},
+                   "terms": [], "visible_relationships": [], "transfer": {"fact_ids": []}}
+        origins = {"definition": "The metric divides output by input.", "observed": "The lamp drew 16 W."}
+        with self.assertRaisesRegex(ValueError, "example:.*16 W"):
+            verify_prose_measurements(content, facts, origins, {})
+        scene["fact_ids"].append("reading")
+        verify_prose_measurements(content, facts, origins, {})
     def test_an_echoed_equality_is_verified_not_discarded(self):
         from briefgen.contracts import check_equation
         self.assertEqual(check_equation("40/50 = 0.8", "0.8").strip(), "40/50")

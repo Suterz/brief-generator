@@ -211,6 +211,24 @@ def check_equation(expression, result):
     return lhs
 
 
+def verify_prose_measurements(content, facts, origins, calculations):
+    """A valid fact ledger alone cannot corroborate arbitrary prose numerals."""
+    segments = [content["introduction"], *content["steps"], content["conclusion"],
+                *content["terms"], *content["visible_relationships"], content["transfer"]]
+    for section in segments:
+        linked = {ref for key in section["fact_ids"] for ref in facts[key]["evidence_ids"]}
+        operands = {origin for ref in linked for origin in calculations.get(ref, {}).get("operands", [ref])}
+        text = " ".join(section.get(field, "") for field in
+                        ("explanation", "definition", "description", "question", "answer", "reasoning"))
+        try:
+            cite_measured_values(text, [origins[key] for key in operands if key in origins], available=origins)
+        except ValueError as error:
+            label = section.get("id", section.get("term", "transfer"))
+            raise ValueError(f"{label}: {error}") from error
+        if any(not value["valid"] for value in stated_percentages(text)):
+            raise ValueError(f"{section.get('id', 'exercise')}: unsupported ratio in the explanatory text")
+
+
 def check_brief(request, pack, brief):
     from .arithmetic import calculate
 
@@ -279,3 +297,6 @@ def check_brief(request, pack, brief):
     example = content["example"]
     if set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys():
         raise ValueError("worked example does not bind to real material and explanatory steps")
+    verify_prose_measurements(content, facts, origins, calculations)
+    example_text = " ".join(example[key] for key in ("scenario", "assumptions", "result", "limits"))
+    cite_measured_values(example_text, [origins[key] for key in example["origin"]], available=origins)
