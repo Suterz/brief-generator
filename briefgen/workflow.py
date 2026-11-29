@@ -376,7 +376,11 @@ def prepare(args):
     prior = None
     for revision in (1, 2, 3):
         if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
-            pack = research(out, call, request, assignment, revision, feedback)
+            try:
+                pack = research(out, call, request, assignment, revision, feedback)
+            except Stop as error:
+                decide(out, "research", revision, error.status, reason=str(error))
+                raise
         packet = {"request": request, "requirements": assignment["requirements"],
                   "passages": [{k: v for k, v in p.items() if k not in {"start", "end", "context"}}
                                for p in pack["passages"][:10]],
