@@ -10,6 +10,20 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_transfer_repair_uses_only_cited_measurements(self):
+        from briefgen.workflow import repair_transfer_question
+        request = {"question": "Why does the flow change?", "material": [
+            {"id": "example", "status": "hypothetical", "text": "The changed trial used 16 W."}]}
+        content = {"facts": [{"id": "case", "evidence_ids": ["example"]}], "derivations": [],
+                   "transfer": {"question": request["question"]}, "other": "Keep this."}
+        packet = {"request": request, "passages": []}
+        accepted = {"question": "What changes at 16 W?", "answer": "Flow slows.",
+                    "reasoning": "This is the lower setting.", "fact_ids": ["case"]}
+        good = repair_transfer_question(content, packet, lambda *args: accepted, 1)
+        self.assertEqual(good, {**content, "transfer": accepted})
+        with self.assertRaisesRegex(ValueError, "32 W"):
+            repair_transfer_question(
+                content, packet, lambda *args: {**accepted, "question": "What changes at 32 W?"}, 1)
     def test_citation_repair_does_not_rewrite_prose_or_offer_unverified_inputs(self):
         from briefgen.workflow import repair_measurement_refs
 
