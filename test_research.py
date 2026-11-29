@@ -10,6 +10,18 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_retain_only_referenced_verbatim_caller_facts(self):
+        from briefgen.workflow import retain_referenced_caller_facts
+        given = {"id": "test", "status": "hypothetical", "text": "The pump drew 16 W."}
+        claim = {"id": "example-givens-1", "scope": "Verbatim caller-supplied hypothetical worked example",
+                 "evidence_ids": ["test"], "proposition": given["text"], "requirements": ["trial"]}
+        section = {"fact_ids": ["example-givens-1"]}
+        brief = {"facts": [], "introduction": section, "steps": [], "conclusion": section, "terms": [],
+                 "visible_relationships": [], "transfer": section}
+        for candidate, expected in ((claim, [claim]), ({**claim, "proposition": "The pump drew 32 W."}, [])):
+            fixed = retain_referenced_caller_facts(brief, {"facts": [candidate]},
+                                                   {"material": [given]}, [{"id": "trial"}])
+            self.assertEqual(fixed["facts"], expected)
     def test_explanation_repair_only_adds_supported_reference(self):
         from briefgen.workflow import repair_explanation_refs
         detail = {"id": "intro", "explanation": "The larger pump drew 16 W.", "fact_ids": ["principle"]}

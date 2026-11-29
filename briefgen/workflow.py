@@ -416,6 +416,30 @@ def repair_explanation_refs(content, packet, call, revision):
             "steps": updated[1:-1], "conclusion": updated[-1]}
 
 
+def retain_referenced_caller_facts(content, prior, request, requirements):
+    """Restore only exact caller facts materialized by an earlier local repair."""
+    known = index(content["facts"])
+    material = {row["id"]: row for row in request["material"]
+                if row["status"] in {"approved", "hypothetical"}}
+    leaves = [content["introduction"], *content["steps"], content["conclusion"],
+              *content["terms"], *content["visible_relationships"], content["transfer"]]
+    referenced = {key for row in leaves for key in row["fact_ids"]} - known.keys()
+    allowed = index(requirements)
+    retained = []
+    for row in prior["facts"]:
+        if row["id"] not in referenced or not re.fullmatch(r"(?:example|transfer)-givens-\d+", row["id"]):
+            continue
+        origins = row["evidence_ids"]
+        if len(origins) != 1 or origins[0] not in material:
+            continue
+        caller = material[origins[0]]
+        if (row["proposition"] == caller["text"] and not (set(row["requirements"]) - allowed.keys())
+                and row["scope"] in {f"Verbatim caller-supplied {caller['status']} {kind}"
+                                     for kind in ("worked example", "changed case")}):
+            retained.append(row)
+    return {**content, "facts": [*content["facts"], *retained]}
+
+
 def research(out, call, request, assignment, revision, feedback=()):
     responses = out / "retrieval"
     responses.mkdir(exist_ok=True)
@@ -569,7 +593,7 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {f"v{number}" for number in range(1, 16)}:
+    if skill_version not in {f"v{number}" for number in range(1, 17)}:
         raise ValueError("unknown synthesis skill version")
     numbered = skill_version not in {"v1", "v2", "v3", "v4", "v5"}
     synthesis = SKILLS / "synthesize" / ("v6" if numbered else skill_version)
@@ -605,13 +629,15 @@ def prepare(args):
             save(out / f"draft-content-{revision:02d}.json", content)
             if numbered and skill_version != "v6":
                 content = repair_measurement_refs(content, packet, call, revision, pairwise=skill_version != "v7")
-            if skill_version in {"v9", "v10", "v11", "v12", "v13", "v14", "v15"}:
+            if skill_version == "v16" and prior is not None:
+                content = retain_referenced_caller_facts(content, prior, request, assignment["requirements"])
+            if skill_version not in {f"v{n}" for n in range(1, 9)}:
                 content = repair_transfer_question(content, packet, call, revision, focused=skill_version != "v9",
                                                    bind_case=skill_version not in {"v9", "v10"},
-                                                   isolate=skill_version in {"v12", "v13", "v14", "v15"},
-                                                   require_case_fact=skill_version in {"v13", "v14", "v15"},
-                                                   retain_caller_case=skill_version in {"v14", "v15"})
-            if skill_version == "v15":
+                                                   isolate=skill_version in {"v12", "v13", "v14", "v15", "v16"},
+                                                   require_case_fact=skill_version in {"v13", "v14", "v15", "v16"},
+                                                   retain_caller_case=skill_version in {"v14", "v15", "v16"})
+            if skill_version in {"v15", "v16"}:
                 content = repair_explanation_refs(content, packet, call, revision)
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
