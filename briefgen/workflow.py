@@ -1,5 +1,6 @@
 """Evaluate the request, research it live, then develop and verify the explanation."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -55,7 +56,6 @@ def broker(action, argument, store):
         command = [launcher, action, argument, str(store)]
     try:
         response = subprocess.run(command, check=True, capture_output=True, text=True, timeout=45)
-        import json
         return json.loads(response.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return {"error": "broker_unavailable", "requests": 0}
