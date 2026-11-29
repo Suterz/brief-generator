@@ -267,7 +267,7 @@ def repair_measurement_refs(content, packet, call, revision, *, pairwise=False):
         for row in content["facts"]]}
 
 
-def repair_transfer_question(content, packet, call, revision, *, focused=False, bind_case=False):
+def repair_transfer_question(content, packet, call, revision, *, focused=False, bind_case=False, isolate=False):
     request = packet["request"]
     material = {item["id"]: item for item in request["material"]
                 if item["status"] in {"approved", "hypothetical"}}
@@ -300,10 +300,22 @@ def repair_transfer_question(content, packet, call, revision, *, focused=False, 
         for key, cap in {"question": 260, "answer": 120, "reasoning": 250}.items():
             schema["properties"][key] = {**fields[key], "maxLength": cap}
     skill = "v10" if focused else "v9"
-    replacement = call(f"transfer-repair-{revision:02d}", SKILLS / f"synthesize/{skill}/transfer.md",
-                       {"request": request, "facts": content["facts"],
-                        "derivations": content["derivations"], "previous": content["transfer"],
-                        **({"required_changed_case": required_case} if required_case else {})}, schema, 650)
+    if isolate and required_case:
+        givens = required_case["text"]
+        amounts = measured_values(givens)
+        eligible = [row for row in facts.values() if measured_values(row["proposition"]) <= amounts]
+        schema["properties"]["fact_ids"] = seq(choices(*(row["id"] for row in eligible)), 1)
+        response = call(f"transfer-repair-{revision:02d}", SKILLS / "synthesize/v12/transfer.md",
+                        {"givens": givens, "facts": eligible,
+                         "derivations": [row for row in calculations.values()
+                                         if set(row["operands"]) == {required_case["id"]}]},
+                        schema, 650)
+        replacement = {**response, "question": f"{givens} {response['question']}"}
+    else:
+        replacement = call(f"transfer-repair-{revision:02d}", SKILLS / f"synthesize/{skill}/transfer.md",
+                           {"request": request, "facts": content["facts"],
+                            "derivations": content["derivations"], "previous": content["transfer"],
+                            **({"required_changed_case": required_case} if required_case else {})}, schema, 650)
     if not matches_case(replacement):
         raise ValueError(f"transfer question must give the stated quantities from {required_case['id']}")
     provenance = {row["id"]: row["quote"] for row in packet["passages"]}
@@ -468,9 +480,9 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11"}:
+    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12"}:
         raise ValueError("unknown synthesis skill version")
-    numbered = skill_version in {"v6", "v7", "v8", "v9", "v10", "v11"}
+    numbered = skill_version in {"v6", "v7", "v8", "v9", "v10", "v11", "v12"}
     synthesis = SKILLS / "synthesize" / ("v6" if numbered else skill_version)
     reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
     if reviewer_version not in {"v1", "v2", "v3", "v4"}:
@@ -502,11 +514,11 @@ def prepare(args):
             if numbered:
                 content = numbered_content(content)
             save(out / f"draft-content-{revision:02d}.json", content)
-            if skill_version in {"v7", "v8", "v9", "v10", "v11"}:
+            if numbered and skill_version != "v6":
                 content = repair_measurement_refs(content, packet, call, revision, pairwise=skill_version != "v7")
-            if skill_version in {"v9", "v10", "v11"}:
+            if skill_version in {"v9", "v10", "v11", "v12"}:
                 content = repair_transfer_question(content, packet, call, revision, focused=skill_version != "v9",
-                                                   bind_case=skill_version == "v11")
+                                                   bind_case=skill_version in {"v11", "v12"}, isolate=skill_version == "v12")
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]

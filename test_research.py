@@ -20,7 +20,8 @@ class ResearchControls(unittest.TestCase):
         from briefgen.workflow import repair_transfer_question
         request = {"question": "Why does the flow change?", "material": [
             {"id": "example", "status": "hypothetical", "text": "The changed trial used 16 W."}]}
-        content = {"facts": [{"id": "case", "evidence_ids": ["example"]}], "derivations": [],
+        content = {"facts": [{"id": "case", "proposition": "The changed trial used 16 W.",
+                              "evidence_ids": ["example"]}], "derivations": [],
                    "transfer": {"question": request["question"]}, "other": "Keep this."}
         packet = {"request": request, "passages": []}
         accepted = {"question": "What changes at 16 W?", "answer": "Flow slows.",
@@ -36,6 +37,16 @@ class ResearchControls(unittest.TestCase):
             return {**accepted, "question": "Which setup draws more power?"}
         with self.assertRaisesRegex(ValueError, "stated quantities from example"):
             repair_transfer_question(content, packet, choose, 1, bind_case=True)
+        def isolate(name, skill, data, schema, tokens):
+            if name == "transfer-case-01":
+                return {"changed_case_id": "example"}
+            self.assertNotIn("previous", data)
+            self.assertEqual(data["givens"], "The changed trial used 16 W.")
+            return {**accepted, "question": "How does the change affect flow?"}
+        isolated = repair_transfer_question(content, packet, isolate, 1, focused=True,
+                                            bind_case=True, isolate=True)
+        self.assertEqual(isolated["transfer"]["question"],
+                         "The changed trial used 16 W. How does the change affect flow?")
     def test_citation_repair_does_not_rewrite_prose_or_offer_unverified_inputs(self):
         from briefgen.workflow import repair_measurement_refs
 
