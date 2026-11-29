@@ -267,7 +267,8 @@ def repair_measurement_refs(content, packet, call, revision, *, pairwise=False):
         for row in content["facts"]]}
 
 
-def repair_transfer_question(content, packet, call, revision, *, focused=False, bind_case=False, isolate=False):
+def repair_transfer_question(content, packet, call, revision, *,
+                             focused=False, bind_case=False, isolate=False, require_case_fact=False):
     request = packet["request"]
     material = {item["id"]: item for item in request["material"]
                 if item["status"] in {"approved", "hypothetical"}}
@@ -305,11 +306,21 @@ def repair_transfer_question(content, packet, call, revision, *, focused=False, 
         amounts = measured_values(givens)
         eligible = [row for row in facts.values() if measured_values(row["proposition"]) <= amounts]
         schema["properties"]["fact_ids"] = seq(choices(*(row["id"] for row in eligible)), 1)
-        response = call(f"transfer-repair-{revision:02d}", SKILLS / "synthesize/v12/transfer.md",
+        version = "v13" if require_case_fact else "v12"
+        if require_case_fact:
+            case_facts = [row["id"] for row in eligible
+                          if required_case["id"] in cited_origins({"fact_ids": [row["id"]]})]
+            if not case_facts:
+                raise ValueError(f"no approved fact binds to the designated transfer case {required_case['id']}")
+            schema = obj(**schema["properties"], case_fact_id=choices(*case_facts))
+        response = call(f"transfer-repair-{revision:02d}", SKILLS / f"synthesize/{version}/transfer.md",
                         {"givens": givens, "facts": eligible,
                          "derivations": [row for row in calculations.values()
                                          if set(row["operands"]) == {required_case["id"]}]},
                         schema, 650)
+        if require_case_fact:
+            case_fact = response.pop("case_fact_id")
+            response["fact_ids"] = list(dict.fromkeys([case_fact, *response["fact_ids"]]))
         replacement = {**response, "question": f"{givens} {response['question']}"}
     else:
         replacement = call(f"transfer-repair-{revision:02d}", SKILLS / f"synthesize/{skill}/transfer.md",
@@ -322,8 +333,11 @@ def repair_transfer_question(content, packet, call, revision, *, focused=False, 
     provenance.update({key: row["text"] for key, row in material.items()})
     combined = " ".join(replacement[key] for key in ("question", "answer", "reasoning"))
     cite_measured_values(combined, [provenance[key] for key in cited_origins(replacement) if key in provenance])
-    if any(not calc["valid"] for calc in stated_percentages(combined)):
+    calculated = list(stated_percentages(combined))
+    if any(not calc["valid"] for calc in calculated):
         raise ValueError("the proposed transfer repair contains an incorrect percentage")
+    if require_case_fact and calculated and not re.search(r"\d\s*(?:%|percent\b)", replacement["answer"]):
+        raise ValueError("the transfer answer must explicitly state the percentage unit")
     return {**content, "transfer": replacement}
 
 
@@ -480,9 +494,9 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12"}:
+    if skill_version not in {f"v{number}" for number in range(1, 14)}:
         raise ValueError("unknown synthesis skill version")
-    numbered = skill_version in {"v6", "v7", "v8", "v9", "v10", "v11", "v12"}
+    numbered = skill_version not in {"v1", "v2", "v3", "v4", "v5"}
     synthesis = SKILLS / "synthesize" / ("v6" if numbered else skill_version)
     reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
     if reviewer_version not in {"v1", "v2", "v3", "v4"}:
@@ -516,9 +530,11 @@ def prepare(args):
             save(out / f"draft-content-{revision:02d}.json", content)
             if numbered and skill_version != "v6":
                 content = repair_measurement_refs(content, packet, call, revision, pairwise=skill_version != "v7")
-            if skill_version in {"v9", "v10", "v11", "v12"}:
+            if skill_version in {"v9", "v10", "v11", "v12", "v13"}:
                 content = repair_transfer_question(content, packet, call, revision, focused=skill_version != "v9",
-                                                   bind_case=skill_version in {"v11", "v12"}, isolate=skill_version == "v12")
+                                                   bind_case=skill_version in {"v11", "v12", "v13"},
+                                                   isolate=skill_version in {"v12", "v13"},
+                                                   require_case_fact=skill_version == "v13")
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]
