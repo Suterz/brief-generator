@@ -1,5 +1,30 @@
 # Researched video
 
+## 2026-11-29 — Separate exercise intent, case evidence, and arithmetic
+
+- The battery run cleared measurement attribution but repeatedly used its
+  central question as a transfer exercise. [CMU's assessment alignment
+  guidance](https://www.cmu.edu/teaching/assessment/basics/alignment.html)
+  distinguishes recall from application. A different-looking question is
+  still insufficient if it drops the requested changed case.
+- Matched trace: v9 restated original example operands; v10 shortened the
+  response but returned a new ranking question; v11 identified the caller's
+  correct changed case but still asked for a ranking; v12 isolated the task
+  and got the arithmetic right but did not cite the case or state `%` in
+  the answer. v13 separates the case fact from the rule and emits the
+  exact givens before the authored question. It returned `80%` for the
+  supplied 40/50 case with the two appropriate fact links and kept the
+  rest of the explanation fixed. The qualitative replay changes the source
+  width, though its answer contains a truncation and needs review.
+- Two arithmetic replays failed for representation rather than arithmetic:
+  an explicit `= 0.8` echoed inside an expression, then units written in
+  `(40 kWh / 50 kWh) * 100`. Following the separation of computation and
+  language in [Program of Thoughts](https://arxiv.org/abs/2211.12588),
+  verify an optional equality, cancel compatible units exactly, and check
+  the original operands against the source. No generated code is executed.
+  Tests preserve wrong-equality, zero-denominator and incompatible-unit
+  rejection. Full-path trials are separate from these matched controls.
+
 ## 2026-11-29 — Matched attribution experiments
 
 | Failure and earliest cause | Prediction and experiment | Result and decision |

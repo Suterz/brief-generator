@@ -20,6 +20,8 @@ class ResearchControls(unittest.TestCase):
         check_equation("(1 MWh / 2000 kWh) * 100", "50%")
         with self.assertRaisesRegex(ValueError, "incompatible"):
             check_equation("(40 kW / 50 kWh) * 100", "80%")
+        with self.assertRaisesRegex(ValueError, "zero"):
+            check_equation("(40 kWh / 0 kWh) * 100", "80%")
     def test_transfer_repair_uses_only_cited_measurements(self):
         from briefgen.workflow import repair_transfer_question
         request = {"question": "Why does the flow change?", "material": [
