@@ -9,7 +9,7 @@ import sys
 from urllib.parse import urlsplit
 
 from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
-                        check_brief, choices, digest, index, obj, read, request_input, save, seq,
+                        check_brief, choices, digest, index, measured_values, obj, read, request_input, save, seq,
                         stated_percentages, validate)
 from .runtime import Calls
 
@@ -217,6 +217,35 @@ def numbered_content(content):
             "example": {**content["example"], "steps": [name(n) for n in content["example"]["steps"]]}}
 
 
+def repair_measurement_refs(content, packet, call, revision):
+    """Ask only for citation changes, then leave semantic verification to the critic."""
+    candidates = {row["id"]: {"text": row["quote"], "status": "retrieved"}
+                  for row in packet["passages"]}
+    candidates.update({row["id"]: {"text": row["text"], "status": row["status"]}
+                       for row in packet["request"]["material"]
+                       if row["status"] in {"approved", "hypothetical"}})
+    quantities = {key: measured_values(row["text"]) for key, row in candidates.items()}
+    affected, fields = {}, {}
+    for fact in content["facts"]:
+        supported = set().union(*(quantities.get(key, set()) for key in fact["evidence_ids"]))
+        missing = measured_values(fact["proposition"]) - supported
+        if not missing:
+            continue
+        eligible = [key for key, values in quantities.items() if values & missing]
+        if not missing <= set().union(*(quantities[key] for key in eligible)):
+            continue
+        affected[fact["id"]] = {"claim": fact["proposition"], "scope": fact["scope"],
+                                "candidates": {key: candidates[key] for key in eligible}}
+        fields[fact["id"]] = seq(choices(*eligible), 0, min(4, len(eligible)))
+    if not fields:
+        return content
+    fixes = call(f"measurement-citations-{revision:02d}", SKILLS / "synthesize/v6/citations.md",
+                 affected, obj(**fields), 600)
+    return {**content, "facts": [
+        {**row, "evidence_ids": list(dict.fromkeys([*row["evidence_ids"], *fixes.get(row["id"], [])]))}
+        for row in content["facts"]]}
+
+
 def research(out, call, request, assignment, revision, feedback=()):
     responses = out / "retrieval"
     responses.mkdir(exist_ok=True)
@@ -281,12 +310,13 @@ def research(out, call, request, assignment, revision, feedback=()):
                 if relevant_link(ref, assignment["searches"]):
                     options.setdefault(ref, {"id": f"candidate-{len(options)+1}",
                                              "url": ref, "title": f"Link from {urlsplit(url).hostname}"})
-            if os.getenv("BRIEFGEN_PASSAGE_SKILL") == "v2":
+            passage_version = os.getenv("BRIEFGEN_PASSAGE_SKILL", "v1")
+            if passage_version in {"v2", "v3"}:
                 candidates = index(candidate_passages(text, assignment))
                 if not candidates:
                     continue
                 extracted = call(f"research-{revision}-{source_id}-select-passages",
-                                 SKILLS / "research/v2/select-passages.md",
+                                 SKILLS / f"research/{passage_version}/select-passages.md",
                                  {"requirements": assignment["requirements"], "publisher": result["publisher"],
                                   "candidates": [{"id": item["id"], "quote": item["quote"]}
                                                  for item in candidates.values()]}, SELECT_PASSAGES, 1100)
@@ -369,11 +399,11 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6"}:
+    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6", "v7"}:
         raise ValueError("unknown synthesis skill version")
-    synthesis = SKILLS / "synthesize" / skill_version
+    synthesis = SKILLS / "synthesize" / ("v6" if skill_version == "v7" else skill_version)
     reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
-    if reviewer_version not in {"v1", "v2", "v3"}:
+    if reviewer_version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError("unknown brief reviewer version")
     reviewer = SKILLS / "synthesize" / reviewer_version / "review.md"
     prior = None
@@ -389,7 +419,7 @@ def prepare(args):
                                for p in pack["passages"][:10]],
                   "sources": [{"id": s["id"], "publisher": s["publisher"]} for s in pack["sources"]],
                   "findings_to_resolve": feedback}
-        schema = (numbered_content_schema(packet) if skill_version == "v6"
+        schema = (numbered_content_schema(packet) if skill_version in {"v6", "v7"}
                   else bound_content_schema(packet) if skill_version == "v5" else BODY)
         author_packet = dict(packet)
         if prior is not None:
@@ -399,8 +429,11 @@ def prepare(args):
                                                      ("introduction", "steps", "conclusion", "terms", "transfer")}
         try:
             content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", author_packet, schema, 3100)
-            if skill_version == "v6":
+            if skill_version in {"v6", "v7"}:
                 content = numbered_content(content)
+            save(out / f"draft-content-{revision:02d}.json", content)
+            if skill_version == "v7":
+                content = repair_measurement_refs(content, packet, call, revision)
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]
@@ -416,10 +449,14 @@ def prepare(args):
         except ValueError as error:
             feedback.append({"kind": "fidelity", "location": "content", "observation": str(error),
                              "correction": "Correct the reference, prerequisite or exact derivation.", "evidence_ids": []})
-        review = call(f"review-brief-{revision:02d}", reviewer,
-                      {**packet, "findings_to_resolve": [], "candidate": content},
-                      CONCISE_CRITIQUE if reviewer_version == "v3" else CRITIQUE, 1500)
-        feedback.extend(review["findings"])
+        review_packet = {**packet, "findings_to_resolve": [], "candidate": content}
+        try:
+            review = call(f"review-brief-{revision:02d}", reviewer, review_packet,
+                          CONCISE_CRITIQUE if reviewer_version in {"v3", "v4"} else CRITIQUE, 1500)
+            feedback.extend(review["findings"])
+        except ValueError as error:
+            decide(out, "synthesize", revision, "withheld", artifact_sha256=digest(brief), reason=str(error))
+            raise Stop("withheld", str(error)) from error
         decide(out, "synthesize", revision, "repair" if feedback else "accepted",
                artifact_sha256=digest(brief), findings=feedback)
         if not feedback:

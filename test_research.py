@@ -10,6 +10,24 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_citation_repair_does_not_rewrite_prose_or_offer_unverified_inputs(self):
+        from briefgen.workflow import repair_measurement_refs
+
+        content = {"facts": [{"id": "fact", "proposition": "Device A takes in 100 kWh.",
+                              "scope": "hypothetical", "evidence_ids": ["definition"]}]}
+        packet = {"passages": [{"id": "definition", "quote": "Efficiency is a ratio."}],
+                  "request": {"material": [{"id": "example", "text": "Device A takes in 100 kWh.",
+                                            "status": "hypothetical"},
+                                           {"id": "lead", "text": "100 kWh", "status": "lead"}]}}
+
+        def select(name, skill, affected, schema, tokens):
+            self.assertEqual(set(affected["fact"]["candidates"]), {"example"})
+            return {"fact": ["example"]}
+
+        updated = repair_measurement_refs(content, packet, select, 1)
+        self.assertEqual(updated["facts"][0]["proposition"], content["facts"][0]["proposition"])
+        self.assertEqual(updated["facts"][0]["evidence_ids"], ["definition", "example"])
+
     def test_a_reference_on_the_same_topic_is_not_an_operand_source(self):
         claim = "The first device takes in 100 kWh."
         with self.assertRaisesRegex(ValueError, "100 kWh"):

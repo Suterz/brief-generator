@@ -143,20 +143,21 @@ def stated_percentages(text):
                "valid": bool(received) and returned * 100 / received == stated}
 
 
-def cite_measured_values(text, evidence, *, available=None):
-    """Narrow literal corroboration for quantities, independent of model approval."""
+def measured_values(text):
     from fractions import Fraction
 
     pattern = r"(?<![\d.])(\d+(?:\.\d+)?)\s*(kWh|MWh|Wh|kW|MW|W)\b"
-    def quantities(body):
-        return {(Fraction(number), unit) for number, unit in re.findall(pattern, body)}
+    return {(Fraction(number), unit) for number, unit in re.findall(pattern, text)}
 
-    actual = quantities(text)
-    supported = set().union(*(quantities(source) for source in evidence))
+
+def cite_measured_values(text, evidence, *, available=None):
+    """Narrow literal corroboration for quantities, independent of model approval."""
+    actual = measured_values(text)
+    supported = set().union(*(measured_values(source) for source in evidence))
     if missing := actual - supported:
         details = []
         for number, unit in sorted(missing):
-            matches = [key for key, source in (available or {}).items() if (number, unit) in quantities(source)]
+            matches = [key for key, source in (available or {}).items() if (number, unit) in measured_values(source)]
             hint = f" (candidate origins: {', '.join(matches)})" if matches else ""
             details.append(f"{number} {unit}{hint}")
         raise ValueError("cited evidence does not contain " + ", ".join(details))
