@@ -310,10 +310,10 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2", "v3"}:
+    if skill_version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError("unknown synthesis skill version")
     synthesis = SKILLS / "synthesize" / skill_version
-    reviewer = synthesis / "review.md" if skill_version != "v3" else SKILLS / "synthesize/v2/review.md"
+    reviewer = synthesis / "review.md" if skill_version in {"v1", "v2"} else SKILLS / "synthesize/v2/review.md"
     for revision in (1, 2, 3):
         if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
             pack = research(out, call, request, assignment, revision, feedback)
