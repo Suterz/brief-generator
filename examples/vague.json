@@ -1,0 +1,11 @@
+{
+  "schema_version": "TopicRequest/1",
+  "question": "Explain batteries",
+  "audience": "Everyone",
+  "prior": "Unknown",
+  "objective": "Learn about batteries",
+  "takeaway": null,
+  "scope": [],
+  "delivery": {"language": "English", "tone": "Clear", "account": "portrait-education", "duration_kind": "target", "min_seconds": 35, "max_seconds": 75},
+  "material": []
+}

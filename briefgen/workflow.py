@@ -2,11 +2,12 @@
 import hashlib
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from .contracts import (ASSIGNMENT, BODY, BRIEF, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
+from .contracts import (ASSIGNMENT, BODY, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
                         check_brief, digest, index, obj, read, save, seq, validate)
 from .runtime import Calls
 
@@ -19,6 +20,17 @@ class Stop(ValueError):
     def __init__(self, status, reason):
         super().__init__(reason)
         self.status = status
+
+
+def missing_decision(request):
+    audience = request["audience"].strip().casefold().rstrip(".")
+    prior = request["prior"].strip().casefold().rstrip(".")
+    objective = request["objective"].strip().casefold().rstrip(".")
+    if audience in {"everyone", "anyone", "unknown", "tbd"} and prior in {"unknown", "tbd", "not sure"}:
+        return "Who is watching, and what do they already know about this topic?"
+    if re.fullmatch(r"(?:learn|talk|teach) about [\w -]+", objective) and len(objective.split()) <= 6:
+        return "What should a viewer be able to explain, distinguish or do after the lesson?"
+    return None
 
 
 def decide(out, phase, version, status, **details):
@@ -40,6 +52,24 @@ def broker(action, argument, store):
         return json.loads(response.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return {"error": "broker_unavailable", "requests": 0}
+
+
+def confirm_live(out):
+    """A resumed evidence cache cannot satisfy the live-network prerequisite."""
+    folder = out / "retrieval"
+    accepted = [row for path in sorted(folder.glob("r*-*.json"))
+                if "error" not in (row := read(path))["result"]]
+    for kind, matches in (("search", [x for x in accepted if x["action"] != "document"]),
+                          ("document", [x for x in accepted if x["action"] == "document"])):
+        for row in matches[:3]:
+            result = broker(row["action"], row["input"], folder)
+            if "error" not in result:
+                save(out / f"live-resume-{kind}.json", {"action": row["action"], "input": row["input"],
+                                                       "requests": result["requests"]})
+                break
+        else:
+            if kind == "search" or matches:
+                raise Stop("research_unavailable", f"Cached research cannot replace a live {kind} on resume.")
 
 
 def research(out, call, request, assignment, revision, feedback=()):
@@ -65,12 +95,13 @@ def research(out, call, request, assignment, revision, feedback=()):
     queries = assignment["searches"][:4]
     healthy_search = False
     for turn in range(2):
-        for query in queries:
-            for provider in ("wikimedia", "crossref", "brave"):
-                result = live(provider, query)
-                healthy_search |= "error" not in result
-                for page in result.get("pages", []):
-                    options.setdefault(page["url"], {"id": f"candidate-{len(options)+1}", **page})
+        lookups = [("publisher-index", " ".join(queries))] if queries else []
+        lookups.extend((provider, query) for query in queries for provider in ("wikimedia", "crossref", "brave"))
+        for provider, query in lookups:
+            result = live(provider, query)
+            healthy_search |= "error" not in result
+            for page in result.get("pages", []):
+                options.setdefault(page["url"], {"id": f"candidate-{len(options)+1}", **page})
         if not healthy_search:
             raise Stop("research_unavailable", "No configured discovery provider completed a live search.")
         leads = [v for k, v in options.items() if k not in opened][:27]
@@ -149,15 +180,20 @@ def prepare(args):
         raise ValueError("request changed; use a new run directory")
     save(request_path, request)
     (out / "original-request.txt").write_text(raw)
+    if clarification := missing_decision(request):
+        decide(out, "evaluate", 1, "needs_input", reason=clarification, policy="assignment-preflight/v1")
+        raise Stop("needs_input", clarification)
     call = Calls(out, args.runtime, args.weights, args.lease)
-    assignment = call("evaluate-01", SKILLS / "evaluate/v1/SKILL.md", request, ASSIGNMENT, 850)
+    assignment = call("evaluate-01", SKILLS / "evaluate/v2/SKILL.md", request, ASSIGNMENT, 850)
     if assignment["clarification"]:
         decide(out, "evaluate", 1, "needs_input", reason=assignment["clarification"])
         raise Stop("needs_input", assignment["clarification"])
     index(assignment["requirements"])
     save(out / "research-assignment.json", assignment)
     decide(out, "evaluate", 1, "accepted", artifact_sha256=digest(assignment))
-    feedback = []
+    if any((out / "retrieval").glob("r*-*.json")):
+        confirm_live(out)
+    feedback = read(args.feedback) if args.feedback else []
     for revision in (1, 2, 3):
         if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
             pack = research(out, call, request, assignment, revision, feedback)

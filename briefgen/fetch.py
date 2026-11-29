@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """Opt-in publisher broker. Exact allowlisted hosts, no redirects or ambient proxies."""
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from html.parser import HTMLParser
 import json
 import os
+import re
+import subprocess
 from socket import timeout
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from xml.etree import ElementTree
 
 
 class PublisherPage(HTMLParser):
@@ -39,13 +43,27 @@ class NoRedirects(HTTPRedirectHandler):
         return None
 
 
-def download(url, *, limit, types, permitted):
+class PublisherRedirects(HTTPRedirectHandler):
+    max_redirections = 3
+
+    def __init__(self, permitted):
+        self.permitted = permitted
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        location = urlsplit(newurl)
+        if location.scheme != "https" or location.netloc != location.hostname or location.hostname not in self.permitted:
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def download(url, *, limit, types, permitted, redirects=False):
     parsed = urlsplit(url)
     agent = os.getenv("DAILY_HTTP_AGENT")
     if (parsed.scheme != "https" or parsed.netloc != parsed.hostname or parsed.hostname not in permitted
             or not agent):
         return {"error": "publisher_not_configured", "requests": 0}
-    opener = build_opener(ProxyHandler({}), NoRedirects())
+    redirect_handler = PublisherRedirects(permitted) if redirects else NoRedirects()
+    opener = build_opener(ProxyHandler({}), redirect_handler)
     request = Request(url, headers={"User-Agent": agent})
     for attempt in (1, 2):
         try:
@@ -66,13 +84,25 @@ def download(url, *, limit, types, permitted):
 
 def fetch(url, store):
     hosts = json.loads(os.environ.get("DAILY_PUBLISHERS", "{}"))
-    response = download(url, limit=1024*1024, types={"text/plain", "text/html"}, permitted=hosts)
+    response = download(url, limit=3*1024*1024, types={"text/plain", "text/html", "application/pdf"},
+                        permitted=hosts, redirects=True)
     if "error" in response:
         return response
     data = response.pop("data")
-    text = data.decode(response.pop("charset"), errors="replace")
+    charset = response.pop("charset")
+    mime = response.pop("mime")
     links = []
-    if response.pop("mime") == "text/html":
+    if mime == "application/pdf":
+        try:
+            pdf = subprocess.run(["pdftotext", "-f", "1", "-l", "32", "-layout", "-", "-"], input=data,
+                                 capture_output=True, check=True, timeout=15)
+        except (OSError, subprocess.SubprocessError):
+            return {"error": "pdf_extraction_failed", "requests": response["requests"]}
+        pages = pdf.stdout.decode(errors="replace").split("\f")
+        text = "\n\n".join(f"[PDF page {i}]\n{body}" for i, body in enumerate(pages, 1) if body.strip())
+    else:
+        text = data.decode(charset, errors="replace")
+    if mime == "text/html":
         parser = PublisherPage()
         parser.feed(text)
         text = "\n".join(parser.chunks)
@@ -80,7 +110,8 @@ def fetch(url, store):
         links = [link for link in links if urlsplit(link).hostname in hosts and link != url][:20]
     sha = hashlib.sha256(data).hexdigest()
     (store / f"{sha}.raw").write_bytes(data)
-    return {**response, "text": text, "links": links, "publisher": hosts[urlsplit(url).hostname],
+    return {**response, "text": text[:350000], "links": links,
+            "publisher": hosts[urlsplit(response["page"]).hostname],
             "retrieved": datetime.now(timezone.utc).date().isoformat(),
             "sha256": sha}
 
@@ -148,13 +179,59 @@ def brave(query):
     return {"pages": pages, "requests": 1, "provider": "Brave"}
 
 
+def publisher_index(query):
+    """Find leads on configured public publisher indexes, without topic URLs."""
+    domains = json.loads(os.environ.get("DAILY_PUBLISHERS", "{}"))
+    indexed = json.loads(os.environ.get("BRIEFGEN_INDEX_HOSTS", "[]"))
+    keywords = set(re.findall(r"[a-z]{4,}", query.casefold()))
+    common = {"with", "that", "from", "does", "what", "which", "when", "where", "show", "explain"}
+    keywords -= common
+    xml_types = {"application/xml", "text/xml"}
+
+    def sitemap(host, url):
+        result = download(url, limit=640*1024, types=xml_types, permitted={host})
+        if "data" not in result:
+            return [], 0, result["requests"]
+        try:
+            root = ElementTree.fromstring(result["data"])
+        except ElementTree.ParseError:
+            return [], 0, result["requests"]
+        return [element.text for element in root.iter() if element.tag.rsplit("}", 1)[-1] == "loc"
+                and element.text and urlsplit(element.text).hostname == host], 1, result["requests"]
+
+    def discover(host):
+        urls, healthy, requests = sitemap(host, f"https://{host}/sitemap.xml")
+        nested = [url for url in urls if any(word in url.casefold() for word in ("blogs", "todayinenergy", "article"))
+                  and urlsplit(url).path.endswith(".xml")][:2]
+        for url in nested:
+            more, ok, calls = sitemap(host, url)
+            urls.extend(more)
+            healthy += ok
+            requests += calls
+        return urls, healthy, requests
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(discover, [host for host in indexed[:8] if host in domains]))
+    scored = []
+    for urls, _, _ in results:
+        for url in set(urls):
+            path = urlsplit(url).path
+            hits = keywords & set(re.findall(r"[a-z]{4,}", path.casefold()))
+            if len(hits) >= 2 and not path.endswith(".xml"):
+                scored.append((len(hits), url, " ".join(re.findall(r"[A-Za-z]+", path.rsplit("/", 1)[-1]))))
+    return {"pages": [{"url": url, "title": title} for _, url, title in sorted(scored, reverse=True)[:10]],
+            "requests": sum(row[2] for row in results), "provider": "Publisher indexes",
+            **({"error": "publisher_indexes_unavailable"} if not any(row[1] for row in results) else {})}
+
+
 def main():
     from pathlib import Path
     action, argument = sys.argv[1:3]
     if action == "document":
         result = fetch(argument, Path(sys.argv[3]))
     else:
-        result = {"wikimedia": wikimedia, "crossref": crossref, "brave": brave}[action](argument)
+        result = {"wikimedia": wikimedia, "crossref": crossref, "brave": brave,
+                  "publisher-index": publisher_index}[action](argument)
     print(json.dumps(result, ensure_ascii=False))
 
 

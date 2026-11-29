@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from .contracts import digest, read, save
-from .workflow import Stop, prepare
+from .workflow import Stop, confirm_live, prepare
 
 
 def main():
@@ -19,15 +19,26 @@ def main():
     parser.add_argument("--runtime", type=Path, default=base / "runtime/build/bin/llama-server")
     parser.add_argument("--weights", type=Path, default=base / "models/mistralai_Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf")
     parser.add_argument("--lease", type=Path, default=home / "ai/storyboard-build/v2/gpu.lock")
+    parser.add_argument("--feedback", type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         terminal = args.out / "terminal.json"
         request_sha = digest(read(args.input))
+        feedback_sha = digest(read(args.feedback)) if args.feedback else None
         if terminal.exists():
-            if read(terminal)["request_sha256"] != request_sha:
+            saved = read(terminal)
+            if saved["request_sha256"] != request_sha or saved.get("feedback_sha256") != feedback_sha:
                 parser.error("request changed; use a new run directory")
+            if saved["status"] == "accepted":
+                try:
+                    confirm_live(args.out)
+                except Stop as error:
+                    blocked = {"status": error.status, "reason": str(error), "request_sha256": request_sha}
+                    save(args.out / "resume-withheld.json", blocked)
+                    print((args.out / "resume-withheld.json").read_text(), end="")
+                    return
             print(terminal.read_text(), end="")
             return
         try:
@@ -38,7 +49,7 @@ def main():
             result = {"status": error.status, "reason": str(error)}
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
             result = {"status": "withheld", "reason": str(error)}
-        save(terminal, {**result, "request_sha256": request_sha})
+        save(terminal, {**result, "request_sha256": request_sha, "feedback_sha256": feedback_sha})
         print(terminal.read_text(), end="")
 
 
