@@ -104,6 +104,16 @@ class ResearchControls(unittest.TestCase):
         self.assertIn("same inlet pressure", best["quote"])
         self.assertEqual(best["quote"], text[best["offset"]:best["offset"] + len(best["quote"])])
 
+    def test_sentence_windows_recover_a_mechanism_beyond_the_line_prefix(self):
+        text = ("A source describes the equipment. " + "Background notes for the reader. " * 20
+                + "The regulator blocks flow while the downstream pressure remains above its target. "
+                  "The regulator opens when the downstream pressure falls below its target.")
+        assignment = {"searches": ["regulator blocks pressure"], "requirements": []}
+        result = candidate_passages(text, assignment, diversify=True)
+        self.assertTrue(any("regulator blocks flow" in row["quote"] for row in result))
+        for row in result:
+            self.assertEqual(row["quote"], text[row["offset"]:row["offset"] + len(row["quote"])])
+
     def test_warm_cache_requires_live_search_and_document(self):
         with TemporaryDirectory() as folder:
             out = Path(folder)

@@ -80,7 +80,7 @@ def confirm_live(out):
                 raise Stop("research_unavailable", f"Cached research cannot replace a live {kind} on resume.")
 
 
-def candidate_passages(text, assignment):
+def candidate_passages(text, assignment, *, diversify=False):
     question = " ".join([*assignment["searches"], *(row["question"] for row in assignment["requirements"])])
     stop = {"with", "where", "would", "which", "what", "does", "that", "from", "when", "case", "example"}
 
@@ -101,6 +101,17 @@ def candidate_passages(text, assignment):
                            quote, re.I)
         score = (len(hits) + (2 if signal else 0)) / (1 + quote.count("...") + len(quote)/700)
         candidates.append((score, offset, quote))
+    if diversify:
+        # Sentence boundaries recover proofs embedded halfway into a long
+        # paragraph, where a window starting at a line boundary can miss them.
+        for match in re.finditer(r"(?<=[.!?])\s+(?=[A-Z])", text):
+            start = match.end()
+            quote = text[start:start+440].rstrip()
+            if len(quote.split()) < 12 or not (hits := wanted & tokens(quote)):
+                continue
+            reason = re.search(r"\b(?:because|only|allows?|prevent[s]?|blocks?|ratio|therefore|while)\b", quote, re.I)
+            score = (len(hits) + (2 if reason else 0)) / (1 + quote.count("...") + len(quote)/700)
+            candidates.append((score, start, quote))
     best = []
     for row in sorted(candidates, reverse=True):
         _, offset, quote = row
@@ -319,12 +330,12 @@ def research(out, call, request, assignment, revision, feedback=()):
                     options.setdefault(ref, {"id": f"candidate-{len(options)+1}",
                                              "url": ref, "title": f"Link from {urlsplit(url).hostname}"})
             passage_version = os.getenv("BRIEFGEN_PASSAGE_SKILL", "v1")
-            if passage_version in {"v2", "v3"}:
-                candidates = index(candidate_passages(text, assignment))
+            if passage_version in {"v2", "v3", "v4"}:
+                candidates = index(candidate_passages(text, assignment, diversify=passage_version == "v4"))
                 if not candidates:
                     continue
                 extracted = call(f"research-{revision}-{source_id}-select-passages",
-                                 SKILLS / f"research/{passage_version}/select-passages.md",
+                                  SKILLS / f"research/{'v3' if passage_version == 'v4' else passage_version}/select-passages.md",
                                  {"requirements": assignment["requirements"], "publisher": result["publisher"],
                                   "candidates": [{"id": item["id"], "quote": item["quote"]}
                                                  for item in candidates.values()]}, SELECT_PASSAGES, 1100)
