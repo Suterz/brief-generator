@@ -266,13 +266,17 @@ def repair_measurement_refs(content, packet, call, revision, *, pairwise=False):
         for row in content["facts"]]}
 
 
-def repair_transfer_question(content, packet, call, revision):
+def repair_transfer_question(content, packet, call, revision, *, focused=False):
     try:
         reject_echoed_transfer(packet["request"]["question"], content["transfer"]["question"])
     except ValueError:
         fields = BODY["properties"]["transfer"]["properties"]
         schema = obj(**{**fields, "fact_ids": seq(choices(*index(content["facts"])), 1)})
-        replacement = call(f"transfer-repair-{revision:02d}", SKILLS / "synthesize/v9/transfer.md",
+        if focused:
+            for key, cap in {"question": 260, "answer": 120, "reasoning": 250}.items():
+                schema["properties"][key] = {**fields[key], "maxLength": cap}
+        skill = "v10" if focused else "v9"
+        replacement = call(f"transfer-repair-{revision:02d}", SKILLS / f"synthesize/{skill}/transfer.md",
                            {"request": packet["request"], "facts": content["facts"],
                             "derivations": content["derivations"], "previous": content["transfer"]},
                            schema, 650)
@@ -443,9 +447,9 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9"}:
+    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10"}:
         raise ValueError("unknown synthesis skill version")
-    numbered = skill_version in {"v6", "v7", "v8", "v9"}
+    numbered = skill_version in {"v6", "v7", "v8", "v9", "v10"}
     synthesis = SKILLS / "synthesize" / ("v6" if numbered else skill_version)
     reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
     if reviewer_version not in {"v1", "v2", "v3", "v4"}:
@@ -477,10 +481,10 @@ def prepare(args):
             if numbered:
                 content = numbered_content(content)
             save(out / f"draft-content-{revision:02d}.json", content)
-            if skill_version in {"v7", "v8", "v9"}:
+            if skill_version in {"v7", "v8", "v9", "v10"}:
                 content = repair_measurement_refs(content, packet, call, revision, pairwise=skill_version != "v7")
-            if skill_version == "v9":
-                content = repair_transfer_question(content, packet, call, revision)
+            if skill_version in {"v9", "v10"}:
+                content = repair_transfer_question(content, packet, call, revision, focused=skill_version == "v10")
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]
