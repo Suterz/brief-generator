@@ -268,15 +268,22 @@ def repair_measurement_refs(content, packet, call, revision, *, pairwise=False):
 
 
 def repair_transfer_question(content, packet, call, revision, *,
-                             focused=False, bind_case=False, isolate=False, require_case_fact=False):
+                             focused=False, bind_case=False, isolate=False, require_case_fact=False,
+                             retain_caller_case=False):
     request = packet["request"]
     material = {item["id"]: item for item in request["material"]
                 if item["status"] in {"approved", "hypothetical"}}
     required_case = None
     if bind_case and material:
-        selection = call(f"transfer-case-{revision:02d}", SKILLS / "synthesize/v11/identify-case.md",
-                         {"objective": request.get("objective"), "material": list(material.values())},
-                         obj(changed_case_id=choices(None, *material)), 200)
+        fields = {"changed_case_id": choices(None, *material)}
+        details = {"objective": request.get("objective"), "material": list(material.values())}
+        version = "v11"
+        if retain_caller_case:
+            version = "v14"
+            details["requirements"] = packet["requirements"]
+            fields["requirement_id"] = choices(None, *index(packet["requirements"]))
+        selection = call(f"transfer-case-{revision:02d}", SKILLS / f"synthesize/{version}/identify-case.md",
+                         details, obj(**fields), 200)
         required_case = material.get(selection["changed_case_id"])
     facts, calculations = index(content["facts"]), index(content["derivations"])
 
@@ -287,6 +294,20 @@ def repair_transfer_question(content, packet, call, revision, *,
     def matches_case(exercise):
         return (not required_case or required_case["id"] in cited_origins(exercise)
                 and measured_values(required_case["text"]) <= measured_values(exercise["question"]))
+
+    if retain_caller_case and required_case and not any(
+            required_case["id"] in cited_origins({"fact_ids": [key]}) for key in facts):
+        requirement = selection["requirement_id"]
+        if requirement is None or len(facts) >= 14:
+            raise ValueError("could not place the caller's changed case in the approved fact ledger")
+        taken = set(facts) | set(calculations) | set(material) | {p["id"] for p in packet["passages"]}
+        fact_id = next(f"transfer-givens-{n}" for n in range(1, len(taken)+2)
+                       if f"transfer-givens-{n}" not in taken)
+        fact = {"id": fact_id, "proposition": required_case["text"], "evidence_ids": [required_case["id"]],
+                "scope": f"Verbatim caller-supplied {required_case['status']} changed case",
+                "requirements": [requirement]}
+        content = {**content, "facts": [*content["facts"], fact]}
+        facts[fact_id] = fact
 
     try:
         reject_echoed_transfer(request["question"], content["transfer"]["question"])
@@ -494,7 +515,7 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {f"v{number}" for number in range(1, 14)}:
+    if skill_version not in {f"v{number}" for number in range(1, 15)}:
         raise ValueError("unknown synthesis skill version")
     numbered = skill_version not in {"v1", "v2", "v3", "v4", "v5"}
     synthesis = SKILLS / "synthesize" / ("v6" if numbered else skill_version)
@@ -530,11 +551,12 @@ def prepare(args):
             save(out / f"draft-content-{revision:02d}.json", content)
             if numbered and skill_version != "v6":
                 content = repair_measurement_refs(content, packet, call, revision, pairwise=skill_version != "v7")
-            if skill_version in {"v9", "v10", "v11", "v12", "v13"}:
+            if skill_version in {"v9", "v10", "v11", "v12", "v13", "v14"}:
                 content = repair_transfer_question(content, packet, call, revision, focused=skill_version != "v9",
-                                                   bind_case=skill_version in {"v11", "v12", "v13"},
-                                                   isolate=skill_version in {"v12", "v13"},
-                                                   require_case_fact=skill_version == "v13")
+                                                   bind_case=skill_version not in {"v9", "v10"},
+                                                   isolate=skill_version in {"v12", "v13", "v14"},
+                                                   require_case_fact=skill_version in {"v13", "v14"},
+                                                   retain_caller_case=skill_version == "v14")
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]

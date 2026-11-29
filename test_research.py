@@ -53,6 +53,28 @@ class ResearchControls(unittest.TestCase):
                                             bind_case=True, isolate=True)
         self.assertEqual(isolated["transfer"]["question"],
                          "The changed trial used 16 W. How does the change affect flow?")
+
+    def test_explicit_case_can_be_retained_without_inventing_a_fact(self):
+        from briefgen.workflow import repair_transfer_question
+        case = {"id": "trial", "status": "hypothetical", "text": "The second test used 16 W."}
+        packet = {"request": {"question": "Why does flow change?", "material": [case]},
+                  "requirements": [{"id": "practice"}], "passages": []}
+        content = {"facts": [{"id": "rule", "proposition": "Flow can change with power.", "evidence_ids": []}],
+                   "derivations": [], "transfer": {"question": "How does flow change?", "fact_ids": ["rule"]}}
+
+        def call(name, skill, data, schema, tokens):
+            if name == "transfer-case-01":
+                return {"changed_case_id": "trial", "requirement_id": "practice"}
+            example = next(row for row in data["facts"] if row["id"] != "rule")
+            self.assertEqual(example["proposition"], case["text"])
+            self.assertEqual(example["evidence_ids"], ["trial"])
+            return {"question": "What happens in the second test?", "answer": "The flow changes.",
+                    "reasoning": "The test changes the power.", "case_fact_id": example["id"], "fact_ids": ["rule"]}
+
+        updated = repair_transfer_question(content, packet, call, 1, focused=True, bind_case=True, isolate=True,
+                                           require_case_fact=True, retain_caller_case=True)
+        self.assertEqual(updated["facts"][0], content["facts"][0])
+        self.assertEqual(updated["facts"][1]["requirements"], ["practice"])
     def test_citation_repair_does_not_rewrite_prose_or_offer_unverified_inputs(self):
         from briefgen.workflow import repair_measurement_refs
 
