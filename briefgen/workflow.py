@@ -182,6 +182,41 @@ def bound_content_schema(packet):
     return schema
 
 
+def numbered_content_schema(packet):
+    schema = bound_content_schema(packet)
+    number = {"type": "integer", "minimum": 0, "maximum": 10}
+    fields = schema["properties"]
+    step = obj(explanation=TEXT, fact_ids=seq(ID, 1), requires_steps=seq(number))
+    fields["introduction"] = obj(explanation=TEXT, fact_ids=seq(ID, 1))
+    fields["steps"] = seq(step, 1, 9)
+    fields["conclusion"] = step
+    fields["terms"]["items"]["properties"]["first_step"] = number
+    fields["example"]["properties"]["steps"] = seq(number, 1)
+    return schema
+
+
+def numbered_content(content):
+    chain = [content["introduction"], *content["steps"], content["conclusion"]]
+    ids = ["intro", *(f"step-{i}" for i in range(1, len(chain)-1)), "conclusion"]
+
+    def name(ordinal):
+        if not 0 <= ordinal < len(ids):
+            raise ValueError(f"step number {ordinal} is not in the explanation")
+        return ids[ordinal]
+
+    ordered = [{"id": ids[i], "explanation": step["explanation"], "fact_ids": step["fact_ids"],
+                "requires": [name(n) for n in step.get("requires_steps", [])]}
+               for i, step in enumerate(chain)]
+    terms = []
+    for term in content["terms"]:
+        literal = re.compile(r"(?<!\w)" + re.escape(term.get("term", "")) + r"(?!\w)", re.I)
+        actual = next((step["id"] for step in ordered if term.get("term") and literal.search(step["explanation"])), None)
+        terms.append({**term, "first_step": actual or name(term["first_step"])})
+    return {**content, "introduction": ordered[0], "steps": ordered[1:-1], "conclusion": ordered[-1],
+            "terms": terms,
+            "example": {**content["example"], "steps": [name(n) for n in content["example"]["steps"]]}}
+
+
 def research(out, call, request, assignment, revision, feedback=()):
     responses = out / "retrieval"
     responses.mkdir(exist_ok=True)
@@ -334,7 +369,7 @@ def prepare(args):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {"v1", "v2", "v3", "v4", "v5"}:
+    if skill_version not in {"v1", "v2", "v3", "v4", "v5", "v6"}:
         raise ValueError("unknown synthesis skill version")
     synthesis = SKILLS / "synthesize" / skill_version
     reviewer = synthesis / "review.md" if skill_version in {"v1", "v2"} else SKILLS / "synthesize/v2/review.md"
@@ -347,7 +382,8 @@ def prepare(args):
                                for p in pack["passages"][:10]],
                   "sources": [{"id": s["id"], "publisher": s["publisher"]} for s in pack["sources"]],
                   "findings_to_resolve": feedback}
-        schema = bound_content_schema(packet) if skill_version == "v5" else BODY
+        schema = (numbered_content_schema(packet) if skill_version == "v6"
+                  else bound_content_schema(packet) if skill_version == "v5" else BODY)
         author_packet = dict(packet)
         if prior is not None:
             # Keep the actual affected explanation and IDs available for a
@@ -356,6 +392,8 @@ def prepare(args):
                                                      ("introduction", "steps", "conclusion", "terms", "transfer")}
         try:
             content = call(f"synthesize-{revision:02d}", synthesis / "SKILL.md", author_packet, schema, 3100)
+            if skill_version == "v6":
+                content = numbered_content(content)
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]

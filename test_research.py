@@ -6,10 +6,21 @@ from unittest.mock import patch
 from briefgen.contracts import (TEXT, reject_echoed_transfer, save, stated_percentages, validate,
                                 verify_teaching_order)
 from briefgen.runtime import generation_schema
-from briefgen.workflow import Stop, bound_content_schema, candidate_passages, confirm_live, missing_decision
+from briefgen.workflow import Stop, bound_content_schema, candidate_passages, confirm_live, missing_decision, numbered_content
 
 
 class ResearchControls(unittest.TestCase):
+    def test_numbered_steps_bind_example_and_glossary_to_same_text(self):
+        disclosure = {"explanation": "The supported explanation.", "fact_ids": ["fact"]}
+        raw = {"introduction": disclosure, "steps": [{**disclosure, "requires_steps": [0]}],
+               "conclusion": {**disclosure, "requires_steps": [1]}, "terms": [{"first_step": 1}],
+               "example": {"steps": [1]}}
+        body = numbered_content(raw)
+        self.assertEqual(body["steps"][0]["requires"], ["intro"])
+        self.assertEqual(body["terms"][0]["first_step"], body["example"]["steps"][0])
+        raw["conclusion"]["requires_steps"] = [8]
+        with self.assertRaisesRegex(ValueError, "not in the explanation"):
+            numbered_content(raw)
     def test_a_cited_fact_is_not_a_prerequisite_until_an_earlier_step_uses_it(self):
         setup = {"id": "intro", "requires": [], "fact_ids": ["measurement"]}
         result = {"id": "result", "requires": ["measurement"], "fact_ids": ["outcome"]}
