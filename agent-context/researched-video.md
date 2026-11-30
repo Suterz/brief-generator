@@ -1,5 +1,22 @@
 # Researched video
 
+## 2026-11-30 — Qualify the thirty-topic cohort before changing generation
+
+- The public CLI now shares one evaluator between `prepare` and
+  `prepare --stop-after evaluate`. The stop-after mode saves its own
+  terminal receipt and does not prepare a bundle or invoke storytelling.
+- The existing v2 checker accepted the false farside-Moon proposition and
+  multiple caller-gap controls. Compare the opt-in v3 premise screen on
+  the same matched controls before freezing any requests. It checks an
+  explicit consequential premise against opened evidence and keeps a
+  correctable false proposition distinct from unresolved evidence and
+  indispensable private material.
+- Archived route-speed trace: both raw Mistral replies were
+  `{"followup":[],"open":[]}` before parsing. The parser preserved those
+  lists, and no document opened. The later deterministic fallback opened
+  both OpenStax chapters; it is not a model selection. Preserve this
+  trace alongside the new model/skill comparison.
+
 ## 2026-11-30 — Operand attribution and the frozen synthesis comparison
 
 - Battery attribution replay: the archived verdict reproduced. Changing only
