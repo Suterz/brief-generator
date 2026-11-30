@@ -1,0 +1,97 @@
+"""Check a consequential presupposition without answering an open request."""
+from pathlib import Path
+
+from .contracts import TEXT, choices, digest, obj, save, seq
+
+
+SKILLS = Path(__file__).resolve().parents[1] / "skills/evaluate/v3"
+SCREEN = obj(
+    decision=choices("continue", "clarify", "verify"),
+    field=choices("question", "objective", "takeaway", "scope", "material"),
+    anchor={"type": "string"},
+    premise={"type": "string"},
+    clarification={"type": "string"},
+    searches=seq(TEXT, 0, 2),
+    optional_unverified=seq(TEXT, 0, 4),
+)
+JUDGMENT = obj(
+    status=choices("supported", "contradicted", "unresolved"),
+    evidence_quote={"type": "string"},
+    reason=TEXT,
+    proposed_question={"type": "string"},
+    material_change={"type": "boolean"},
+)
+
+
+def screen(out, call, request, broker, passage_candidates):
+    verdict = call("intake-screen", SKILLS / "screen.md", request, SCREEN, 1000)
+    disposition = verdict["decision"]
+    if disposition == "continue":
+        return None
+    if disposition == "clarify":
+        if not verdict["clarification"].strip():
+            raise ValueError("intake clarification omitted the caller decision")
+        return "needs_input", verdict["clarification"]
+    field = request[verdict["field"]]
+    if verdict["field"] == "material":
+        field = [row["text"] for row in field]
+    values = field if isinstance(field, list) else [field]
+    anchor = verdict["anchor"]
+    if not anchor.strip() or not any(anchor in (text or "") for text in values):
+        raise ValueError("intake premise does not identify a literal request span")
+    if not verdict["premise"].strip() or not verdict["searches"]:
+        raise ValueError("intake premise verification requires an explicit claim and public search terms")
+
+    store = out / "intake-retrieval"
+    store.mkdir(exist_ok=True)
+    events, pages, windows = [], {}, []
+
+    def lookup(action, arg):
+        path = store / f"{len(events)+1:02d}.json"
+        if not path.exists():
+            save(path, {"action": action, "input": arg, "result": broker(action, arg, store)})
+        from .contracts import read
+
+        receipt = read(path)
+        if (receipt["action"], receipt["input"]) != (action, arg):
+            raise ValueError("intake retrieval changed during resume")
+        response = receipt["result"]
+        events.append({"action": action, "input": arg, "error": response.get("error")})
+        return response
+
+    assignment = {"requirements": [{"id": "premise", "question": verdict["premise"]}],
+                  "searches": verdict["searches"]}
+    for provider in ("publisher-index", "wikimedia", "crossref", "brave"):
+        result = lookup(provider, " ".join(verdict["searches"]) if provider == "publisher-index" else verdict["searches"][0])
+        for page in result.get("pages", []):
+            pages.setdefault(page["url"], page)
+    if not pages:
+        save(out / "intake-premise-evidence.json", {"screen": verdict, "receipts": events})
+        return ("premise_unresolved" if any(x["error"] is None for x in events) else "research_unavailable",
+                "Could not verify this consequential premise in live sources: " + verdict["premise"])
+    for url in list(pages)[:3]:
+        result = lookup("document", url)
+        if "text" not in result:
+            continue
+        for passage in passage_candidates(result["text"], assignment, diversify=True)[:5]:
+            windows.append({"url": result["page"], "quote": passage["quote"],
+                            "raw_sha256": result["sha256"], "offset": passage["offset"]})
+    if not windows:
+        save(out / "intake-premise-evidence.json", {"screen": verdict, "receipts": events})
+        return "premise_unresolved", "No opened document corroborated or contradicted: " + verdict["premise"]
+    judgment = call("intake-premise-verify", SKILLS / "verify.md",
+                    {"request": request, "premise": verdict["premise"], "passages": windows},
+                    JUDGMENT, 1000)
+    quote = judgment["evidence_quote"].strip()
+    supporting = [row for row in windows if quote and quote in row["quote"]]
+    save(out / "intake-premise-evidence.json", {"screen": verdict, "judgment": judgment,
+                                              "supporting_passages": supporting,
+                                              "receipt_sha256": digest(events), "receipts": events})
+    if judgment["status"] == "supported" and supporting:
+        return None
+    if judgment["status"] == "contradicted" and supporting:
+        correction = judgment["proposed_question"].strip()
+        if correction and not judgment["material_change"]:
+            return "premise_correction_required", f'{judgment["reason"]} Suggested question: {correction}'
+        return "needs_input", judgment["reason"] + " Which learning objective should the corrected request preserve?"
+    return "premise_unresolved", "The opened passages did not resolve: " + verdict["premise"]

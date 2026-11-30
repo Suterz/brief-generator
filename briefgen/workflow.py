@@ -593,6 +593,13 @@ def evaluate(args, call):
     if clarification := missing_decision(request):
         decide(out, "evaluate", 1, "needs_input", reason=clarification, policy="assignment-preflight/v1")
         raise Stop("needs_input", clarification)
+    if os.getenv("BRIEFGEN_EVALUATE_SKILL", "v2") == "v3":
+        from .premises import screen
+
+        if blocked := screen(out, call, request, broker, candidate_passages):
+            status, reason = blocked
+            decide(out, "evaluate", 1, status, reason=reason, policy="premise-screen/v3")
+            raise Stop(status, reason)
     assignment = call("evaluate-01", SKILLS / "evaluate/v2/SKILL.md", request, ASSIGNMENT, 850)
     if assignment["clarification"]:
         decide(out, "evaluate", 1, "needs_input", reason=assignment["clarification"])
