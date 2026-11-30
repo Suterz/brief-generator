@@ -2,10 +2,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from briefgen.premises import absolute_question, screen, unresolved_reference
+from briefgen.premises import absolute_question, neutral_question, screen, unresolved_reference
 
 
 class PremiseScreen(unittest.TestCase):
+    def test_refuted_why_question_can_be_offered_as_open_request(self):
+        self.assertEqual(neutral_question("Why does the material never expand?"),
+                         "Does the material never expand?")
+        self.assertIsNone(neutral_question("Why should it work? Or does it?"))
+        self.assertIsNone(neutral_question("What happens?"))
+
     def test_unresolved_referent_uses_the_objective_and_scope(self):
         row = {"question": "How does the device work?", "objective": "Explain its mechanism.",
                "scope": [], "material": [], "takeaway": None}

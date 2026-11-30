@@ -594,7 +594,7 @@ def evaluate(args, call):
         decide(out, "evaluate", 1, "needs_input", reason=clarification, policy="assignment-preflight/v1")
         raise Stop("needs_input", clarification)
     evaluate_version = os.getenv("BRIEFGEN_EVALUATE_SKILL", "v2")
-    if evaluate_version not in {"v2", "v3", "v4", "v5", "v6"}:
+    if evaluate_version not in {"v2", "v3", "v4", "v5", "v6", "v7"}:
         raise ValueError(f"unsupported intake evaluator: {evaluate_version}")
     if evaluate_version != "v2":
         from .premises import screen

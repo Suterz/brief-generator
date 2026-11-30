@@ -51,9 +51,15 @@ def unresolved_reference(request):
     return None
 
 
+def neutral_question(text):
+    """Offer a question about whether a presupposition is true, without changing it to an answer."""
+    match = re.fullmatch(r"\s*why\s+((?:does|do|did|is|are|has|have|can|should|will)\b[^?]+\?)\s*", text, re.I)
+    return match[1][0].upper() + match[1][1:] if match else None
+
+
 def screen(out, call, request, broker, passage_candidates, *, version="v3"):
-    modern = version in {"v5", "v6"}
-    if version == "v6" and (clarification := unresolved_reference(request)):
+    modern = version in {"v5", "v6", "v7"}
+    if version in {"v6", "v7"} and (clarification := unresolved_reference(request)):
         save(out / "intake-reference-gap.json", {"question": request["question"],
                                                  "objective": request["objective"], "clarification": clarification})
         return "needs_input", clarification
@@ -86,7 +92,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
     store = out / "intake-retrieval"
     store.mkdir(exist_ok=True)
     events, pages, windows = [], {}, []
-    if version in {"v4", "v5", "v6"}:
+    if version in {"v4", "v5", "v6", "v7"}:
         allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
         for entered in request["material"]:
             if entered["status"] == "lead":
@@ -111,7 +117,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
         result = lookup(provider, " ".join(verdict["searches"]) if provider == "publisher-index" else verdict["searches"][0])
         for page in result.get("pages", []):
             pages.setdefault(page["url"], page)
-    if not pages and version in {"v4", "v5", "v6"}:
+    if not pages and version in {"v4", "v5", "v6", "v7"}:
         extra = lookup("publisher-index", verdict["searches"][0])
         for page in extra.get("pages", []):
             pages.setdefault(page["url"], page)
@@ -140,6 +146,14 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
     if judgment["status"] == "supported" and supporting:
         return None
     if judgment["status"] == "contradicted" and supporting:
+        if version == "v7" and verdict["field"] == "question":
+            proposed = neutral_question(request["question"])
+            if proposed:
+                save(out / "intake-reformulation.json", {"question": proposed, "preserves_other_fields": True,
+                                                        "requires_new_intake": True})
+                return ("premise_correction_required",
+                        f"The opened evidence contradicts the question's premise. "
+                        f"Suggested open question: {proposed}")
         correction = judgment["proposed_question"].strip()
         if correction and not judgment["material_change"]:
             return "premise_correction_required", f'{judgment["reason"]} Suggested question: {correction}'
