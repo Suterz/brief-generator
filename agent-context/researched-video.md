@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Keep source conditions and exceptions in one candidate
+
+The opened Gregorian leap-year article split its rule into several short lines. Existing candidates on the exact saved source exposed no complete 4/100/400 rule. An opt-in conditional span keeps these clauses in one literal, offset-bound candidate; the normal selector must still pick it. Untagged passages preserve their ordinary behavior.
+
 ## 2026-11-30 — Preserve caller scope in generated research questions
 
 The original calendar user request asks which century years receive a leap day; the generated research question inserted a ban on mentioning the 400-year rule. The opt-in assignment check removes unsupported trailing exclusions without changing explicit caller constraints. The original and adjusted assignments remain available.

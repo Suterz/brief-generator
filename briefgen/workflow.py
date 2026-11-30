@@ -135,7 +135,7 @@ def repair_prose(args, handoff, request_sha):
     return bundle
 
 
-def candidate_passages(text, assignment, *, diversify=False):
+def candidate_passages(text, assignment, *, diversify=False, preserve_conditions=False):
     question = " ".join([*assignment["searches"], *(row["question"] for row in assignment["requirements"])])
     stop = {"with", "where", "would", "which", "what", "does", "that", "from", "when", "case", "example"}
 
@@ -167,6 +167,17 @@ def candidate_passages(text, assignment, *, diversify=False):
             reason = re.search(r"\b(?:because|only|allows?|prevent[s]?|blocks?|ratio|therefore|while)\b", quote, re.I)
             score = (len(hits) + (2 if reason else 0)) / (1 + quote.count("...") + len(quote)/700)
             candidates.append((score, start, quote))
+    if preserve_conditions:
+        for i, line in enumerate(lines):
+            if not re.search(r"\b(?:unless|except|only if|provided that)\b", line[0], re.IGNORECASE):
+                continue
+            start = lines[max(0, i-9)].start()
+            end = lines[min(i+7, len(lines)-1)].end()
+            quote = text[start:end].strip()
+            if len(quote) > 700 or len(quote.split()) < 12 or not (hits := wanted & tokens(quote)):
+                continue
+            score = (len(hits) + 4) / (1 + len(quote)/700)
+            candidates.append((score, text.find(quote, start, end), quote))
     best = []
     for row in sorted(candidates, reverse=True):
         _, offset, quote = row
@@ -621,7 +632,9 @@ def research(out, call, request, assignment, revision, feedback=()):
                                              "url": ref, "title": f"Link from {urlsplit(url).hostname}"})
             passage_version = os.getenv("BRIEFGEN_PASSAGE_SKILL", "v1")
             if passage_version in {"v2", "v3", "v4"}:
-                candidates = index(candidate_passages(text, assignment, diversify=passage_version == "v4"))
+                candidates = index(candidate_passages(
+                    text, assignment, diversify=passage_version == "v4",
+                    preserve_conditions=os.getenv("BRIEFGEN_PRESERVE_PASSAGE_CONDITIONS") == "1"))
                 if not candidates:
                     continue
                 extracted = call(f"research-{revision}-{source_id}-select-passages",
