@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Bind missing-step repair to existing prose and evidence
+
+The opt-in repair CLI takes the rejected bundle digest and verified live-research origin. Missing-step repairs can change only the named explanation. Fixed evidence, request, calculations and unrelated steps remain in place. Wrong digest and invalid target were rejected by the real CLI; a positive repair and late-delivery return are still to prove.
+
 ## 2026-11-30 — Share the durable content repair budget
 
 Brief retries can now share the storyteller job ledger. SQLite reserves a ticket before producing a new content attempt; repeating the same attempt gets its old ticket. Unit tests cover shared exhaustion and concurrent claims. This does not yet repair a rejected brief in place.

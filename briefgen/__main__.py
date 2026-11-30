@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from .contracts import digest, read, request_input, save
-from .workflow import Stop, confirm_live, prepare
+from .workflow import Stop, confirm_live, prepare, repair_prose
 
 
 def main():
@@ -20,21 +20,25 @@ def main():
     parser.add_argument("--weights", type=Path, default=base / "models/mistralai_Mistral-Small-3.2-24B-Instruct-2506-Q4_K_M.gguf")
     parser.add_argument("--lease", type=Path, default=home / "ai/storyboard-build/v2/gpu.lock")
     parser.add_argument("--feedback", type=Path)
+    parser.add_argument("--repair-handoff", type=Path)
     parser.add_argument("--text", action="store_true", help="interpret the input file as caller notes")
     args = parser.parse_args()
+    if args.repair_handoff and args.feedback:
+        parser.error("supply either --repair-handoff or --feedback")
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         terminal = args.out / "terminal.json"
         request_sha = digest(request_input(args.input, args.text))
-        feedback_sha = digest(read(args.feedback)) if args.feedback else None
+        handoff = read(args.repair_handoff) if args.repair_handoff else None
+        feedback_sha = digest(read(args.feedback)) if args.feedback else digest(handoff) if handoff else None
         if terminal.exists():
             saved = read(terminal)
             if saved["request_sha256"] != request_sha or saved.get("feedback_sha256") != feedback_sha:
                 parser.error("request changed; use a new run directory")
             if saved["status"] == "accepted":
                 try:
-                    confirm_live(args.out)
+                    confirm_live(Path(handoff["research_directory"]) if handoff else args.out)
                 except Stop as error:
                     blocked = {"status": error.status, "reason": str(error), "request_sha256": request_sha}
                     save(args.out / "resume-withheld.json", blocked)
@@ -43,7 +47,7 @@ def main():
             print(terminal.read_text(), end="")
             return
         try:
-            bundle = prepare(args)
+            bundle = repair_prose(args, handoff, request_sha) if handoff else prepare(args)
             save(args.out / "bundle.json", bundle)
             result = {"status": "accepted", "bundle_sha256": digest(bundle)}
         except Stop as error:

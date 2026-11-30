@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
                         check_brief, choices, cite_measured_values, digest, index, measured_values, obj, read, reject_echoed_transfer,
                         request_input, save, seq,
-                        stated_percentages, validate)
+                        stated_percentages, validate, verify_snapshots)
 from .runtime import Calls
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
@@ -79,6 +79,53 @@ def confirm_live(out):
         else:
             if kind == "search" or matches:
                 raise Stop("research_unavailable", f"Cached research cannot replace a live {kind} on resume.")
+
+
+def repair_prose(args, handoff, request_sha):
+    """Repair the rejected brief by replacing only the cited explanations."""
+    prior = Path(handoff["research_directory"])
+    terminal = read(prior / "terminal.json")
+    bundle = read(prior / "bundle.json")
+    if (terminal["status"] != "accepted" or terminal["request_sha256"] != request_sha
+            or terminal["bundle_sha256"] != digest(bundle) or digest(bundle) != handoff["bundle_sha256"]):
+        raise ValueError("repair handoff does not identify the accepted research artifact")
+    request, evidence, brief = bundle["request"], bundle["evidence"], bundle["brief"]
+    verify_snapshots(evidence, prior / "retrieval")
+    content = brief["content"]
+    steps = index([content["introduction"], *content["steps"], content["conclusion"]])
+    targets = list(dict.fromkeys(item["location"] for item in handoff["findings"]))
+    if (not targets or set(targets) - steps.keys()
+            or any(item["kind"] != "missing_step" for item in handoff["findings"])):
+        raise Stop("withheld", "This repair requires a confirmed missing step with an exact prose location.")
+    call = Calls(args.out, args.runtime, args.weights, args.lease)
+    repair = call("owner-prose-repair", SKILLS / "synthesize/owner-prose-repair.md",
+                  {"request": request, "content": content, "passages": evidence["passages"],
+                   "findings": handoff["findings"], "editable_step_ids": targets},
+                  obj(replacements=seq(obj(id=choices(*targets), explanation=TEXT), len(targets), len(targets))),
+                  1200)
+    if set(targets) != {row["id"] for row in repair["replacements"]}:
+        raise ValueError("owner did not replace each cited explanation exactly once")
+    if any(row["explanation"] == steps[row["id"]]["explanation"] for row in repair["replacements"]):
+        raise ValueError("owner repeated an unchanged explanation")
+    for row in repair["replacements"]:
+        steps[row["id"]]["explanation"] = row["explanation"]
+    role_check = os.getenv("BRIEFGEN_SYNTHESIS_SKILL") in {"v17", "v18", "v19", "v20"}
+    brief["revision"] += 1
+    check_brief(request, evidence, brief, role_check=role_check)
+    reviewer = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2")
+    if reviewer not in {"v1", "v2", "v3", "v4"}:
+        raise ValueError("unknown brief reviewer version")
+    review = call("owner-prose-review", SKILLS / "synthesize" / reviewer / "review.md",
+                  {"request": request, "requirements": bundle["assignment"]["requirements"],
+                   "passages": evidence["passages"], "sources": evidence["sources"],
+                   "candidate": content, "findings_to_resolve": []},
+                  CONCISE_CRITIQUE if reviewer in {"v3", "v4"} else CRITIQUE, 1500)
+    save(args.out / "owner-repair-decision.json",
+         {"rejected_bundle_sha256": handoff["bundle_sha256"], "candidate_bundle_sha256": digest(bundle),
+          "evidence_sha256": digest(evidence), "changed_explanations": targets, "findings": review["findings"]})
+    if review["findings"]:
+        raise Stop("withheld", "The repaired brief did not pass independent verification.")
+    return bundle
 
 
 def candidate_passages(text, assignment, *, diversify=False):
