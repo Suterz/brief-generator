@@ -2,10 +2,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from briefgen.premises import screen
+from briefgen.premises import absolute_question, screen
 
 
 class PremiseScreen(unittest.TestCase):
+    def test_absolute_claim_cue_applies_to_why_presupposition_not_open_question(self):
+        clause = "Why is the far side never lit?"
+        self.assertEqual(absolute_question({"question": clause}), clause)
+        self.assertIsNone(absolute_question({"question": "Is the far side ever lit?"}))
+        self.assertIsNone(absolute_question({"question": "Why might the far side be lit?"}))
+
     def setUp(self):
         self.request = {"question": "Why is the far side never lit?"}
         self.probe = {"decision": "verify", "field": "question", "anchor": "far side never lit",

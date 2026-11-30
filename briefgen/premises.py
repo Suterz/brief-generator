@@ -25,11 +25,24 @@ JUDGMENT = obj(
     proposed_question={"type": "string"},
     material_change={"type": "boolean"},
 )
+ABSOLUTE_PREMISE = re.compile(r"\b(?:always|never|identical at every|cannot possibly|all .*? are)\b", re.I)
+
+
+def absolute_question(request):
+    question = request["question"]
+    return question if re.match(r"^\s*why\b", question, re.I) and ABSOLUTE_PREMISE.search(question) else None
 
 
 def screen(out, call, request, broker, passage_candidates, *, version="v3"):
-    skills = SKILLS.parent / version
+    skills = SKILLS.parent / ("v4" if version == "v5" else version)
     verdict = call("intake-screen", skills / "screen.md", request, SCREEN, 1000)
+    if version == "v5" and (absolute := absolute_question(request)):
+        words = re.sub(r"(?i)\b(?:why|does|is|are|always|never|identical|every|than|the|at|a)\b", " ", absolute)
+        neutral_query = " ".join(words.rstrip("?").split())
+        verdict = {**verdict, "decision": "verify", "field": "question", "anchor": absolute,
+                   "premise": "The absolute assertion implicit in this question: " + absolute,
+                   "searches": [neutral_query]}
+        save(out / "intake-absolute-presupposition.json", verdict)
     disposition = verdict["decision"]
     if disposition == "continue":
         return None
@@ -50,7 +63,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
     store = out / "intake-retrieval"
     store.mkdir(exist_ok=True)
     events, pages, windows = [], {}, []
-    if version == "v4":
+    if version in {"v4", "v5"}:
         allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
         for entered in request["material"]:
             if entered["status"] == "lead":
@@ -75,7 +88,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
         result = lookup(provider, " ".join(verdict["searches"]) if provider == "publisher-index" else verdict["searches"][0])
         for page in result.get("pages", []):
             pages.setdefault(page["url"], page)
-    if not pages and version == "v4":
+    if not pages and version in {"v4", "v5"}:
         extra = lookup("publisher-index", verdict["searches"][0])
         for page in extra.get("pages", []):
             pages.setdefault(page["url"], page)
@@ -87,7 +100,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
         result = lookup("document", url)
         if "text" not in result:
             continue
-        for passage in passage_candidates(result["text"], assignment, diversify=True)[:5]:
+        for passage in passage_candidates(result["text"], assignment, diversify=True)[:8 if version == "v5" else 5]:
             windows.append({"url": result["page"], "quote": passage["quote"],
                             "raw_sha256": result["sha256"], "offset": passage["offset"]})
     if not windows:
