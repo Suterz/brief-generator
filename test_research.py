@@ -10,6 +10,28 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_speed_derivation_preserves_roles_and_exact_value(self):
+        from briefgen.contracts import check_equation
+        from briefgen.speed_cases import speed_derivations
+
+        source = {"id": "trip", "status": "hypothetical",
+                  "text": "In the changed case, Elm travels 8 km in 30 minutes."}
+        rule = {"id": "method", "quote": "Average speed is the distance traveled divided by the time during which the motion occurs."}
+        packet = {"request": {"material": [source]}, "passages": [rule]}
+        derivations, examples = speed_derivations(packet)
+        record, = derivations
+        self.assertEqual(record["result"], "4/15")
+        check_equation(record["expression"], record["result"])
+        example, = examples
+        self.assertEqual((example["entity"], example["speed_unit"]), ("Elm", "km/min"))
+        for key in ("distance", "elapsed_time"):
+            start, end = example[key]["span"]
+            self.assertEqual(source["text"][start:end], example[key]["value"])
+        self.assertEqual(speed_derivations({**packet, "passages": []}), ([], []))
+        source["text"] = "Elm travels 8 km in 0 minutes."
+        with self.assertRaisesRegex(ValueError, "zero elapsed time"):
+            speed_derivations(packet)
+
     def test_calculates_only_explicit_same_case_pairs_with_a_retrieved_rule(self):
         from briefgen.contracts import check_equation
         from briefgen.quantity_roles import round_trip_derivations

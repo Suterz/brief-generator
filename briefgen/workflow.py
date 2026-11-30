@@ -612,11 +612,12 @@ def prepare(args):
 def synthesize(out, call, request, assignment, evidence_for_revision, feedback=()):
     """Use the provided evidence route; production always passes live research."""
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {f"v{number}" for number in range(1, 19)}:
+    if skill_version not in {f"v{number}" for number in range(1, 20)}:
         raise ValueError("unknown synthesis skill version")
     numbered = skill_version not in {"v1", "v2", "v3", "v4", "v5"}
-    synthesis = SKILLS / "synthesize" / (
-        "v17" if skill_version in {"v17", "v18"} else "v6" if numbered else skill_version)
+    role_check = skill_version in {"v17", "v18", "v19"}
+    latest = skill_version in {"v16", "v17", "v18", "v19"}
+    synthesis = SKILLS / "synthesize" / ("v17" if role_check else "v6" if numbered else skill_version)
     reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
     if reviewer_version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError("unknown brief reviewer version")
@@ -645,16 +646,23 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
         try:
             prepared = []
             skill = synthesis / "SKILL.md"
-            if skill_version == "v18":
+            if skill_version in {"v18", "v19"}:
                 from .quantity_roles import round_trip_derivations
 
                 prepared, examples = round_trip_derivations(packet)
+                if not prepared and skill_version == "v19":
+                    from .speed_cases import speed_derivations
+
+                    prepared, examples = speed_derivations(packet)
                 if prepared:
                     save(out / f"computed-examples-{revision:02d}.json", examples)
                     author_packet["computed_examples"] = examples
                     schema["properties"]["derivations"] = {
                         "type": "array", "items": {"type": "string"}, "maxItems": 0}
-                    skill = SKILLS / "synthesize/v18/SKILL.md"
+                    if skill_version == "v19":
+                        givens = list(dict.fromkeys(row["givens"] for row in examples))
+                        schema["properties"]["example"]["properties"]["origin"] = seq(choices(*givens), 1)
+                    skill = SKILLS / f"synthesize/{skill_version}/SKILL.md"
             content = call(f"synthesize-{revision:02d}", skill, author_packet, schema, 3100)
             if numbered:
                 content = numbered_content(content)
@@ -663,16 +671,16 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
             save(out / f"draft-content-{revision:02d}.json", content)
             if numbered and skill_version != "v6":
                 content = repair_measurement_refs(content, packet, call, revision, pairwise=skill_version != "v7",
-                                                  scoped=skill_version in {"v17", "v18"})
-            if skill_version in {"v16", "v17", "v18"} and prior is not None:
+                                                  scoped=role_check)
+            if latest and prior is not None:
                 content = retain_referenced_caller_facts(content, prior, request, assignment["requirements"])
             if skill_version not in {f"v{n}" for n in range(1, 9)}:
                 content = repair_transfer_question(content, packet, call, revision, focused=skill_version != "v9",
                                                    bind_case=skill_version not in {"v9", "v10"},
-                                                   isolate=skill_version in {"v12", "v13", "v14", "v15", "v16", "v17", "v18"},
-                                                   require_case_fact=skill_version in {"v13", "v14", "v15", "v16", "v17", "v18"},
-                                                   retain_caller_case=skill_version in {"v14", "v15", "v16", "v17", "v18"})
-            if skill_version in {"v15", "v16", "v17", "v18"}:
+                                                   isolate=latest or skill_version in {"v12", "v13", "v14", "v15"},
+                                                   require_case_fact=latest or skill_version in {"v13", "v14", "v15"},
+                                                   retain_caller_case=latest or skill_version in {"v14", "v15"})
+            if latest or skill_version == "v15":
                 content = repair_explanation_refs(content, packet, call, revision)
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
@@ -685,7 +693,7 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
         save(out / f"content-brief-{revision:02d}.json", brief)
         feedback = []
         try:
-            check_brief(request, pack, brief, role_check=skill_version in {"v17", "v18"})
+            check_brief(request, pack, brief, role_check=role_check)
         except ValueError as error:
             feedback.append({"kind": "fidelity", "location": "content", "observation": str(error),
                              "correction": "Correct the reference, prerequisite or exact derivation.", "evidence_ids": []})
