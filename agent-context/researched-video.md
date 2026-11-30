@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Use whole-query phrases in the bounded document sample
+
+The unchanged wind-barb and box-plot requests were withheld with relevant publishers present because the selector chose nothing. Phrase-ranked document sampling reached authoring for wind barbs and independent intake for box plots. Both uncovered substantive brief or storyboard problems and neither exported. The matching rule only chooses documents to inspect, and does not certify the passages or count as a selector-model success.
+
 ## 2026-11-30 — Test bounded sampling and an unambiguous shape contract
 
 Publisher-native discovery found ANU’s paper-bridge page in the unchanged live job, but the unmodified selector still returned no opens or follow-up. This separately opt-in candidate samples at most four publisher-native leads after that abstention; genuine passage checking remains mandatory.
