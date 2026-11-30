@@ -10,6 +10,22 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_energy_quantity_roles_distinguish_reassignment_from_equivalent_wording(self):
+        source = "In a changed case a third battery takes in 50 kWh and returns 40 kWh."
+        cite_measured_values("The third battery receives 50 kWh and delivers 40 kWh.",
+                             [source], role_check=True)
+        for claim, reason in (
+            ("The third battery takes in 40 kWh and returns 50 kWh.", "input contradicts"),
+            ("The fourth battery takes in 50 kWh and returns 40 kWh.", "not the entity"),
+            ("The third battery takes in 50 kWh and returns 41 kWh.", "does not contain 41"),
+            ("The third battery takes in 50 kW and returns 40 kWh.", "does not contain 50 kW"),
+        ):
+            with self.subTest(claim=claim), self.assertRaisesRegex(ValueError, reason):
+                cite_measured_values(claim, [source], role_check=True)
+        cite_measured_values("Tank B uses 18 kWh and delivers 13 kWh.",
+                             ["Tank B receives 18 kWh and returns 13 kWh."], role_check=True)
+        cite_measured_values("Some light reaches the wall.", ["Some rays pass."], role_check=True)
+
     def test_retain_only_referenced_verbatim_caller_facts(self):
         from briefgen.workflow import retain_referenced_caller_facts
         given = {"id": "test", "status": "hypothetical", "text": "The pump drew 16 W."}

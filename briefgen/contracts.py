@@ -159,7 +159,7 @@ def measured_values(text):
     return {(Fraction(number), unit) for number, unit in re.findall(pattern, text)}
 
 
-def cite_measured_values(text, evidence, *, available=None):
+def cite_measured_values(text, evidence, *, available=None, role_check=False):
     """Narrow literal corroboration for quantities, independent of model approval."""
     actual = measured_values(text)
     supported = set().union(*(measured_values(source) for source in evidence))
@@ -170,6 +170,10 @@ def cite_measured_values(text, evidence, *, available=None):
             hint = f" (candidate origins: {', '.join(matches)})" if matches else ""
             details.append(f"{number} {unit}{hint}")
         raise ValueError("cited evidence does not contain " + ", ".join(details))
+    if role_check:
+        from .quantity_roles import verify_roles
+
+        verify_roles(text, evidence)
 
 
 def verify_teaching_order(ordered, facts):
@@ -211,7 +215,7 @@ def check_equation(expression, result):
     return lhs
 
 
-def verify_prose_measurements(content, facts, origins, calculations):
+def verify_prose_measurements(content, facts, origins, calculations, *, role_check=False):
     """A valid fact ledger alone cannot corroborate arbitrary prose numerals."""
     segments = [content["introduction"], *content["steps"], content["conclusion"],
                 *content["terms"], *content["visible_relationships"], content["transfer"]]
@@ -221,7 +225,8 @@ def verify_prose_measurements(content, facts, origins, calculations):
         text = " ".join(section.get(field, "") for field in
                         ("explanation", "definition", "description", "question", "answer", "reasoning"))
         try:
-            cite_measured_values(text, [origins[key] for key in operands if key in origins], available=origins)
+            cite_measured_values(text, [origins[key] for key in operands if key in origins],
+                                 available=origins, role_check=role_check)
         except ValueError as error:
             label = section.get("id", section.get("term", "transfer"))
             raise ValueError(f"{label}: {error}") from error
@@ -229,7 +234,7 @@ def verify_prose_measurements(content, facts, origins, calculations):
             raise ValueError(f"{section.get('id', 'exercise')}: unsupported ratio in the explanatory text")
 
 
-def check_brief(request, pack, brief):
+def check_brief(request, pack, brief, *, role_check=False):
     from .arithmetic import calculate
 
     validate(REQUEST, request)
@@ -277,7 +282,7 @@ def check_brief(request, pack, brief):
         try:
             cite_measured_values(row["proposition"],
                                 [origins[entry] for entry in row["evidence_ids"] if entry in origins],
-                                available=origins)
+                                available=origins, role_check=role_check)
         except ValueError as error:
             raise ValueError(f"{row['id']}: {error}") from error
     ordered = [content["introduction"], *content["steps"], content["conclusion"]]
@@ -297,6 +302,7 @@ def check_brief(request, pack, brief):
     example = content["example"]
     if set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys():
         raise ValueError("worked example does not bind to real material and explanatory steps")
-    verify_prose_measurements(content, facts, origins, calculations)
+    verify_prose_measurements(content, facts, origins, calculations, role_check=role_check)
     example_text = " ".join(example[key] for key in ("scenario", "assumptions", "result", "limits"))
-    cite_measured_values(example_text, [origins[key] for key in example["origin"]], available=origins)
+    cite_measured_values(example_text, [origins[key] for key in example["origin"]],
+                         available=origins, role_check=role_check)

@@ -1,5 +1,25 @@
 # Researched video
 
+## 2026-11-30 — Operand attribution and the frozen synthesis comparison
+
+- Battery attribution replay: the archived verdict reproduced. Changing only
+  the scope from `general` to an explicit caller hypothetical still withheld;
+  asking about the two givens without the computed result passed in either
+  scope. Swapped roles, a changed entity and an unsupported value all failed.
+  Receipts are under `researched-video/astra-build/attribution`.
+- The earlier structural check still admitted a swapped-role sentence. V17
+  adds a narrow role/entity contradiction check on explicitly worded energy
+  readings and a separate givens-only attribution skill. The check does not
+  infer applicability, treat unrecognized text as proof or replace semantic
+  review. Tests cover the original reversal, paraphrase, another entity,
+  missing value, incompatible unit, a different energy example, and a
+  qualitative example. [PROV-O](https://www.w3.org/TR/prov-o/#qualifiedDerivation)
+  and [FinQA](https://aclanthology.org/2021.emnlp-main.300/) motivated keeping
+  provenance and operand roles separate; there is no added dependency.
+- The shared synthesis function permits controlled replay with identical
+  evidence; the public CLI continues to evaluate and retrieve live.
+
+
 ## 2026-11-29 — Latest development withholds
 
 - `sections-battery` and `example-origin-battery` both passed initial synthesis
