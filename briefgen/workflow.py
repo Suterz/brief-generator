@@ -593,12 +593,15 @@ def evaluate(args, call):
     if clarification := missing_decision(request):
         decide(out, "evaluate", 1, "needs_input", reason=clarification, policy="assignment-preflight/v1")
         raise Stop("needs_input", clarification)
-    if os.getenv("BRIEFGEN_EVALUATE_SKILL", "v2") == "v3":
+    evaluate_version = os.getenv("BRIEFGEN_EVALUATE_SKILL", "v2")
+    if evaluate_version not in {"v2", "v3", "v4"}:
+        raise ValueError(f"unsupported intake evaluator: {evaluate_version}")
+    if evaluate_version != "v2":
         from .premises import screen
 
-        if blocked := screen(out, call, request, broker, candidate_passages):
+        if blocked := screen(out, call, request, broker, candidate_passages, version=evaluate_version):
             status, reason = blocked
-            decide(out, "evaluate", 1, status, reason=reason, policy="premise-screen/v3")
+            decide(out, "evaluate", 1, status, reason=reason, policy=f"premise-screen/{evaluate_version}")
             raise Stop(status, reason)
     assignment = call("evaluate-01", SKILLS / "evaluate/v2/SKILL.md", request, ASSIGNMENT, 850)
     if assignment["clarification"]:

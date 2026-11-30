@@ -1,7 +1,11 @@
 """Check a consequential presupposition without answering an open request."""
+import json
+import os
 from pathlib import Path
+import re
+from urllib.parse import urlsplit
 
-from .contracts import TEXT, choices, digest, obj, save, seq
+from .contracts import TEXT, choices, digest, obj, read, save, seq
 
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills/evaluate/v3"
@@ -23,8 +27,9 @@ JUDGMENT = obj(
 )
 
 
-def screen(out, call, request, broker, passage_candidates):
-    verdict = call("intake-screen", SKILLS / "screen.md", request, SCREEN, 1000)
+def screen(out, call, request, broker, passage_candidates, *, version="v3"):
+    skills = SKILLS.parent / version
+    verdict = call("intake-screen", skills / "screen.md", request, SCREEN, 1000)
     disposition = verdict["decision"]
     if disposition == "continue":
         return None
@@ -45,13 +50,18 @@ def screen(out, call, request, broker, passage_candidates):
     store = out / "intake-retrieval"
     store.mkdir(exist_ok=True)
     events, pages, windows = [], {}, []
+    if version == "v4":
+        allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
+        for entered in request["material"]:
+            if entered["status"] == "lead":
+                for url in re.findall(r"https://[^\s<>\])]+", entered["text"]):
+                    if urlsplit(url).hostname in allowed:
+                        pages.setdefault(url, {"url": url, "origin": entered["id"]})
 
     def lookup(action, arg):
         path = store / f"{len(events)+1:02d}.json"
         if not path.exists():
             save(path, {"action": action, "input": arg, "result": broker(action, arg, store)})
-        from .contracts import read
-
         receipt = read(path)
         if (receipt["action"], receipt["input"]) != (action, arg):
             raise ValueError("intake retrieval changed during resume")
@@ -64,6 +74,10 @@ def screen(out, call, request, broker, passage_candidates):
     for provider in ("publisher-index", "wikimedia", "crossref", "brave"):
         result = lookup(provider, " ".join(verdict["searches"]) if provider == "publisher-index" else verdict["searches"][0])
         for page in result.get("pages", []):
+            pages.setdefault(page["url"], page)
+    if not pages and version == "v4":
+        extra = lookup("publisher-index", verdict["searches"][0])
+        for page in extra.get("pages", []):
             pages.setdefault(page["url"], page)
     if not pages:
         save(out / "intake-premise-evidence.json", {"screen": verdict, "receipts": events})
