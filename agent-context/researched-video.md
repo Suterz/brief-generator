@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Test bounded sampling and an unambiguous shape contract
+
+Publisher-native discovery found ANU’s paper-bridge page in the unchanged live job, but the unmodified selector still returned no opens or follow-up. This separately opt-in candidate samples at most four publisher-native leads after that abstention; genuine passage checking remains mandatory.
+
 ## 2026-11-30 — Test publisher-native discovery on unchanged requests
 
 The frozen baseline had no useful document for the paper bridge, ShareAlike, or wind barb. Adding domains to sitemap search instead returned unrelated textbook hits. Live publisher-wide catalogues and the Creative Commons search API expose relevant leads in a small receipt probe. The optional provider uses the existing document broker; leads do not count as sourced facts. The scored baseline is unchanged.

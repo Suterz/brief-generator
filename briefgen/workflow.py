@@ -518,6 +518,7 @@ def research(out, call, request, assignment, revision, feedback=()):
         return result
 
     sources, passages, options, opened = [], [], {}, set()
+    native_urls = set()
     allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
     for item in request["material"]:
         if item["status"] == "lead":
@@ -540,6 +541,8 @@ def research(out, call, request, assignment, revision, feedback=()):
             healthy_search |= "error" not in result
             for page in result.get("pages", []):
                 options.setdefault(page["url"], {"id": f"candidate-{len(options)+1}", **page})
+                if provider == "publisher-native":
+                    native_urls.add(page["url"])
         if not healthy_search:
             raise Stop("research_unavailable", "No configured discovery provider completed a live search.")
         leads = [v for k, v in options.items() if k not in opened][:27]
@@ -551,15 +554,17 @@ def research(out, call, request, assignment, revision, feedback=()):
                           "review_findings": list(feedback)}, SELECT, 700)
         candidate = index(leads)
         selected = [key for key in dict.fromkeys(selection["open"]) if key in candidate]
-        if (not selected and not selection["followup"] and not used_fallback
-                and os.getenv("BRIEFGEN_OPEN_ON_EMPTY") == "1"):
-            # A title-only abstention is not evidence that the best two
-            # allowable documents are irrelevant. Open them once, within
-            # the usual limit, and still require corroborated passages.
-            selected = list(candidate)[:2]
-            used_fallback = True
-            save(out / f"research-{revision}-{turn}-fallback.json",
-                 {"reason": "empty selection and no follow-up", "opened_candidates": selected})
+        if not selected and not selection["followup"] and not used_fallback:
+            sample_native = native_urls and os.getenv("BRIEFGEN_NATIVE_SAMPLE_ON_EMPTY") == "1"
+            if sample_native:
+                selected = [key for key, lead in candidate.items() if lead["url"] in native_urls][:4]
+            elif os.getenv("BRIEFGEN_OPEN_ON_EMPTY") == "1":
+                selected = list(candidate)[:2]
+            if selected:
+                used_fallback = True
+                save(out / f"research-{revision}-{turn}-fallback.json",
+                     {"reason": "empty selection and no follow-up", "opened_candidates": selected,
+                      **({"mode": "publisher-native-sample"} if sample_native else {})})
         for key in selected:
             url = candidate[key]["url"]
             opened.add(url)
