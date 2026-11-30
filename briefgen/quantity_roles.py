@@ -20,6 +20,12 @@ BOUND_READING = re.compile(
 )
 SCALE = {"wh": 1, "kwh": 1000, "mwh": 1000000}
 ORDINALS = {"first", "second", "third", "fourth", "fifth", "sixth"}
+ROUND_TRIP_RULE = re.compile(
+    r"\b(?:round.trip efficiency|RTE)\s+is\s+the ratio of\s+(?:net )?energy"
+    r"[^.]{0,180}\bdischarg(?:ed|e)\b[^.]{0,150}\bto\s+(?:the )?(?:net )?energy"
+    r"[^.]{0,140}\bused to charge\b",
+    re.I,
+)
 
 
 def readings(text):
@@ -35,7 +41,7 @@ def readings(text):
                 value = Fraction(match[prefix + "value"])
                 yield {
                     "entity": entity, "role": FLOW[match[prefix + "role"].casefold()],
-                    "value": str(value), "unit": unit,
+                    "value": match[prefix + "value"], "unit": unit,
                     "watt_hours": value * SCALE[unit.casefold()],
                     "span": list(match.span(prefix + "value")),
                 }
@@ -65,3 +71,39 @@ def verify_roles(text, cited):
             )
             if same_kind:
                 raise ValueError(f"{row['entity']} is not the entity with this cited reading")
+
+
+def round_trip_derivations(packet):
+    """Calculate explicit same-case energy pairs only when the rule is retrieved."""
+    rule = next((p for p in packet["passages"] if ROUND_TRIP_RULE.search(p["quote"])), None)
+    if rule is None:
+        return [], []
+    derivations, examples = [], []
+    for material in packet["request"]["material"]:
+        if material["status"] not in {"approved", "hypothetical"}:
+            continue
+        entities = {}
+        for row in readings(material["text"]):
+            roles = entities.setdefault(row["entity"], {})
+            roles.setdefault(row["role"], []).append(row)
+        for entity, roles in entities.items():
+            inputs, returns = roles.get("input", []), roles.get("return", [])
+            if len(inputs) != 1 or len(returns) != 1:
+                continue
+            supplied, returned = inputs[0], returns[0]
+            if not supplied["watt_hours"]:
+                raise ValueError(f"{material['id']}: {entity} has zero input energy; efficiency is undefined")
+            exact = 100 * returned["watt_hours"] / supplied["watt_hours"]
+            ref = f"calc-{len(derivations) + 1}"
+            expression = (f"({returned['value']} {returned['unit']} / "
+                          f"{supplied['value']} {supplied['unit']}) * 100")
+            derivations.append({"id": ref, "expression": expression, "result": f"{exact}%",
+                                "operands": [material["id"]]})
+            examples.append({"entity": entity, "calculation": ref, "givens": material["id"],
+                             "status": material["status"], "method": rule["id"],
+                             "input": {k: supplied[k] for k in ("value", "unit", "span")},
+                             "return": {k: returned[k] for k in ("value", "unit", "span")},
+                             "exact_percent": str(exact)})
+            if len(derivations) == 8:
+                return derivations, examples
+    return derivations, examples

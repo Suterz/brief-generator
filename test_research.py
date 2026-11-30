@@ -10,6 +10,29 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_calculates_only_explicit_same_case_pairs_with_a_retrieved_rule(self):
+        from briefgen.contracts import check_equation
+        from briefgen.quantity_roles import round_trip_derivations
+
+        text = "Tank A receives 0.018 MWh and delivers 12 kWh; Tank B receives 20 kWh."
+        rows = [{"id": "example", "status": "hypothetical", "text": text}]
+        quote = "RTE is the ratio of net energy that is discharged to the net energy used to charge it."
+        packet = {"request": {"material": rows}, "passages": [{"id": "rule", "quote": quote}]}
+        derivations, examples = round_trip_derivations(packet)
+        self.assertEqual(len(examples), 1)
+        case, = examples
+        self.assertEqual((case["entity"], case["givens"], case["method"]), ("tank a", "example", "rule"))
+        for operand in (case["input"], case["return"]):
+            start, stop = operand["span"]
+            self.assertEqual(text[start:stop], operand["value"])
+        record, = derivations
+        self.assertEqual(record["result"], "200/3%")
+        check_equation(record["expression"], record["result"])
+        self.assertEqual(round_trip_derivations({**packet, "passages": []}), ([], []))
+        rows[0] = {**rows[0], "text": "Tank A receives 0 kWh and delivers 12 kWh."}
+        with self.assertRaisesRegex(ValueError, "zero input energy"):
+            round_trip_derivations(packet)
+
     def test_contents_index_returns_openable_leaf_links_only(self):
         import json
         from briefgen.fetch import openstax_contents, textbook_leads
