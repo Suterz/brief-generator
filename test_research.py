@@ -10,6 +10,25 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_contents_index_returns_openable_leaf_links_only(self):
+        import json
+        from briefgen.fetch import openstax_contents, textbook_leads
+
+        tree = [{"title": "Container", "slug": "chapter", "toc_type": "chapter", "contents": [
+            {"title": "<span>Speed &amp; Velocity</span>", "slug": "speed-and-velocity", "toc_type": "book-content"},
+            {"title": "External host", "slug": "//example.org", "toc_type": "book-content"},
+        ]}]
+        state = {"content": {"book": {"tree": {"contents": tree}}}}
+        body = ("<script>window.__PRELOADED_STATE__ = " + json.dumps(state) + ";</script>").encode()
+        with patch("briefgen.fetch.download", return_value={"data": body, "charset": "utf-8", "requests": 1}):
+            rows, receipt = openstax_contents("physics")
+            self.assertEqual(rows, [("https://openstax.org/books/physics/pages/speed-and-velocity", "Speed & Velocity")])
+            self.assertEqual(receipt["entries"], 1)
+            self.assertEqual(len(textbook_leads("average speed", ["physics"])[0]), 1)
+            self.assertFalse(textbook_leads("medieval archaeology", ["physics"])[0])
+        with patch("briefgen.fetch.download", return_value={"data": b"<html>", "charset": "utf-8", "requests": 1}):
+            self.assertEqual(openstax_contents("physics")[1]["error"], "contents_unavailable")
+
     def test_energy_quantity_roles_distinguish_reassignment_from_equivalent_wording(self):
         source = "In a changed case a third battery takes in 50 kWh and returns 40 kWh."
         cite_measured_values("The third battery receives 50 kWh and delivers 40 kWh.",

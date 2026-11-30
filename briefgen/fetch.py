@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from html import unescape
 from html.parser import HTMLParser
 import json
 import os
@@ -179,6 +180,57 @@ def brave(query):
     return {"pages": pages, "requests": 1, "provider": "Brave"}
 
 
+def openstax_contents(book):
+    """Read the public catalogue embedded in a textbook's preface."""
+    host = "openstax.org"
+    base = f"https://{host}/books/{book}/pages/"
+    response = download(base + "preface", limit=1024*1024, types={"text/html"}, permitted={host})
+    if "data" not in response:
+        return [], {"book": book, "requests": response["requests"], "error": response["error"]}
+    body = response["data"].decode(response["charset"], errors="replace")
+    after_marker = body.partition("window.__PRELOADED_STATE__ = ")[2]
+    try:
+        state, _ = json.JSONDecoder().raw_decode(after_marker)
+        tree = state["content"]["book"]["tree"]["contents"]
+    except (KeyError, TypeError, ValueError):
+        return [], {"book": book, "requests": response["requests"], "error": "contents_unavailable"}
+
+    results = []
+    nodes = list(tree) if isinstance(tree, list) else []
+    while nodes and len(results) < 600:
+        node = nodes.pop()
+        if not isinstance(node, dict):
+            continue
+        nested = node.get("contents")
+        if isinstance(nested, list):
+            nodes.extend(nested)
+        slug, title = node.get("slug"), node.get("title")
+        if (node.get("toc_type") == "book-content" and isinstance(slug, str)
+                and re.fullmatch(r"[a-z0-9-]+", slug) and isinstance(title, str)):
+            name = " ".join(unescape(re.sub(r"<[^>]+>", "", title)).split())
+            if name:
+                results.append((base + slug, name))
+    return results, {"book": book, "requests": response["requests"], "entries": len(results)}
+
+
+def textbook_leads(query, books):
+    def terms(value):
+        common = {"and", "the", "with", "from", "what", "which", "how", "compare", "different"}
+        return {word.removesuffix("s") for word in re.findall(r"[a-z]{3,}", value.casefold())
+                if word not in common}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        catalogues = list(pool.map(openstax_contents, books))
+    wanted = terms(query)
+    scored = []
+    for entries, _ in catalogues:
+        for url, title in entries:
+            words = terms(title)
+            if hits := wanted & words:
+                scored.append((len(hits)**2 / (1 + len(words)), url, title))
+    return scored, [receipt for _, receipt in catalogues]
+
+
 def publisher_index(query):
     """Find leads on configured public publisher indexes, without topic URLs."""
     domains = json.loads(os.environ.get("DAILY_PUBLISHERS", "{}"))
@@ -219,9 +271,21 @@ def publisher_index(query):
             hits = keywords & set(re.findall(r"[a-z]{4,}", path.casefold()))
             if len(hits) >= 2 and not path.endswith(".xml"):
                 scored.append((len(hits), url, " ".join(re.findall(r"[A-Za-z]+", path.rsplit("/", 1)[-1]))))
+    textbooks = []
+    if not scored and "openstax.org" in domains and "openstax.org" in indexed[:8]:
+        books = json.loads(os.getenv("BRIEFGEN_OPENSTAX_BOOKS", "[]"))
+        if not isinstance(books, list):
+            raise ValueError("BRIEFGEN_OPENSTAX_BOOKS must be an array of book slugs")
+        books = list(dict.fromkeys(book for book in books
+                                   if isinstance(book, str) and re.fullmatch(r"[a-z0-9-]+", book)))[:4]
+        if books:
+            scored, textbooks = textbook_leads(query, books)
     return {"pages": [{"url": url, "title": title} for _, url, title in sorted(scored, reverse=True)[:10]],
-            "requests": sum(row[2] for row in results), "provider": "Publisher indexes",
-            **({"error": "publisher_indexes_unavailable"} if not any(row[1] for row in results) else {})}
+            "requests": sum(row[2] for row in results) + sum(row["requests"] for row in textbooks),
+            "provider": "Publisher indexes",
+            **({"textbooks": textbooks} if textbooks else {}),
+            **({"error": "publisher_indexes_unavailable"}
+               if not any(row[1] for row in results) and not any("entries" in row for row in textbooks) else {})}
 
 
 def main():
