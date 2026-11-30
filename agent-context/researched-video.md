@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Reject editorial directions echoed as lesson text
+
+The box-plot repair passed the fixed critic while echoing the intervention literally. A known valid calendar patch contains no such echo. The owner now fails closed on a verbatim instruction and can target the named example or transfer fields. Success of synthesis, independent field support, and downstream work remain separate.
+
 ## 2026-11-30 — Test bounded sampling and an unambiguous shape contract
 
 Publisher-native discovery found ANU’s paper-bridge page in the unchanged live job, but the unmodified selector still returned no opens or follow-up. This separately opt-in candidate samples at most four publisher-native leads after that abstention; genuine passage checking remains mandatory.

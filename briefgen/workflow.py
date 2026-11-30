@@ -81,8 +81,20 @@ def confirm_live(out):
                 raise Stop("research_unavailable", f"Cached research cannot replace a live {kind} on resume.")
 
 
+def reject_editorial_echo(replacements, findings):
+    requested = {}
+    for finding in findings:
+        target = requested.setdefault(finding["location"], set())
+        target.update(" ".join(finding[key].casefold().split()).rstrip(".")
+                      for key in ("correction", "observation"))
+    for replacement in replacements:
+        text = " ".join(replacement["explanation"].casefold().split()).rstrip(".")
+        if text in requested[replacement["id"]]:
+            raise ValueError(f"{replacement['id']}: repair echoed an editorial instruction")
+
+
 def repair_prose(args, handoff, request_sha):
-    """Repair the rejected brief by replacing only the cited explanations."""
+    """Repair cited prose without modifying supporting evidence or unrelated fields."""
     prior = Path(handoff["research_directory"])
     terminal = read(prior / "terminal.json")
     bundle = read(prior / "bundle.json")
@@ -92,23 +104,38 @@ def repair_prose(args, handoff, request_sha):
     request, evidence, brief = bundle["request"], bundle["evidence"], bundle["brief"]
     verify_snapshots(evidence, prior / "retrieval")
     content = brief["content"]
-    steps = index([content["introduction"], *content["steps"], content["conclusion"]])
+    fields = {step["id"]: (step, "explanation")
+              for step in [content["introduction"], *content["steps"], content["conclusion"]]}
+    fields.update({
+        "example/limits": (content["example"], "limits"),
+        "example/result": (content["example"], "result"),
+        "transfer/question": (content["transfer"], "question"),
+        "transfer/answer": (content["transfer"], "answer"),
+        "transfer/reasoning": (content["transfer"], "reasoning"),
+    })
+    fields.update({f"facts/{fact['id']}/proposition": (fact, "proposition") for fact in content["facts"]})
     targets = list(dict.fromkeys(item["location"] for item in handoff["findings"]))
-    if (not targets or set(targets) - steps.keys()
+    if (not targets or set(targets) - fields.keys()
             or any(item["kind"] != "missing_step" for item in handoff["findings"])):
         raise Stop("withheld", "This repair requires a confirmed missing step with an exact prose location.")
+    for item in handoff["findings"]:
+        record, field = fields[item["location"]]
+        if field == "proposition" and not set(item["evidence_ids"]) & set(record["evidence_ids"]):
+            raise Stop("withheld", "A fact wording change needs an existing source citation on that fact.")
     call = Calls(args.out, args.runtime, args.weights, args.lease)
     repair = call("owner-prose-repair", SKILLS / "synthesize/owner-prose-repair.md",
                   {"request": request, "content": content, "passages": evidence["passages"],
-                   "findings": handoff["findings"], "editable_step_ids": targets},
+                   "findings": handoff["findings"], "editable_fields": targets},
                   obj(replacements=seq(obj(id=choices(*targets), explanation=TEXT), len(targets), len(targets))),
                   1200)
     if set(targets) != {row["id"] for row in repair["replacements"]}:
         raise ValueError("owner did not replace each cited explanation exactly once")
-    if any(row["explanation"] == steps[row["id"]]["explanation"] for row in repair["replacements"]):
-        raise ValueError("owner repeated an unchanged explanation")
+    reject_editorial_echo(repair["replacements"], handoff["findings"])
     for row in repair["replacements"]:
-        steps[row["id"]]["explanation"] = row["explanation"]
+        record, field = fields[row["id"]]
+        if row["explanation"] == record[field]:
+            raise ValueError("owner repeated an unchanged field")
+        record[field] = row["explanation"]
     role_check = os.getenv("BRIEFGEN_SYNTHESIS_SKILL") in {"v17", "v18", "v19", "v20"}
     brief["revision"] += 1
     check_brief(request, evidence, brief, role_check=role_check)
@@ -122,7 +149,7 @@ def repair_prose(args, handoff, request_sha):
                   CONCISE_CRITIQUE if reviewer in {"v3", "v4"} else CRITIQUE, 1500)
     save(args.out / "owner-repair-decision.json",
          {"rejected_bundle_sha256": handoff["bundle_sha256"], "candidate_bundle_sha256": digest(bundle),
-          "evidence_sha256": digest(evidence), "changed_explanations": targets, "findings": review["findings"]})
+          "evidence_sha256": digest(evidence), "changed_fields": targets, "findings": review["findings"]})
     if review["findings"]:
         raise Stop("withheld", "The repaired brief did not pass independent verification.")
     return bundle
@@ -499,6 +526,28 @@ def retain_referenced_caller_facts(content, prior, request, requirements):
     return {**content, "facts": [*content["facts"], *retained]}
 
 
+def match_query_phrases(candidates, searches, publisher_urls):
+    """Rank publisher leads by actual query phrases, leaving weak matches to the existing policy."""
+    common = set("about can from how what when which why with effect example video information".split())
+
+    def phrases(text):
+        words = [word.removesuffix("s") for word in re.findall(r"[a-z]{3,}", text.casefold()) if word not in common]
+        return set(words), set(zip(words, words[1:]))
+
+    queries = [phrases(query) for query in searches]
+    ranked = []
+    for key, row in candidates.items():
+        if row["url"] not in publisher_urls:
+            continue
+        slug = urlsplit(row["url"]).path.rstrip("/").rsplit("/", 1)[-1]
+        terms, pairs = phrases(row["title"] + " " + slug)
+        for query_terms, query_pairs in queries:
+            if count := len(pairs & query_pairs):
+                score = (8 * count + len(terms & query_terms)) / max(1, len(terms))**.4
+                ranked.append((score, key))
+    return list(dict.fromkeys(key for _, key in sorted(ranked, reverse=True)))
+
+
 def research(out, call, request, assignment, revision, feedback=()):
     responses = out / "retrieval"
     responses.mkdir(exist_ok=True)
@@ -519,6 +568,7 @@ def research(out, call, request, assignment, revision, feedback=()):
 
     sources, passages, options, opened = [], [], {}, set()
     native_urls = set()
+    indexed_urls = set()
     allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
     for item in request["material"]:
         if item["status"] == "lead":
@@ -530,7 +580,7 @@ def research(out, call, request, assignment, revision, feedback=()):
     queries = assignment["searches"][:4]
     healthy_search = False
     used_fallback = False
-    native_catalogues = bool(os.getenv("BRIEFGEN_NATIVE_PUBLISHERS"))
+    native_catalogues = json.loads(os.getenv("BRIEFGEN_NATIVE_PUBLISHERS", "{}"))
     for turn in range(2):
         lookups = [("publisher-native", query) for query in queries] if native_catalogues else []
         if queries:
@@ -543,6 +593,8 @@ def research(out, call, request, assignment, revision, feedback=()):
                 options.setdefault(page["url"], {"id": f"candidate-{len(options)+1}", **page})
                 if provider == "publisher-native":
                     native_urls.add(page["url"])
+                if provider == "publisher-index":
+                    indexed_urls.add(page["url"])
         if not healthy_search:
             raise Stop("research_unavailable", "No configured discovery provider completed a live search.")
         leads = [v for k, v in options.items() if k not in opened][:27]
@@ -556,15 +608,22 @@ def research(out, call, request, assignment, revision, feedback=()):
         selected = [key for key in dict.fromkeys(selection["open"]) if key in candidate]
         if not selected and not selection["followup"] and not used_fallback:
             sample_native = native_urls and os.getenv("BRIEFGEN_NATIVE_SAMPLE_ON_EMPTY") == "1"
-            if sample_native:
+            ranked = False
+            if native_catalogues.get("rank_sample"):
+                ranks = match_query_phrases(candidate, assignment["searches"], native_urls | indexed_urls)
+                if ranks:
+                    selected = ranks[:4]
+                    ranked = True
+            if not selected and sample_native:
                 selected = [key for key, lead in candidate.items() if lead["url"] in native_urls][:4]
-            elif os.getenv("BRIEFGEN_OPEN_ON_EMPTY") == "1":
+            elif not selected and os.getenv("BRIEFGEN_OPEN_ON_EMPTY") == "1":
                 selected = list(candidate)[:2]
             if selected:
                 used_fallback = True
                 save(out / f"research-{revision}-{turn}-fallback.json",
                      {"reason": "empty selection and no follow-up", "opened_candidates": selected,
-                      **({"mode": "publisher-native-sample"} if sample_native else {})})
+                      **({"mode": "query-phrase-sample"} if ranked else
+                         {"mode": "publisher-native-sample"} if sample_native else {})})
         for key in selected:
             url = candidate[key]["url"]
             opened.add(url)
