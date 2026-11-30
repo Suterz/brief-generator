@@ -605,8 +605,18 @@ def evaluate(args, call):
             raise Stop(status, reason)
     assignment = call("evaluate-01", SKILLS / "evaluate/v2/SKILL.md", request, ASSIGNMENT, 850)
     if assignment["clarification"]:
-        decide(out, "evaluate", 1, "needs_input", reason=assignment["clarification"])
-        raise Stop("needs_input", assignment["clarification"])
+        clarification = assignment["clarification"]
+        if (os.getenv("BRIEFGEN_CLARIFY_PRIVATE_TERMS") == "1"
+                and re.search(r"\b(?:private|unpublished)\b", request["question"] + " " + request["objective"], re.I)
+                and re.search(r"\bnot (?:supplied|provided)\b", request["objective"], re.I)):
+            inputs = call("evaluate-private-inputs", SKILLS / "evaluate/v8/private-inputs.md",
+                          {"request": request, "first_clarification": clarification},
+                          obj(missing=seq(TEXT, 1, 5)), 450)
+            fields = list(dict.fromkeys(name.strip().rstrip(".") for name in inputs["missing"] if name.strip()))
+            if fields:
+                clarification = "Please provide " + " and ".join(fields) + "."
+        decide(out, "evaluate", 1, "needs_input", reason=clarification)
+        raise Stop("needs_input", clarification)
     index(assignment["requirements"])
     save(out / "research-assignment.json", assignment)
     decide(out, "evaluate", 1, "accepted", artifact_sha256=digest(assignment))

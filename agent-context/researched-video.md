@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Request both indispensable values for a private rate
+
+The v8 private museum control correctly withheld but requested only hours. An opt-in local pass now asks for both indispensable quantities when the caller explicitly says private records are missing. The public-method controls still pass; the private survey and museum both ask for the minimum input set. The frozen cohort pin did not change.
+
 ## 2026-11-30 — Qualify the thirty-topic cohort before changing generation
 
 - The public CLI now shares one evaluator between `prepare` and
