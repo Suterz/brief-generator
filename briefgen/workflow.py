@@ -481,6 +481,7 @@ def research(out, call, request, assignment, revision, feedback=()):
     requirements = index(assignment["requirements"])
     queries = assignment["searches"][:4]
     healthy_search = False
+    used_fallback = False
     for turn in range(2):
         lookups = [("publisher-index", " ".join(queries))] if queries else []
         lookups.extend((provider, query) for query in queries for provider in ("wikimedia", "crossref", "brave"))
@@ -499,9 +500,17 @@ def research(out, call, request, assignment, revision, feedback=()):
                           "covered": sorted({r for p in passages for r in p["requirements"]}),
                           "review_findings": list(feedback)}, SELECT, 700)
         candidate = index(leads)
-        for key in dict.fromkeys(selection["open"]):
-            if key not in candidate:
-                continue
+        selected = [key for key in dict.fromkeys(selection["open"]) if key in candidate]
+        if (not selected and not selection["followup"] and not used_fallback
+                and os.getenv("BRIEFGEN_OPEN_ON_EMPTY") == "1"):
+            # A title-only abstention is not evidence that the best two
+            # allowable documents are irrelevant. Open them once, within
+            # the usual limit, and still require corroborated passages.
+            selected = list(candidate)[:2]
+            used_fallback = True
+            save(out / f"research-{revision}-{turn}-fallback.json",
+                 {"reason": "empty selection and no follow-up", "opened_candidates": selected})
+        for key in selected:
             url = candidate[key]["url"]
             opened.add(url)
             result = live("document", url)

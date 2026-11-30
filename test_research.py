@@ -10,6 +10,33 @@ from briefgen.workflow import Stop, bound_content_schema, candidate_passages, co
 
 
 class ResearchControls(unittest.TestCase):
+    def test_empty_title_selection_can_open_bounded_leads_with_evidence(self):
+        from briefgen.workflow import research
+
+        quote = "Distance traveled divided by elapsed time gives average speed."
+        leads = [{"title": f"Speed {i}", "url": f"https://example.org/{i}"} for i in range(1, 5)]
+        seen = []
+
+        def broker(action, value, store):
+            if action == "document":
+                seen.append(value)
+                return {"publisher": "Example", "page": value, "retrieved": "2026-11-30",
+                        "sha256": "a" * 64, "text": quote}
+            return {"pages": leads if action == "publisher-index" else []}
+
+        def call(stage, *_):
+            if stage.endswith("-select"):
+                return {"open": [], "followup": []}
+            return {"excerpts": [{"quote": quote, "requirements": ["speed"]}]}
+
+        assignment = {"requirements": [{"id": "speed", "question": "What is average speed?"}],
+                      "clarification": None, "searches": ["average speed", "distance and time"]}
+        env = {"BRIEFGEN_OPEN_ON_EMPTY": "1", "BRIEFGEN_PASSAGE_SKILL": "v1"}
+        with TemporaryDirectory() as root, patch.dict("os.environ", env), patch("briefgen.workflow.broker", broker):
+            packet = research(Path(root), call, {"material": []}, assignment, 1)
+        self.assertEqual(seen, [row["url"] for row in leads[:2]])
+        self.assertEqual(packet["passages"][0]["quote"], quote)
+
     def test_speed_derivation_preserves_roles_and_exact_value(self):
         from briefgen.contracts import check_equation
         from briefgen.speed_cases import speed_derivations
