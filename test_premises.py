@@ -2,10 +2,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from briefgen.premises import absolute_question, screen
+from briefgen.premises import absolute_question, screen, unresolved_reference
 
 
 class PremiseScreen(unittest.TestCase):
+    def test_unresolved_referent_uses_the_objective_and_scope(self):
+        row = {"question": "How does the device work?", "objective": "Explain its mechanism.",
+               "scope": [], "material": [], "takeaway": None}
+        self.assertIsNotNone(unresolved_reference(row))
+        self.assertIsNone(unresolved_reference({**row, "objective": "Explain how a refrigerator moves heat."}))
+        self.assertIsNone(unresolved_reference({**row, "scope": ["A household refrigerator"]}))
     def test_absolute_claim_cue_applies_to_why_presupposition_not_open_question(self):
         clause = "Why is the far side never lit?"
         self.assertEqual(absolute_question({"question": clause}), clause)

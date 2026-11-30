@@ -33,10 +33,33 @@ def absolute_question(request):
     return question if re.match(r"^\s*why\b", question, re.I) and ABSOLUTE_PREMISE.search(question) else None
 
 
+def unresolved_reference(request):
+    """Catch bare deictic requests when the stated objective cannot resolve them."""
+    if request["scope"] or request["material"] or request["takeaway"]:
+        return None
+    question = request["question"].strip().casefold().rstrip("?.!")
+    objective = request["objective"].strip().casefold().rstrip("?.!")
+    bare_topic = re.fullmatch(r"(?:explain|describe|teach|show) (?:the )?(?:sound|effect|result|process|mechanism|change)",
+                              question)
+    unbound_object = re.fullmatch(r"(?:how|why|what) (?:does|did|is|can|could|will) "
+                                  r"(?:it|this|that|the device|the object|the process)\b[^.]*", question)
+    missing_goal_referent = re.fullmatch(
+        r"(?:explain|describe|teach|show) (?:its (?:effect|mechanism|purpose)|"
+        r"(?:why|how) (?:it|this|that) (?:changes?|works?|happens?)|the mechanism)", objective)
+    if (bare_topic or unbound_object) and missing_goal_referent:
+        return "Which specific object, event, or effect should the viewer understand?"
+    return None
+
+
 def screen(out, call, request, broker, passage_candidates, *, version="v3"):
-    skills = SKILLS.parent / ("v4" if version == "v5" else version)
+    modern = version in {"v5", "v6"}
+    if version == "v6" and (clarification := unresolved_reference(request)):
+        save(out / "intake-reference-gap.json", {"question": request["question"],
+                                                 "objective": request["objective"], "clarification": clarification})
+        return "needs_input", clarification
+    skills = SKILLS.parent / ("v4" if modern else version)
     verdict = call("intake-screen", skills / "screen.md", request, SCREEN, 1000)
-    if version == "v5" and (absolute := absolute_question(request)):
+    if modern and (absolute := absolute_question(request)):
         words = re.sub(r"(?i)\b(?:why|does|is|are|always|never|identical|every|than|the|at|a)\b", " ", absolute)
         neutral_query = " ".join(words.rstrip("?").split())
         verdict = {**verdict, "decision": "verify", "field": "question", "anchor": absolute,
@@ -63,7 +86,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
     store = out / "intake-retrieval"
     store.mkdir(exist_ok=True)
     events, pages, windows = [], {}, []
-    if version in {"v4", "v5"}:
+    if version in {"v4", "v5", "v6"}:
         allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
         for entered in request["material"]:
             if entered["status"] == "lead":
@@ -88,7 +111,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
         result = lookup(provider, " ".join(verdict["searches"]) if provider == "publisher-index" else verdict["searches"][0])
         for page in result.get("pages", []):
             pages.setdefault(page["url"], page)
-    if not pages and version in {"v4", "v5"}:
+    if not pages and version in {"v4", "v5", "v6"}:
         extra = lookup("publisher-index", verdict["searches"][0])
         for page in extra.get("pages", []):
             pages.setdefault(page["url"], page)
@@ -100,7 +123,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
         result = lookup("document", url)
         if "text" not in result:
             continue
-        for passage in passage_candidates(result["text"], assignment, diversify=True)[:8 if version == "v5" else 5]:
+        for passage in passage_candidates(result["text"], assignment, diversify=True)[:8 if modern else 5]:
             windows.append({"url": result["page"], "quote": passage["quote"],
                             "raw_sha256": result["sha256"], "offset": passage["offset"]})
     if not windows:
