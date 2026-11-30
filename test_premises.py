@@ -2,10 +2,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from briefgen.premises import absolute_question, neutral_question, screen, unresolved_reference
+from briefgen.premises import absolute_question, neutral_question, screen, unanchored_open_question, unresolved_reference
 
 
 class PremiseScreen(unittest.TestCase):
+    def test_cannot_skip_anchoring_an_assertion_in_caller_material(self):
+        row = {"question": "Does the far side never receive sunlight?", "scope": [], "takeaway": None,
+               "material": [{"status": "lead"}]}
+        self.assertTrue(unanchored_open_question(row))
+        self.assertFalse(unanchored_open_question({**row, "material": [{"status": "uncertain"}]}))
+        self.assertFalse(unanchored_open_question({**row, "question": "Why does the far side never receive sunlight?"}))
     def test_refuted_why_question_can_be_offered_as_open_request(self):
         self.assertEqual(neutral_question("Why does the material never expand?"),
                          "Does the material never expand?")

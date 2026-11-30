@@ -26,6 +26,7 @@ JUDGMENT = obj(
     material_change={"type": "boolean"},
 )
 ABSOLUTE_PREMISE = re.compile(r"\b(?:always|never|identical at every|cannot possibly|all .*? are)\b", re.I)
+AUXILIARY = r"(?:does|do|did|is|are|has|have|can|should|will)"
 
 
 def absolute_question(request):
@@ -53,13 +54,19 @@ def unresolved_reference(request):
 
 def neutral_question(text):
     """Offer a question about whether a presupposition is true, without changing it to an answer."""
-    match = re.fullmatch(r"\s*why\s+((?:does|do|did|is|are|has|have|can|should|will)\b[^?]+\?)\s*", text, re.I)
+    match = re.fullmatch(rf"\s*why\s+({AUXILIARY}\b[^?]+\?)\s*", text, re.I)
     return match[1][0].upper() + match[1][1:] if match else None
 
 
+def unanchored_open_question(request):
+    return (not request["scope"] and not request["takeaway"]
+            and all(row["status"] == "lead" for row in request["material"])
+            and re.fullmatch(rf"\s*{AUXILIARY}\b[^?]+\?\s*", request["question"], re.I) is not None)
+
+
 def screen(out, call, request, broker, passage_candidates, *, version="v3"):
-    modern = version in {"v5", "v6", "v7"}
-    if version in {"v6", "v7"} and (clarification := unresolved_reference(request)):
+    modern = version in {"v5", "v6", "v7", "v8"}
+    if version in {"v6", "v7", "v8"} and (clarification := unresolved_reference(request)):
         save(out / "intake-reference-gap.json", {"question": request["question"],
                                                  "objective": request["objective"], "clarification": clarification})
         return "needs_input", clarification
@@ -85,6 +92,10 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
     values = field if isinstance(field, list) else [field]
     anchor = verdict["anchor"]
     if not anchor.strip() or not any(anchor in (text or "") for text in values):
+        if version == "v8" and unanchored_open_question(request):
+            save(out / "intake-unsubstantiated-presupposition.json", {"screen": verdict,
+                                                                     "disposition": "defer_to_assignment_evaluator"})
+            return None
         raise ValueError("intake premise does not identify a literal request span")
     if not verdict["premise"].strip() or not verdict["searches"]:
         raise ValueError("intake premise verification requires an explicit claim and public search terms")
@@ -92,7 +103,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
     store = out / "intake-retrieval"
     store.mkdir(exist_ok=True)
     events, pages, windows = [], {}, []
-    if version in {"v4", "v5", "v6", "v7"}:
+    if version == "v4" or modern:
         allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
         for entered in request["material"]:
             if entered["status"] == "lead":
@@ -117,7 +128,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
         result = lookup(provider, " ".join(verdict["searches"]) if provider == "publisher-index" else verdict["searches"][0])
         for page in result.get("pages", []):
             pages.setdefault(page["url"], page)
-    if not pages and version in {"v4", "v5", "v6", "v7"}:
+    if not pages and (version == "v4" or modern):
         extra = lookup("publisher-index", verdict["searches"][0])
         for page in extra.get("pages", []):
             pages.setdefault(page["url"], page)
@@ -146,7 +157,7 @@ def screen(out, call, request, broker, passage_candidates, *, version="v3"):
     if judgment["status"] == "supported" and supporting:
         return None
     if judgment["status"] == "contradicted" and supporting:
-        if version == "v7" and verdict["field"] == "question":
+        if version in {"v7", "v8"} and verdict["field"] == "question":
             proposed = neutral_question(request["question"])
             if proposed:
                 save(out / "intake-reformulation.json", {"question": proposed, "preserves_other_fields": True,
