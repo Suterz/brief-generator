@@ -1,5 +1,31 @@
 # Researched video
 
+## 2026-11-30 — Keep the original synthesis for non-compiled explanations
+
+- On identical frozen evidence, the v16 brief cleared both anchors and v17
+  withheld both. The decoded generation grammar cannot enforce the regex
+  for executable arithmetic. The new prose skill emitted symbolic formulas
+  for round-trip efficiency and even shadow width; the structural validator
+  correctly rejected them. This is a failure of the candidate, not a reason
+  to weaken arithmetic checking.
+- V18/V19 offer separately executed examples when an opened source supplies
+  the rule and caller material supplies unique literal operands. In battery's
+  first computed candidate a separate error remained: its example kept
+  citing the definition and omitted the changed-case origin. Replacing
+  only those example origins cleared the saved draft's structural check.
+  The speed candidate also executes exact route distances and elapsed times
+  without claiming the textbook supplied the caller's example values.
+- V20 retains the prior numbered prose skill when it has no applicable
+  compiled example. It keeps role checking and the calculated pipeline
+  where applicable. This is an alternative staging pin, not a replacement
+  in the preregistered v16/v17 comparison.
+- For retrieval, the OpenStax catalogue returned two suitable average-speed
+  titles at the top, but the route selector declined to open either. The
+  optional fallback tries two approved leads once within the existing
+  per-turn opening cap. Opening a document is still separate from finding
+  a passage that corroborates a required part of the explanation.
+
+
 ## 2026-11-30 — Operand attribution and the frozen synthesis comparison
 
 - Battery attribution replay: the archived verdict reproduced. Changing only

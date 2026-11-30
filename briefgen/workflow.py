@@ -621,12 +621,15 @@ def prepare(args):
 def synthesize(out, call, request, assignment, evidence_for_revision, feedback=()):
     """Use the provided evidence route; production always passes live research."""
     skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
-    if skill_version not in {f"v{number}" for number in range(1, 20)}:
+    if skill_version not in {f"v{number}" for number in range(1, 21)}:
         raise ValueError("unknown synthesis skill version")
     numbered = skill_version not in {"v1", "v2", "v3", "v4", "v5"}
-    role_check = skill_version in {"v17", "v18", "v19"}
-    latest = skill_version in {"v16", "v17", "v18", "v19"}
-    synthesis = SKILLS / "synthesize" / ("v17" if role_check else "v6" if numbered else skill_version)
+    role_check = skill_version in {"v17", "v18", "v19", "v20"}
+    latest = skill_version in {"v16", "v17", "v18", "v19", "v20"}
+    compiled = skill_version in {"v18", "v19", "v20"}
+    rate_examples = skill_version in {"v19", "v20"}
+    base_skill = "v17" if role_check and skill_version != "v20" else "v6" if numbered else skill_version
+    synthesis = SKILLS / "synthesize" / base_skill
     reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
     if reviewer_version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError("unknown brief reviewer version")
@@ -655,11 +658,11 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
         try:
             prepared = []
             skill = synthesis / "SKILL.md"
-            if skill_version in {"v18", "v19"}:
+            if compiled:
                 from .quantity_roles import round_trip_derivations
 
                 prepared, examples = round_trip_derivations(packet)
-                if not prepared and skill_version == "v19":
+                if not prepared and rate_examples:
                     from .speed_cases import speed_derivations
 
                     prepared, examples = speed_derivations(packet)
@@ -668,10 +671,10 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
                     author_packet["computed_examples"] = examples
                     schema["properties"]["derivations"] = {
                         "type": "array", "items": {"type": "string"}, "maxItems": 0}
-                    if skill_version == "v19":
+                    if rate_examples:
                         givens = list(dict.fromkeys(row["givens"] for row in examples))
                         schema["properties"]["example"]["properties"]["origin"] = seq(choices(*givens), 1)
-                    skill = SKILLS / f"synthesize/{skill_version}/SKILL.md"
+                    skill = SKILLS / ("synthesize/v19/SKILL.md" if rate_examples else "synthesize/v18/SKILL.md")
             content = call(f"synthesize-{revision:02d}", skill, author_packet, schema, 3100)
             if numbered:
                 content = numbered_content(content)
