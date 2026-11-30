@@ -9,7 +9,7 @@ import sys
 from urllib.parse import urlsplit
 
 from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
-                        check_brief, choices, cite_measured_values, digest, index, measured_values, obj, read, reject_echoed_transfer,
+                        check_brief, check_literal_transfer, choices, cite_measured_values, digest, index, measured_values, obj, read, reject_echoed_transfer,
                         request_input, save, seq,
                         stated_percentages, validate, verify_snapshots)
 from .runtime import Calls
@@ -335,7 +335,7 @@ def repair_measurement_refs(content, packet, call, revision, *, pairwise=False, 
 
 def repair_transfer_question(content, packet, call, revision, *,
                              focused=False, bind_case=False, isolate=False, require_case_fact=False,
-                             retain_caller_case=False):
+                             retain_caller_case=False, repair_dir=None):
     request = packet["request"]
     material = {item["id"]: item for item in request["material"]
                 if item["status"] in {"approved", "hypothetical"}}
@@ -379,13 +379,22 @@ def repair_transfer_question(content, packet, call, revision, *,
         content = {**content, "facts": [*content["facts"], fact]}
         facts[fact_id] = fact
 
+    problem = None
+    literal = os.getenv("BRIEFGEN_VERIFY_LITERAL_TRANSFER") == "1"
     try:
         reject_echoed_transfer(request["question"], content["transfer"]["question"])
-    except ValueError:
-        pass
+        if literal:
+            check_literal_transfer(content["transfer"]["question"])
+    except ValueError as error:
+        problem = str(error)
     else:
         if matches_case(content["transfer"]):
             return content
+    if literal and repair_dir is not None and (ledger := os.getenv("BRIEFGEN_REPAIR_LEDGER")):
+        from .repair_budget import claim
+
+        if claim(Path(ledger), str(repair_dir.resolve()), "transfer", revision) is None:
+            raise Stop("repair_budget_exhausted", "The job has used all three content repairs.")
     fields = BODY["properties"]["transfer"]["properties"]
     schema = obj(**{**fields, "fact_ids": seq(choices(*facts), 1)})
     if focused:
@@ -417,7 +426,10 @@ def repair_transfer_question(content, packet, call, revision, *,
         replacement = call(f"transfer-repair-{revision:02d}", SKILLS / f"synthesize/{skill}/transfer.md",
                            {"request": request, "facts": content["facts"],
                             "derivations": content["derivations"], "previous": content["transfer"],
+                            **({"validation_failure": problem} if literal and problem else {}),
                             **({"required_changed_case": required_case} if required_case else {})}, schema, 650)
+    if literal:
+        check_literal_transfer(replacement["question"])
     if not matches_case(replacement):
         raise ValueError(f"transfer question must give the stated quantities from {required_case['id']}")
     provenance = {row["id"]: row["quote"] for row in packet["passages"]}
@@ -831,11 +843,14 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
             if skill_version not in {f"v{n}" for n in range(1, 9)}:
                 content = repair_transfer_question(content, packet, call, revision, focused=skill_version != "v9",
                                                    bind_case=skill_version not in {"v9", "v10"},
-                                                   isolate=latest or skill_version in {"v12", "v13", "v14", "v15"},
-                                                   require_case_fact=latest or skill_version in {"v13", "v14", "v15"},
-                                                   retain_caller_case=latest or skill_version in {"v14", "v15"})
+                                                    isolate=latest or skill_version in {"v12", "v13", "v14", "v15"},
+                                                    require_case_fact=latest or skill_version in {"v13", "v14", "v15"},
+                                                    retain_caller_case=latest or skill_version in {"v14", "v15"},
+                                                    repair_dir=out)
             if latest or skill_version == "v15":
                 content = repair_explanation_refs(content, packet, call, revision)
+        except Stop:
+            raise
         except ValueError as error:
             feedback = [{"kind": "fidelity", "location": "content output", "observation": str(error),
                          "correction": "Return the complete explanation matching the exact schema.", "evidence_ids": []}]

@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Repair arithmetic transfers at the field owner
+
+The literal guard withheld the calendar request correctly, but each full brief retry repeated the impossible fixed-year transfer. Pass the failure to the existing focused transfer writer and reserve one shared ticket before its call. Stop on exhaustion before rewriting. The earlier public result and its configuration are unchanged.
+
 ## 2026-11-30 — Reject an impossible fixed-number transfer
 
 The public calendar brief finally retained both exception clauses, but transferred by asserting that the fixed number 2100 could become divisible by 400. In opt-in staging, a narrowly matched integer-divisibility claim is evaluated directly. Other counterfactuals continue through the existing checks. This targets a wrong changed-case example, not author narration or shapes.
