@@ -529,8 +529,11 @@ def research(out, call, request, assignment, revision, feedback=()):
     queries = assignment["searches"][:4]
     healthy_search = False
     used_fallback = False
+    native_catalogues = bool(os.getenv("BRIEFGEN_NATIVE_PUBLISHERS"))
     for turn in range(2):
-        lookups = [("publisher-index", " ".join(queries))] if queries else []
+        lookups = [("publisher-native", query) for query in queries] if native_catalogues else []
+        if queries:
+            lookups.append(("publisher-index", " ".join(queries)))
         lookups.extend((provider, query) for query in queries for provider in ("wikimedia", "crossref", "brave"))
         for provider, query in lookups:
             result = live(provider, query)

@@ -288,6 +288,83 @@ def publisher_index(query):
                if not any(row[1] for row in results) and not any("entries" in row for row in textbooks) else {})}
 
 
+class Catalogue(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.link = None
+        self.label = []
+        self.entries = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.link = dict(attrs).get("href")
+            self.label = []
+
+    def handle_data(self, text):
+        if self.link:
+            self.label.append(text)
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.link:
+            self.entries.append((self.link, " ".join(" ".join(self.label).split())))
+            self.link = None
+
+
+def publisher_native(query):
+    """Query configured publisher catalogues and search APIs; return leads, not evidence."""
+    hosts = json.loads(os.environ.get("DAILY_PUBLISHERS", "{}"))
+    config = json.loads(os.getenv("BRIEFGEN_NATIVE_PUBLISHERS", "{}"))
+    catalogues = [(url, "catalogue") for url in config.get("catalogues", [])[:8]]
+    searches = [(f"https://{host}/wp-json/wp/v2/search?" + urlencode({"search": query, "per_page": 6}),
+                 "wordpress") for host in config.get("wordpress", [])[:8] if host in hosts]
+
+    def terms(text):
+        common = {"effect", "example", "explain", "how", "interpretation", "what", "which", "from", "with",
+                  "information", "beginning", "mechanic", "verified", "read"}
+        return {word.removesuffix("s") for word in re.findall(r"[a-z]{3,}", text.casefold())
+                if word.removesuffix("s") not in common}
+
+    query_words = terms(query)
+
+    def lookup(entry):
+        url, kind = entry
+        mime = "text/html" if kind == "catalogue" else "application/json"
+        result = download(url, limit=1024*1024, types={mime}, permitted=hosts)
+        if "error" in result:
+            return [], result["requests"], {"endpoint": url, "error": result["error"]}
+        text = result["data"].decode(result["charset"], errors="replace")
+        if kind == "catalogue":
+            page = Catalogue()
+            page.feed(text)
+            candidates = []
+            for href, label in page.entries:
+                candidate = urljoin(url, href).split("#")[0]
+                parsed = urlsplit(candidate)
+                if candidate == url or parsed.hostname != urlsplit(url).hostname:
+                    continue
+                words = terms(label + " " + parsed.path.rsplit("/", 1)[-1])
+                if label and (hits := query_words & words):
+                    candidates.append((len(hits)**2 / (1 + len(words)), candidate, label))
+            leads = [{"url": page_url, "title": label} for _, page_url, label in sorted(
+                set(candidates), reverse=True)[:4]]
+        else:
+            try:
+                leads = [{"url": row["url"], "title": unescape(row["title"])} for row in json.loads(text)]
+            except (KeyError, TypeError, ValueError):
+                return [], result["requests"], {"endpoint": url, "error": "invalid_search_response"}
+        leads = [row for row in leads if (parsed := urlsplit(row["url"])).scheme == "https"
+                 and parsed.netloc == parsed.hostname and parsed.hostname in hosts]
+        return leads, result["requests"], {"endpoint": url, "leads": len(leads)}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lookup, catalogues + searches))
+    unique = {row["url"]: row for leads, _, _ in results for row in leads}
+    events = [receipt for _, _, receipt in results]
+    return {"pages": list(unique.values()), "requests": sum(calls for _, calls, _ in results),
+            "provider": "Publisher catalogues and APIs", "endpoints": events,
+            **({"error": "unavailable"} if not any("leads" in r for r in events) else {})}
+
+
 def main():
     from pathlib import Path
     action, argument = sys.argv[1:3]
@@ -295,7 +372,7 @@ def main():
         result = fetch(argument, Path(sys.argv[3]))
     else:
         result = {"wikimedia": wikimedia, "crossref": crossref, "brave": brave,
-                  "publisher-index": publisher_index}[action](argument)
+                   "publisher-index": publisher_index, "publisher-native": publisher_native}[action](argument)
     print(json.dumps(result, ensure_ascii=False))
 
 

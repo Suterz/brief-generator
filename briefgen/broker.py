@@ -11,7 +11,8 @@ from . import fetch
 
 MAX_MESSAGE = 2 * 1024 * 1024
 ALLOWED = {"wikimedia": fetch.wikimedia, "crossref": fetch.crossref,
-           "brave": fetch.brave, "publisher-index": fetch.publisher_index}
+           "brave": fetch.brave, "publisher-index": fetch.publisher_index,
+           "publisher-native": fetch.publisher_native}
 
 
 def message(stream):

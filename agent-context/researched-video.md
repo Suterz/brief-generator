@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Test publisher-native discovery on unchanged requests
+
+The frozen baseline had no useful document for the paper bridge, ShareAlike, or wind barb. Adding domains to sitemap search instead returned unrelated textbook hits. Live publisher-wide catalogues and the Creative Commons search API expose relevant leads in a small receipt probe. The optional provider uses the existing document broker; leads do not count as sourced facts. The scored baseline is unchanged.
+
 ## 2026-11-30 — Bind missing-step repair to existing prose and evidence
 
 The opt-in repair CLI takes the rejected bundle digest and verified live-research origin. Missing-step repairs can change only the named explanation. Fixed evidence, request, calculations and unrelated steps remain in place. Wrong digest and invalid target were rejected by the real CLI; a positive repair and late-delivery return are still to prove.
