@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Share the durable content repair budget
+
+Brief retries can now share the storyteller job ledger. SQLite reserves a ticket before producing a new content attempt; repeating the same attempt gets its old ticket. Unit tests cover shared exhaustion and concurrent claims. This does not yet repair a rejected brief in place.
+
 ## 2026-11-30 — Keep the original synthesis for non-compiled explanations
 
 - On identical frozen evidence, the v16 brief cleared both anchors and v17

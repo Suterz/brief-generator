@@ -636,6 +636,11 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
     reviewer = SKILLS / "synthesize" / reviewer_version / "review.md"
     prior = None
     for revision in (1, 2, 3):
+        if revision > 1 and (ledger := os.getenv("BRIEFGEN_REPAIR_LEDGER")):
+            from .repair_budget import claim
+
+            if claim(Path(ledger), str(out.resolve()), "brief", revision) is None:
+                raise Stop("repair_budget_exhausted", "The job has used all three content repairs.")
         if revision == 1 or any(f["kind"] == "missing_evidence" for f in feedback):
             try:
                 pack = evidence_for_revision(revision, feedback)
