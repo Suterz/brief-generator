@@ -671,6 +671,31 @@ def research(out, call, request, assignment, revision, feedback=()):
     return pack
 
 
+def remove_invented_exclusions(request, assignment):
+    """Do not let a derived research question silently forbid requested material."""
+    caller = " ".join([request["question"], request["objective"], *request["scope"]]).casefold()
+    result = []
+    for requirement in assignment["requirements"]:
+        question = requirement["question"]
+        restriction = re.fullmatch(
+            r"(.+?)\s+without\s+(mentioning|discussing|including|explaining)\s+([^,;?!]+)([?!]?)",
+            question, re.IGNORECASE,
+        )
+        if not restriction:
+            result.append(requirement)
+            continue
+        body, verb, topic, punctuation = restriction.groups()
+        target = topic.strip().rstrip(".").casefold()
+        base = {"mentioning": "mention", "discussing": "discuss", "including": "include",
+                "explaining": "explain"}[verb.casefold()]
+        explicit = re.search(rf"(?:without {verb.casefold()}|do not {base}|don't {base}|exclude|omit) "
+                             rf"{re.escape(target)}\b", caller)
+        if target and not explicit:
+            question = body.rstrip(" ,;") + punctuation
+        result.append({**requirement, "question": question})
+    return {**assignment, "requirements": result}
+
+
 def prepare(args):
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -701,6 +726,11 @@ def prepare(args):
     if assignment["clarification"]:
         decide(out, "evaluate", 1, "needs_input", reason=assignment["clarification"])
         raise Stop("needs_input", assignment["clarification"])
+    if os.getenv("BRIEFGEN_PROTECT_ASSIGNMENT_SCOPE") == "1":
+        adjusted = remove_invented_exclusions(request, assignment)
+        if adjusted != assignment:
+            save(out / "assignment-scope-decision.json", {"before": assignment, "after": adjusted})
+            assignment = adjusted
     index(assignment["requirements"])
     save(out / "research-assignment.json", assignment)
     decide(out, "evaluate", 1, "accepted", artifact_sha256=digest(assignment))

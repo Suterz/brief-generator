@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Preserve caller scope in generated research questions
+
+The original calendar user request asks which century years receive a leap day; the generated research question inserted a ban on mentioning the 400-year rule. The opt-in assignment check removes unsupported trailing exclusions without changing explicit caller constraints. The original and adjusted assignments remain available.
+
 ## 2026-11-30 — Use whole-query phrases in the bounded document sample
 
 The unchanged wind-barb and box-plot requests were withheld with relevant publishers present because the selector chose nothing. Phrase-ranked document sampling reached authoring for wind barbs and independent intake for box plots. Both uncovered substantive brief or storyboard problems and neither exported. The matching rule only chooses documents to inspect, and does not certify the passages or count as a selector-model success.
