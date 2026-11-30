@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Verify explicit private gaps before accepting intake
+
+The first private clarification pass was conditional on the assignment model asking a question. With attendance already supplied, that model incorrectly accepted while Tuesday opening duration was still missing. The narrow private-record check now runs even on an initial acceptance. Seven real public intake controls passed: both original method positives, both private negatives, the one-missing-value request, the fully supplied request, and the general-method request with explicitly unavailable but unnecessary private records.
+
 ## 2026-11-30 — Request both indispensable values for a private rate
 
 The v8 private museum control correctly withheld but requested only hours. An opt-in local pass now asks for both indispensable quantities when the caller explicitly says private records are missing. The public-method controls still pass; the private survey and museum both ask for the minimum input set. The frozen cohort pin did not change.

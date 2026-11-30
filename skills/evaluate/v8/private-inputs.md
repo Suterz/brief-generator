@@ -9,3 +9,6 @@ identify the necessary records. Do not ask for anything already stated
 or computable from provided facts. Do not ask for identifying records
 when aggregate totals suffice. Return short noun phrases, one per
 necessary input, with no prose, repetition, or proposed example.
+Return an empty list if the request only wants the general method and
+can be answered without private records. Never assume a blank first
+clarification means the request is answerable as written.

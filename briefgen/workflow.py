@@ -604,17 +604,17 @@ def evaluate(args, call):
             decide(out, "evaluate", 1, status, reason=reason, policy=f"premise-screen/{evaluate_version}")
             raise Stop(status, reason)
     assignment = call("evaluate-01", SKILLS / "evaluate/v2/SKILL.md", request, ASSIGNMENT, 850)
-    if assignment["clarification"]:
-        clarification = assignment["clarification"]
-        if (os.getenv("BRIEFGEN_CLARIFY_PRIVATE_TERMS") == "1"
-                and re.search(r"\b(?:private|unpublished)\b", request["question"] + " " + request["objective"], re.I)
-                and re.search(r"\bnot (?:supplied|provided)\b", request["objective"], re.I)):
-            inputs = call("evaluate-private-inputs", SKILLS / "evaluate/v8/private-inputs.md",
-                          {"request": request, "first_clarification": clarification},
-                          obj(missing=seq(TEXT, 1, 5)), 450)
-            fields = list(dict.fromkeys(name.strip().rstrip(".") for name in inputs["missing"] if name.strip()))
-            if fields:
-                clarification = "Please provide " + " and ".join(fields) + "."
+    clarification = assignment["clarification"]
+    if (os.getenv("BRIEFGEN_CLARIFY_PRIVATE_TERMS") == "1"
+            and re.search(r"\b(?:private|unpublished)\b", request["question"] + " " + request["objective"], re.I)
+            and re.search(r"\bnot (?:supplied|provided)\b", request["objective"], re.I)):
+        inputs = call("evaluate-private-inputs", SKILLS / "evaluate/v8/private-inputs.md",
+                      {"request": request, "first_clarification": clarification},
+                      obj(missing=seq(TEXT, 0, 5)), 450)
+        fields = list(dict.fromkeys(name.strip().rstrip(".") for name in inputs["missing"] if name.strip()))
+        if fields:
+            clarification = "Please provide " + " and ".join(fields) + "."
+    if clarification:
         decide(out, "evaluate", 1, "needs_input", reason=clarification)
         raise Stop("needs_input", clarification)
     index(assignment["requirements"])
