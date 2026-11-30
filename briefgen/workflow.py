@@ -568,12 +568,11 @@ def research(out, call, request, assignment, revision, feedback=()):
     return pack
 
 
-def prepare(args):
+def evaluate(args, call):
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
     raw = args.input.read_text()
     incoming = request_input(args.input, args.text)
-    call = Calls(out, args.runtime, args.weights, args.lease)
     (out / "original-request.txt").write_text(raw)
     if args.text:
         normalized = call("normalize-request", SKILLS / "evaluate/v2/normalize.md", incoming,
@@ -601,6 +600,16 @@ def prepare(args):
     index(assignment["requirements"])
     save(out / "research-assignment.json", assignment)
     decide(out, "evaluate", 1, "accepted", artifact_sha256=digest(assignment))
+    return request, assignment
+
+
+def prepare(args):
+    out = args.out
+    call = Calls(out, args.runtime, args.weights, args.lease)
+    request, assignment = evaluate(args, call)
+    if getattr(args, "stop_after", None) == "evaluate":
+        return {"phase": "evaluate", "normalized_request_sha256": digest(request),
+                "assignment_sha256": digest(assignment)}
     if any((out / "retrieval").glob("r*-*.json")):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
