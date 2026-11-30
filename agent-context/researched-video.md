@@ -1,5 +1,9 @@
 # Researched video
 
+## 2026-11-30 — Reject an impossible fixed-number transfer
+
+The public calendar brief finally retained both exception clauses, but transferred by asserting that the fixed number 2100 could become divisible by 400. In opt-in staging, a narrowly matched integer-divisibility claim is evaluated directly. Other counterfactuals continue through the existing checks. This targets a wrong changed-case example, not author narration or shapes.
+
 ## 2026-11-30 — Keep source conditions and exceptions in one candidate
 
 The opened Gregorian leap-year article split its rule into several short lines. Existing candidates on the exact saved source exposed no complete 4/100/400 rule. An opt-in conditional span keeps these clauses in one literal, offset-bound candidate; the normal selector must still pick it. Untagged passages preserve their ordinary behavior.

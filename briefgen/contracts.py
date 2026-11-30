@@ -2,6 +2,7 @@
 import hashlib
 from difflib import SequenceMatcher
 import json
+import os
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
@@ -105,6 +106,22 @@ def index(rows):
 
 def words(text):
     return re.findall(r"\w+", text.casefold())
+
+
+def check_literal_transfer(question):
+    """A changed example may change its number, not the arithmetic of a fixed number."""
+    case = re.search(
+        r"\bwhat if\s+(?:the (?:year|number)\s+)?(-?\d{1,12})\s+(?:were|was|is)\s+"
+        r"(not\s+)?(?:evenly\s+)?divisible by\s+(-?\d{1,12})(?!\d|[.,]\d)",
+        question, re.IGNORECASE,
+    )
+    if not case:
+        return
+    value, divisor = int(case[1]), int(case[3])
+    if divisor == 0 or (value % divisor == 0) == bool(case[2]):
+        raise ValueError(
+            "transfer changes an arithmetic property of a fixed number; choose a different valid number instead"
+        )
 
 
 def reject_echoed_transfer(question, proposed):
@@ -299,6 +316,8 @@ def check_brief(request, pack, brief, *, role_check=False):
         if first and first != term["first_step"]:
             raise ValueError(f"{term['term']}: first use is {first}, not {term['first_step']}")
     reject_echoed_transfer(request["question"], content["transfer"]["question"])
+    if os.getenv("BRIEFGEN_VERIFY_LITERAL_TRANSFER") == "1":
+        check_literal_transfer(content["transfer"]["question"])
     example = content["example"]
     if set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys():
         raise ValueError("worked example does not bind to real material and explanatory steps")
