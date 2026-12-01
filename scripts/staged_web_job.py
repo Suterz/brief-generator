@@ -89,11 +89,17 @@ def run(args):
     candidate = candidate_configuration(args.lab, args.story)
     config = {"request_sha256": request_hash, "request_file_sha256": sha(args.input), "candidate": candidate}
     draft_source = None
+    inspection = None
     if draft_root := os.getenv("BRIEFGEN_REUSE_DRAFTS"):
         prior = Path(draft_root) / args.input.stem
         if any(prior.glob("content-brief-*.json")) and any(prior.glob("evidence-*.json")):
             draft_source = prior.resolve()
             config["draft_source"] = str(draft_source)
+            if inspection_root := os.getenv("BRIEFGEN_INDEPENDENT_INSPECTIONS"):
+                candidate_note = Path(inspection_root) / f"{args.input.stem}.json"
+                if candidate_note.is_file():
+                    inspection = candidate_note.resolve()
+                    config["inspection_file_sha256"] = sha(inspection)
     budget = candidate["repair_limit"]
     pin = out / "job-configuration.json"
     if pin.exists() and read(pin) != config:
@@ -116,6 +122,8 @@ def run(args):
             command += ["--prior-run", previous, "--rejection", previous / "intake/intake-outcome.json"]
         elif draft_source:
             command += ["--draft-from", draft_source]
+            if inspection:
+                command += ["--feedback", inspection]
         terminal = process(command, stage / "terminal.json", env)
         stages.append({"stage": str(stage), "brief": terminal})
         if terminal["status"] != "accepted":

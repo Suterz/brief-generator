@@ -55,6 +55,8 @@ def review(out, call, packet, brief, label):
                                  for row in packet["passages"]]
     if "reconsideration" in packet:
         review_packet["reconsideration"] = packet["reconsideration"]
+    if "independent_inspection" in packet:
+        review_packet["independent_inspection"] = packet["independent_inspection"]
     result = call(f"web-review-{label}", SYNTH / "semantic-review.md",
                   {**review_packet, "candidate": candidate}, schema, 2200)
     save(out / f"web-verdict-{label}.json", {
@@ -131,7 +133,8 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             except ValueError as error:
                 feedback = [{"kind": "mechanical", "observation": str(error)}]
             else:
-                feedback = review(out, call, packet, brief, label)
+                inspection = {"independent_inspection": feedback} if previous and attempt == 1 and feedback else {}
+                feedback = review(out, call, {**packet, **inspection}, brief, label)
                 if not feedback:
                     passed = True
                     break
@@ -210,6 +213,9 @@ def saved_draft(source, request_hash):
 def resume_draft(args, call, request):
     source = args.draft_from
     previous = saved_draft(source, digest(request))
+    inspection = read(args.feedback) if args.feedback else None
+    if inspection and inspection["brief_sha256"] != digest(previous["brief"]):
+        raise ValueError("independent inspection does not bind to the saved draft")
     verify_snapshots(previous["evidence"], source / "retrieval")
     shutil.copytree(source / "retrieval", args.out / "retrieval", dirs_exist_ok=True)
     for path in source.glob("support-*.json"):
@@ -220,7 +226,8 @@ def resume_draft(args, call, request):
     revisions = [int(path.stem.split("-")[1]) for path in source.glob("support-*.json")]
     revision = max(revisions, default=1)
     save(args.out / f"evidence-{revision:02}.json", previous["evidence"])
-    return run(args.out, call, request, previous["assignment"], [], previous=previous, research_revision=revision)
+    return run(args.out, call, request, previous["assignment"], inspection["findings"] if inspection else [],
+               previous=previous, research_revision=revision)
 
 
 def respond_to_intake(args, call, incoming):

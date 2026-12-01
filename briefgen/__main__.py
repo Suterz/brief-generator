@@ -41,8 +41,8 @@ def main():
         parser.error("a rejection requires --web and --prior-run, without legacy feedback or repair")
     if args.web and args.repair_handoff:
         parser.error("use --rejection for web repairs")
-    if args.draft_from and (not args.web or args.text or args.rejection or args.feedback):
-        parser.error("--draft-from requires the original JSON request and --web, without other feedback")
+    if args.draft_from and (not args.web or args.text or args.rejection):
+        parser.error("--draft-from requires the original JSON request and --web, without --rejection")
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -51,7 +51,8 @@ def main():
         handoff = read(args.repair_handoff) if args.repair_handoff else None
         from .semantic import saved_draft
 
-        feedback_sha = (digest(saved_draft(args.draft_from, request_sha)) if args.draft_from else
+        feedback_sha = (digest({"draft": saved_draft(args.draft_from, request_sha),
+                                "inspection": read(args.feedback) if args.feedback else None}) if args.draft_from else
                         digest({"rejection": read(args.rejection), "prior": read(args.prior_run / "bundle.json")})
                         if args.rejection else digest(read(args.feedback)) if args.feedback else
                         digest(handoff) if handoff else None)

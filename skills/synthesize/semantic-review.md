@@ -9,6 +9,8 @@ as well as the fact list. Include only actionable material defects, with
 precise field location, observed error or omission and source evidence.
 Check deductions and the steps of examples as written: does the cited rule
 establish the conclusion with the quantities or conditions given?
+If a prior independent inspection names a defect, verify it against
+the exact draft and source. Carry it forward only if it is material.
 Do not list correct parts as defects. Return no findings if the facts
 and reasoning are sound and the original question is answered.
 For an omission, identify what the stated reader would misunderstand or
