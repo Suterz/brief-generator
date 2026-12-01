@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import fcntl
 import hashlib
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -18,9 +19,9 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def request(url, data=None):
+def request(url, data=None, timeout=180):
     return build_opener(ProxyHandler({})).open(
-        Request(url, data, {"Content-Type": "application/json"}), timeout=180)
+        Request(url, data, {"Content-Type": "application/json"}), timeout=timeout)
 
 
 def generation_schema(value):
@@ -33,7 +34,7 @@ def generation_schema(value):
 
 
 @contextmanager
-def model_server(runtime, weights, lease, log):
+def model_server(runtime, weights, lease, log, flags=(), environment=None):
     with lease.open("a") as lock, log.open("a") as stream:
         fcntl.flock(lock, fcntl.LOCK_EX)
         with socket.socket() as probe:
@@ -41,8 +42,8 @@ def model_server(runtime, weights, lease, log):
             port = probe.getsockname()[1]
         base = f"http://127.0.0.1:{port}"
         command = [str(runtime), "-m", str(weights), "--host", "127.0.0.1", "--port", str(port),
-                   "-c", "8192", "-ngl", "99", "-np", "1", "--jinja"]
-        with subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT) as process:
+                   "-c", "8192", "-ngl", "99", "-np", "1", "--jinja", *flags]
+        with subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=environment) as process:
             try:
                 until = time.monotonic() + 120
                 while time.monotonic() < until and process.poll() is None:
@@ -68,6 +69,29 @@ class Calls:
     def __init__(self, out, runtime, weights, lease):
         self.out, self.runtime, self.weights, self.lease = out, runtime, weights, lease
         self.identity = None
+        self.endpoint = None
+
+    @contextmanager
+    def tandem(self, root):
+        flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "off"]
+        environment = {**os.environ, "LLAMA_MOE_SHARE_TUNE": "0", "LLAMA_MOE_ARENA_RESERVE_MIB": "8192",
+                       "LD_LIBRARY_PATH": os.pathsep.join((str(self.runtime.parent),
+                           str(root / "runtime/toolchain/lib"), os.getenv("LD_LIBRARY_PATH", "")))}
+        pin = read(self.weights.parent / "pinned-files.json")
+        if not (self.weights.parent / "verified").is_file():
+            raise ValueError("DeepSeek shard verification is missing")
+        manifest = {row["path"]: row["lfs"]["oid"] for row in pin["files"]}
+        if sha(self.weights) != manifest[self.weights.name]:
+            raise ValueError("DeepSeek first shard differs from the verified manifest")
+        self.identity = {"runtime_sha256": sha(self.runtime), "weights_sha256": manifest[self.weights.name],
+                         "weights_revision": pin["revision"], "shards": manifest, "tandem_flags": flags}
+        with model_server(self.runtime, self.weights, self.lease, self.out / "model.log", flags,
+                          environment) as endpoint:
+            self.endpoint = endpoint
+            try:
+                yield self
+            finally:
+                self.endpoint = None
 
     def __call__(self, name, skill, packet, schema, tokens=1800):
         started = time.monotonic()
@@ -91,9 +115,13 @@ class Calls:
         save(path.with_suffix(".input.json"), {"call": meta, "packet": packet, "schema": schema})
         raw_path = path.with_suffix(".response.json")
         if not raw_path.exists():
-            with model_server(self.runtime, self.weights, self.lease, self.out / "model.log") as endpoint:
-                with request(endpoint + "/v1/chat/completions", canonical(request_data)) as response:
+            if self.endpoint:
+                with request(self.endpoint + "/v1/chat/completions", canonical(request_data), 900) as response:
                     raw = json.load(response)
+            else:
+                with model_server(self.runtime, self.weights, self.lease, self.out / "model.log") as endpoint:
+                    with request(endpoint + "/v1/chat/completions", canonical(request_data)) as response:
+                        raw = json.load(response)
             save(raw_path, raw)
         choice = read(raw_path)["choices"][0]
         if choice.get("finish_reason") == "length":

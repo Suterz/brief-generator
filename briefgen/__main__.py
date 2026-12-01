@@ -13,7 +13,7 @@ def main():
     home = Path.home()
     base = home / "ai/storyboard-rehearsal/writer"
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["prepare"])
+    parser.add_argument("command", choices=["prepare", "probe-web"])
     parser.add_argument("input", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--runtime", type=Path, default=base / "runtime/build/bin/llama-server")
@@ -22,7 +22,15 @@ def main():
     parser.add_argument("--feedback", type=Path)
     parser.add_argument("--repair-handoff", type=Path)
     parser.add_argument("--text", action="store_true", help="interpret the input file as caller notes")
+    parser.add_argument("--web", action="store_true", help="use the staging DeepSeek public-web researcher")
+    parser.add_argument("--tandem-root", type=Path,
+                        default=home / "ai/autonomous-daily/researched-video/quality-30")
     args = parser.parse_args()
+    if args.command == "probe-web":
+        from .web import probe
+
+        probe(str(args.input), args.out)
+        return
     if args.repair_handoff and args.feedback:
         parser.error("supply either --repair-handoff or --feedback")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -34,9 +42,10 @@ def main():
         feedback_sha = digest(read(args.feedback)) if args.feedback else digest(handoff) if handoff else None
         if terminal.exists():
             saved = read(terminal)
-            if saved["request_sha256"] != request_sha or saved.get("feedback_sha256") != feedback_sha:
+            if (saved["request_sha256"] != request_sha or saved.get("feedback_sha256") != feedback_sha
+                    or saved.get("web", False) != args.web):
                 parser.error("request changed; use a new run directory")
-            if saved["status"] == "accepted":
+            if saved["status"] == "accepted" and not args.web:
                 try:
                     confirm_live(Path(handoff["research_directory"]) if handoff else args.out)
                 except Stop as error:
@@ -54,7 +63,8 @@ def main():
             result = {"status": error.status, "reason": str(error)}
         except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
             result = {"status": "withheld", "reason": str(error)}
-        save(terminal, {**result, "request_sha256": request_sha, "feedback_sha256": feedback_sha})
+        save(terminal, {**result, "request_sha256": request_sha, "feedback_sha256": feedback_sha,
+                        **({"web": True} if args.web else {})})
         print(terminal.read_text(), end="")
 
 

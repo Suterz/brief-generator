@@ -722,11 +722,22 @@ def remove_invented_exclusions(request, assignment):
 
 
 def prepare(args):
+    if getattr(args, "web", False):
+        root = args.tandem_root.resolve()
+        weights = sorted((root / "models/deepseek").glob("*IQ2_XS-00001-of-00006.gguf"))
+        if len(weights) != 1:
+            raise ValueError("expected exactly one verified DeepSeek V4.1 Flash IQ2_XS checkpoint")
+        call = Calls(args.out, root / "runtime/tandem/bin/llama-server", weights[0], args.lease)
+        with call.tandem(root):
+            return prepare_with_model(args, call)
+    return prepare_with_model(args, Calls(args.out, args.runtime, args.weights, args.lease))
+
+
+def prepare_with_model(args, call):
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
     raw = args.input.read_text()
     incoming = request_input(args.input, args.text)
-    call = Calls(out, args.runtime, args.weights, args.lease)
     (out / "original-request.txt").write_text(raw)
     if args.text:
         normalized = call("normalize-request", SKILLS / "evaluate/v2/normalize.md", incoming,
@@ -759,17 +770,24 @@ def prepare(args):
     index(assignment["requirements"])
     save(out / "research-assignment.json", assignment)
     decide(out, "evaluate", 1, "accepted", artifact_sha256=digest(assignment))
-    if any((out / "retrieval").glob("r*-*.json")):
+    web = getattr(args, "web", False)
+    if not web and any((out / "retrieval").glob("r*-*.json")):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
+    if web:
+        from .browser import research as browse
+
+        return synthesize(out, call, request, assignment,
+                          lambda revision, findings: browse(out, call, request, assignment, revision, findings),
+                          feedback, web=True)
     return synthesize(out, call, request, assignment,
                       lambda revision, findings: research(out, call, request, assignment, revision, findings),
                       feedback)
 
 
-def synthesize(out, call, request, assignment, evidence_for_revision, feedback=()):
+def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(), *, web=False):
     """Use the provided evidence route; production always passes live research."""
-    skill_version = os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
+    skill_version = "v6" if web else os.getenv("BRIEFGEN_SYNTHESIS_SKILL", "v1")
     if skill_version not in {f"v{number}" for number in range(1, 21)}:
         raise ValueError("unknown synthesis skill version")
     numbered = skill_version not in {"v1", "v2", "v3", "v4", "v5"}
@@ -779,12 +797,13 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
     rate_examples = skill_version in {"v19", "v20"}
     base_skill = "v17" if role_check and skill_version != "v20" else "v6" if numbered else skill_version
     synthesis = SKILLS / "synthesize" / base_skill
-    reviewer_version = os.getenv("BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
+    reviewer_version = "v4" if web else os.getenv(
+        "BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
     if reviewer_version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError("unknown brief reviewer version")
     reviewer = SKILLS / "synthesize" / reviewer_version / "review.md"
     prior = None
-    for revision in (1, 2, 3):
+    for revision in ((1, 2) if web else (1, 2, 3)):
         if revision > 1 and (ledger := os.getenv("BRIEFGEN_REPAIR_LEDGER")):
             from .repair_budget import claim
 
@@ -811,7 +830,7 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
                                                      ("introduction", "steps", "conclusion", "terms", "transfer")}
         try:
             prepared = []
-            skill = synthesis / "SKILL.md"
+            skill = SKILLS / "synthesize/web.md" if web else synthesis / "SKILL.md"
             if compiled:
                 from .quantity_roles import round_trip_derivations
 

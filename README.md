@@ -7,6 +7,39 @@ python -m pip install -r requirements.txt
 python -m briefgen prepare examples/shadow.json --out /path/to/private/run
 ```
 
+### Staging: DeepSeek public-web research
+
+From the staging web checkout on the workstation:
+
+```sh
+python -m briefgen prepare request.json --web --out /path/to/new/private/run
+```
+
+The input is a `TopicRequest/1` JSON file, or caller notes with `--text`.
+`--web` selects the verified DeepSeek V4.1 Flash IQ2_XS/Engram checkpoint
+and tandem runtime from `--tandem-root` (by default the workstation's
+`quality-30` directory). It uses one warm server for the brief. It does
+not use the `--runtime` or `--weights` overrides from the historical path.
+
+The browser uses Brave when a key is present, otherwise DuckDuckGo Lite;
+Wikimedia provides a fallback when a query returns no eligible results.
+The providers can rate-limit or refuse requests, and the worker records
+these failures. Public HTTPS pages are vetted at connection and redirect
+time. A result's eligibility to open is not a judgment that it is a
+credible source. Research receipts keep the actual result list, accessed
+text, retained spans, and writer/checker packets.
+
+Run a provider and reading smoke test without loading the model:
+
+```sh
+python -m briefgen probe-web 'wind barb speed direction station model' --out /path/to/new/probe
+```
+
+For the staging storyteller checkout with `brief-intake`, use
+`storygen.py brief-intake /path/to/run/bundle.json --model mistral-small --out /path/to/run/intake`
+with this brief checkout on `PYTHONPATH`. This invokes the regular
+sourced-brief gate and does not submit media.
+
 For informal caller notes use `prepare notes.txt --text`. The public
 storyteller command accepts the same notes with `run notes.txt --topic-request`.
 The original notes and the normalized assignment are both retained.

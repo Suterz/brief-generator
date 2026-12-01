@@ -1,5 +1,24 @@
 # Researched video
 
+## 2026-12-01 — Stage a bounded public-web browser
+
+- Baseline: 25/30 jobs had zero eligible leads before selection; all nine
+  failed opens came from a separate three-job group. The default host
+  list and missing Brave key were verified separately from model output.
+- Hugging Face Open Deep Research's `run.py` and `scripts/text_web_browser.py`
+  separate query results, visit, in-page search, and neighboring viewports.
+  The staging implementation adapts that interaction to the existing
+  JSON worker without giving the model code execution or local-file tools.
+- `probe-web` used DuckDuckGo Lite on the workstation: wind-barb query,
+  ten raw and admitted leads, four opens, NOAA's direction/5/10/50/calm
+  rule read in one section. One other readable result contradicted NOAA:
+  access and authority remain separate. The calendar reader also kept
+  the four-year, century, and 400-year clauses in one source span.
+- `prepare --web` uses verified DeepSeek/tandem in a warm session.
+  `storygen.py brief-intake` shares the production-shaped intake gate
+  without entering authoring. No cohort qualification is inferred from
+  the smoke tests.
+
 ## 2026-11-30 — Repair arithmetic transfers at the field owner
 
 The literal guard withheld the calendar request correctly, but each full brief retry repeated the impossible fixed-year transfer. Pass the failure to the existing focused transfer writer and reserve one shared ticket before its call. Stop on exhaustion before rewriting. The earlier public result and its configuration are unchanged.

@@ -1,0 +1,68 @@
+import json
+from pathlib import Path
+import socket
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from briefgen import browser, web
+from briefgen.contracts import verify_snapshots
+
+
+class PublicWebTests(unittest.TestCase):
+    def test_disallowed_url_and_rebinding_addresses(self):
+        for url in ("http://example.org/", "file:///etc/passwd", "https://user@example.org/",
+                    "https://example.org:8000/", "https://example.org\\@localhost/"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                web.public_url(url)
+        answers = [(socket.AF_INET, socket.SOCK_STREAM, 0, "", (address, 443))
+                   for address in ("1.1.1.1", "127.0.0.1")]
+        with patch.object(web.socket, "getaddrinfo", return_value=answers), self.assertRaises(ValueError):
+            web.public_addresses("example.org")
+
+    def test_search_parser_returns_a_result_not_a_tracking_url(self):
+        parser = web.SearchResults()
+        parser.feed('<a class="result-link" href="//duckduckgo.com/l/?uddg='
+                    'https%3A%2F%2Fexample.org%2Fx">Authority</a>'
+                    '<td class="result-snippet">A <b>complete</b> definition.</td>')
+        self.assertEqual(parser.rows, [{"url": "https://example.org/x", "title": "Authority",
+                                        "snippet": "A complete definition."}])
+
+    def test_article_keeps_inline_conditions_and_offsets(self):
+        parser = web.Article()
+        parser.feed("<p>The rule applies <em>unless</em> the following case holds.</p>"
+                    "<ul><li>Condition A.</li><li>Exception B.</li></ul>")
+        text = "".join(parser.parts)
+        self.assertIn("applies unless the following", text)
+        self.assertEqual("".join(text[a:b] for a, b in web.sections(text, 28)), text)
+
+    def test_empty_search_reformulates_then_reads_real_snapshot(self):
+        text = "An educational rule with a complete exception. " * 12
+        from hashlib import sha256
+
+        raw = text.encode()
+        body = {"page": "https://example.org/lesson", "text": text, "publisher": "Example",
+                "retrieved": "2026-12-01", "links": {}, "sha256": sha256(raw).hexdigest()}
+        plans = iter(({"action": "search", "value": "a different query", "keep": []},
+                      {"action": "open", "value": "h1", "keep": []},
+                      {"action": "finish", "value": "", "keep": ["d1.1"]}))
+        lead = {"url": body["page"], "title": "Lesson", "snippet": "rule"}
+
+        def search(query, provider):
+            return {"provider": provider, "admitted": [lead] if query == "a different query" else []}
+
+        def fetch(url, store):
+            self.assertEqual(url, body["page"])
+            (store / f"{body['sha256']}.raw").write_bytes(raw)
+            return body
+
+        with TemporaryDirectory() as folder, patch.object(browser, "search", search), patch.object(
+                browser, "open_page", fetch):
+            out = Path(folder)
+            request = {"question": "What is the rule?", "objective": "Learn the exception",
+                       "audience": "Students", "scope": [], "material": []}
+            assignment = {"searches": ["no results"], "requirements": [{"id": "rule", "question": "What changes?"}]}
+            pack = browser.research(out, lambda *_: next(plans), request, assignment, 1, [])
+            self.assertEqual(pack["passages"][0]["quote"], text)
+            verify_snapshots(pack, out / "retrieval")
+            self.assertEqual(json.loads((out / "retrieval/r1-04.json").read_text())["action"], "document")
