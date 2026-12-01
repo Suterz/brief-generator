@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import time
@@ -15,12 +16,19 @@ from briefgen.runtime import sha
 def process(command, path, env, timeout):
     if path.exists():
         return read(path)
-    try:
-        completed = subprocess.run([sys.executable, "-B", *map(str, command)], env=env, check=False, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return {"status": "resource_limit_reached", "reason": "stage wall-clock limit"}
-    if completed.returncode or not path.is_file():
-        return {"status": "infrastructure_error", "reason": f"missing terminal receipt (exit {completed.returncode})"}
+    with subprocess.Popen([sys.executable, "-B", *map(str, command)], env=env, start_new_session=True) as worker:
+        try:
+            status = worker.wait(timeout=timeout)
+        except BaseException as error:
+            try:
+                os.killpg(worker.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            if not isinstance(error, subprocess.TimeoutExpired):
+                raise
+            return {"status": "resource_limit_reached", "reason": "stage wall-clock limit"}
+    if status or not path.is_file():
+        return {"status": "infrastructure_error", "reason": f"missing terminal receipt (exit {status})"}
     return read(path)
 
 
@@ -32,6 +40,11 @@ def main():
     args = parser.parse_args()
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
+
+    def interrupted(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, interrupted)
     with (out / ".job-lock").open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         run(args)
@@ -45,7 +58,7 @@ def candidate_configuration(lab, story):
               "brief_runtime_sha256": sha(lab / "runtime/tandem/bin/llama-server"),
               "intake_model": read(story / "models.json")["mistral-small"],
               "intake_runtime_sha256": sha(story_runtime),
-              "intake_skill": "v6",
+              "intake_skill": "v7",
               "provider": "brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo-lite",
               "browse_limits": {name: os.getenv(f"BRIEFGEN_{name.upper()}_LIMIT", default)
                                 for name, default in (("search", "6"), ("open", "8"), ("browse", "14"))}}

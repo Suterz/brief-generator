@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-01 — Calendar intake control exposed conflicting outputs
+
+Mistral reconstructed the intact 100/400-year answer and marked it
+accepted, but also filed two requests to repeat reasoning in the example.
+Both v6 attempts withheld for the inconsistent receipt. The staging
+launcher now calls v7, whose accept and return records have disjoint
+shapes. A return requires one material objection. An orphaned staging
+server also held VRAM; the launcher now cleans up stage processes on
+interruption and timeout. These failures do not count as semantic scores.
+
 ## 2026-12-01 — Do not suppress a good tool request because a keep is invalid
 
 The first live semantic wind-barb job opened NOAA but coupled its initial
