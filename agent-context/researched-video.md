@@ -1,5 +1,21 @@
 # Researched video
 
+## 2026-12-01 — Full context and fact-level intake control
+
+- `ebb8bf8`/`74f8e98`: 0/3 fresh qualifications. Wind synthesis hit
+  8192 tokens (7854 prompt, 338 output); quote/context duplicated each
+  span. Box-plot repair recognized the false objections and corrected
+  the median, then its fourth plan exceeded context at 8386 tokens.
+- The next candidate sends each quotation once with its exact neighboring
+  text and retains the original artifacts. Repair prompts keep the exact
+  current brief and objection, with a compact prior-attempt history.
+- Chess repeated a read and ShareAlike repeated a literal find. Preserve
+  the last observation and exact match count when an action is repeated;
+  the model can state no progress. The fixed action limit is still distinct.
+- DeepSeek caught the reversed wind fact; Mistral v7 accepted the exact
+  incorrect bundle. v8 audits every fact, including contradictions with a
+  correct sentence elsewhere, and binds accepted reasoning to exact text.
+
 ## 2026-12-01 — Calendar intake control exposed conflicting outputs
 
 Mistral reconstructed the intact 100/400-year answer and marked it

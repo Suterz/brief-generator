@@ -23,7 +23,10 @@ conditions, exceptions, units and results together. A heading or
 snippets are not evidence. Use `finish` once the source sections support
 the decisive explanation and an example; use `unsupported` only with a
 reason grounded in the attempted research, or `clarify` for indispensable
-private information. `progress` records what you learned and the next
+private information. `no_progress` explains why the same material gap
+cannot be advanced after repeated attempts. Use a different query or
+document before giving up on a missing literal. A term used by the caller
+need not occur verbatim in the governing text. `progress` records what you learned and the next
 distinct action. Do not keep irrelevant text
 or infer a measurement from a demonstration's instructions. If the
 current query or document fails, try a different short query or another

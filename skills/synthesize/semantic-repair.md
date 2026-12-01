@@ -1,6 +1,7 @@
 # Decide how to respond to an objection to the exact brief
 
-Read the objection and the cited brief, not a reconstruction of it.
+Read the objection in `intake_rejection.findings` when present, otherwise
+in `findings`. Check it against the exact cited brief.
 Choose research for missing public evidence; state the exact missing
 condition and list affected fields. Choose revise for sufficient evidence
 and incorrect or incomplete wording; list only the fields needing repair.

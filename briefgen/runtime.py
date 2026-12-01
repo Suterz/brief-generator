@@ -8,7 +8,7 @@ from pathlib import Path
 import socket
 import subprocess
 import time
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
 from .contracts import canonical, digest, read, save, validate
@@ -22,6 +22,19 @@ def sha(path):
 def request(url, data=None, timeout=180):
     return build_opener(ProxyHandler({})).open(
         Request(url, data, {"Content-Type": "application/json"}), timeout=timeout)
+
+
+def completion(endpoint, data, timeout):
+    try:
+        with request(endpoint + "/v1/chat/completions", canonical(data), timeout) as response:
+            return json.load(response)
+    except HTTPError as error:
+        try:
+            payload = json.loads(error.read(8192))
+            message = payload["error"]["message"]
+        except (ValueError, TypeError, KeyError):
+            raise error
+        raise RuntimeError(f"local completion failed ({error.code}): {message}") from error
 
 
 def generation_schema(value):
@@ -120,12 +133,10 @@ class Calls:
         save(input_path, payload)
         if not raw_path.exists():
             if self.endpoint:
-                with request(self.endpoint + "/v1/chat/completions", canonical(request_data), 900) as response:
-                    raw = json.load(response)
+                raw = completion(self.endpoint, request_data, 900)
             else:
                 with model_server(self.runtime, self.weights, self.lease, self.out / "model.log") as endpoint:
-                    with request(endpoint + "/v1/chat/completions", canonical(request_data)) as response:
-                        raw = json.load(response)
+                    raw = completion(endpoint, request_data, 180)
             save(raw_path, raw)
         choice = read(raw_path)["choices"][0]
         if choice.get("finish_reason") == "length":

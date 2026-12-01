@@ -11,7 +11,7 @@ SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
 STRING = {"type": "string", "maxLength": 240}
 KEEP = obj(section=STRING, requirements=seq(STRING, 1, 7), claim=STRING, rationale=STRING)
 ACTION = obj(action=choices("search", "results", "next", "open", "find", "read", "index", "links", "progress",
-                           "finish", "unsupported", "clarify"),
+                            "finish", "unsupported", "clarify", "no_progress"),
              value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
 
 
@@ -154,7 +154,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if action == "find" and query.strip():
             hits_at = [hit.start() for hit in re.finditer(re.escape(query.strip()), page["text"], re.I)]
             matches = [i + 1 for i, (a, b) in enumerate(spans) if any(a <= h < b for h in hits_at)]
-            return {"matches": matches[:15], **(view(doc_id, matches[0]) if matches else {})}
+            return {"literal": query, "matching_sections": [f"{doc_id}.{i}" for i in matches[:15]],
+                    "total_matches": len(hits_at), **(view(doc_id, matches[0]) if matches else {})}
         if action == "links":
             term = query.casefold()
             offset = int(query) if query.isdecimal() and len(query) <= 5 else 0
@@ -209,7 +210,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                              "start": start, "end": end, "requirements": mark["requirements"]})
             support.append(mark)
             new_evidence = True
-        if problems and plan["action"] in {"finish", "unsupported", "clarify"}:
+        if problems and plan["action"] in {"finish", "unsupported", "clarify", "no_progress"}:
             observation = {"error": "keep must name a viewed section, a known requirement and the claim rationale",
                            "rejected_keeps": problems}
             continue
@@ -217,6 +218,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
             raise Stop("caller_input_required", plan["value"])
         if plan["action"] == "unsupported" and plan["value"].strip():
             raise Stop("unsupported_after_research", plan["value"])
+        if plan["action"] == "no_progress" and plan["value"].strip():
+            raise Stop("repeated_failure_without_progress", plan["value"])
         if plan["action"] == "finish":
             if not evidence or plan["open_gaps"]:
                 observation = {"error": "finish requires evidence and resolution of the model's reported gaps",
@@ -229,9 +232,9 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         cursor = pages.get(plan["value"], (None, None, None))[2] if plan["action"] == "next" else None
         key = plan["action"], plan["value"], digest(evidence), digest(cursor)
         if key in repeated and not new_evidence:
-            observation = {"error": "identical action on unchanged evidence; take a distinct action"}
-            if history[-1:] == ["repeat " + str(key[:2])]:
-                raise Stop("repeated_failure_without_progress", observation["error"])
+            observation = {**observation, "repeated_action": f"{plan['action']} {plan['value']}",
+                           "checkpoint": "Do not repeat this action. Try a different literal, section, link or query. "
+                                         "If none can address the gap, explain why with no_progress."}
             history.append("repeat " + str(key[:2]))
             continue
         repeated.add(key)

@@ -2,10 +2,18 @@ from copy import deepcopy
 import unittest
 
 from briefgen.protocol import assignment_with_ids
-from briefgen.semantic import patch_content
+from briefgen.semantic import patch_content, prompt_passage
 
 
 class SemanticHandoffTests(unittest.TestCase):
+    def test_prompt_keeps_the_whole_context_without_repeating_the_quote(self):
+        span = {"quote": "except years divisible by 400", "context": "rule: except years divisible by 400.",
+                "start": 12, "end": 41}
+        prompt = prompt_passage(span)
+        self.assertNotIn("context", prompt)
+        self.assertEqual(prompt["before_quote"] + prompt["quote"] + prompt["after_quote"], span["context"])
+        self.assertEqual((prompt["start"], prompt["end"]), (span["start"], span["end"]))
+
     def test_opaque_ids_do_not_change_the_assignment(self):
         original = {"clarification": None, "requirements": [{"id": "R1", "question": "What happens?"}],
                     "searches": ["one query", "another query"]}

@@ -58,7 +58,7 @@ def candidate_configuration(lab, story):
               "brief_runtime_sha256": sha(lab / "runtime/tandem/bin/llama-server"),
               "intake_model": read(story / "models.json")["mistral-small"],
               "intake_runtime_sha256": sha(story_runtime),
-              "intake_skill": "v7",
+              "intake_skill": "v8",
               "provider": "brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo-lite",
               "browse_limits": {name: os.getenv(f"BRIEFGEN_{name.upper()}_LIMIT", default)
                                 for name, default in (("search", "6"), ("open", "8"), ("browse", "14"))}}

@@ -15,6 +15,13 @@ PLAN = obj(action=choices("research", "revise", "reconsider", "clarify", "unsupp
 SYNTH = SKILLS / "synthesize"
 
 
+def prompt_passage(row):
+    """Expose the quote and nearby text once while preserving exact offsets."""
+    before, _, after = row["context"].partition(row["quote"])
+    return {**{key: value for key, value in row.items() if key != "context"},
+            "before_quote": before, "after_quote": after}
+
+
 def packet_for(out, request, assignment, pack, *, research_revision=1):
     notes = []
     for revision in range(1, research_revision + 1):
@@ -22,7 +29,7 @@ def packet_for(out, request, assignment, pack, *, research_revision=1):
         if path.is_file():
             notes.extend(read(path)["support_notes"])
     return {"request": request, "requirements": assignment["requirements"],
-            "passages": pack["passages"], "sources": pack["sources"],
+            "passages": [prompt_passage(row) for row in pack["passages"]], "sources": pack["sources"],
             "support_notes": notes,
             "unmapped": sorted({r["id"] for r in assignment["requirements"]} -
                                {key for row in pack["passages"] for key in row["requirements"]})}
@@ -125,11 +132,14 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                 if not feedback:
                     passed = True
                     break
+        intake_rejection = (rejection if attempt == 1 else None)
         plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
-                    {**packet, "rejected_brief": brief, "findings": feedback, "intake_rejection": rejection,
+                    {**packet, "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
+                     "intake_rejection": intake_rejection,
                      "prior_repairs": history}, PLAN, 850)
         action = plan["action"]
-        history.append({"brief_sha256": digest(brief), "findings": feedback, **plan})
+        history.append({"brief_sha256": digest(brief), "action": action,
+                        "fields": plan["fields"], "reason": plan["reason"]})
         save(out / f"repair-route-{label}.json", {"rejected_brief_sha256": digest(brief), "findings": feedback, **plan})
         if action == "clarify":
             raise Stop("caller_input_required", plan["reason"])
