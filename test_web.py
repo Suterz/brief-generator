@@ -6,10 +6,14 @@ import unittest
 from unittest.mock import patch
 
 from briefgen import browser, web
+from briefgen.arithmetic import calculate
 from briefgen.contracts import verify_snapshots
 
 
 class PublicWebTests(unittest.TestCase):
+    def test_bad_expressions_are_recoverable_checker_failures(self):
+        with self.assertRaisesRegex(ValueError, "invalid arithmetic"):
+            calculate("50 +")
     def test_disallowed_url_and_rebinding_addresses(self):
         for url in ("http://example.org/", "file:///etc/passwd", "https://user@example.org/",
                     "https://example.org:8000/", "https://example.org\\@localhost/"):

@@ -252,7 +252,7 @@ def verify_prose_measurements(content, facts, origins, calculations, *, role_che
 
 
 def check_brief(request, pack, brief, *, role_check=False):
-    from .arithmetic import calculate
+    from fractions import Fraction
 
     validate(REQUEST, request)
     validate(EVIDENCE, pack)
@@ -282,7 +282,9 @@ def check_brief(request, pack, brief, *, role_check=False):
             raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
         lhs = check_equation(row["expression"], row["result"])
         cite_measured_values(lhs, [origins[key] for key in row["operands"]], available=origins)
-        literal_numbers = lambda text: {calculate(num) for num in re.findall(r"\d+(?:\.\d+)?", text)}
+        # Source text may contain padded decimal numbers, e.g. bearings at 040°.
+        # These are literals to compare, not Python expressions to parse.
+        literal_numbers = lambda text: {Fraction(num) for num in re.findall(r"\d+(?:\.\d+)?", text)}
         operands = set().union(*(literal_numbers(origins[key]) for key in row["operands"]))
         expression = lhs.replace(" ", "")
         # Multiplying or dividing by a literal 100 is a percent conversion,

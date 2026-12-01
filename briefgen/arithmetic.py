@@ -11,7 +11,10 @@ def calculate(expression):
     """Accept a bounded numeric expression, never names, calls or exponentiation."""
     if not isinstance(expression, str) or len(expression) > 120:
         raise ValueError("arithmetic expression must be short text")
-    tree = ast.parse(expression, mode="eval")
+    try:
+        tree = ast.parse(expression, mode="eval")
+    except SyntaxError as error:
+        raise ValueError("invalid arithmetic expression") from error
     if sum(1 for _ in ast.walk(tree)) > 40:
         raise ValueError("arithmetic expression is too complex")
 
