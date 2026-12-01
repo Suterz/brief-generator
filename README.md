@@ -40,6 +40,11 @@ For the staging storyteller checkout with `brief-intake`, use
 with this brief checkout on `PYTHONPATH`. This invokes the regular
 sourced-brief gate and does not submit media.
 
+On the staging workstation `bash scripts/staged-web-brief.sh request.json
+/path/to/run` runs both steps with the pinned local profiles. Add `--text`
+for informal caller notes. `terminal.json` is brief generation;
+`intake/intake-outcome.json` is the storyteller's decision.
+
 For informal caller notes use `prepare notes.txt --text`. The public
 storyteller command accepts the same notes with `run notes.txt --topic-request`.
 The original notes and the normalized assignment are both retained.
