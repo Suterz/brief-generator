@@ -24,13 +24,16 @@ def prompt_passage(row):
 
 def packet_for(out, request, assignment, pack, *, research_revision=1):
     notes = []
+    open_gaps = []
     for revision in range(1, research_revision + 1):
         path = out / f"support-{revision:02}.json"
         if path.is_file():
-            notes.extend(read(path)["support_notes"])
+            support = read(path)
+            notes.extend(support["support_notes"])
+            open_gaps = support["open_gaps"]
     return {"request": request, "requirements": assignment["requirements"],
             "passages": [prompt_passage(row) for row in pack["passages"]], "sources": pack["sources"],
-            "support_notes": notes,
+            "support_notes": notes, "research_open_gaps": open_gaps,
             "unmapped": sorted({r["id"] for r in assignment["requirements"]} -
                                {key for row in pack["passages"] for key in row["requirements"]})}
 

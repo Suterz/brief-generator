@@ -13,6 +13,8 @@ KEEP = obj(section=STRING, requirements=seq(STRING, 1, 7), claim=STRING, rationa
 ACTION = obj(action=choices("search", "results", "next", "open", "find", "read", "index", "links", "progress",
                             "finish", "unsupported", "clarify", "no_progress"),
              value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
+CLOSE = obj(action=choices("write", "limit", "unsupported", "clarify"), reason=STRING,
+            open_gaps=seq(STRING, 0, 7))
 
 
 def research(out, call, request, assignment, revision, feedback, prior=None):
@@ -168,6 +170,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
 
     observation = find_hits(assignment["searches"][0])
     history, repeated = [], set()
+    plan = {"open_gaps": [row["question"] for row in assignment["requirements"]]}
     for step in range(1, limits["steps"] + 1):
         packet = {"question": request["question"], "objective": request["objective"], "audience": request["audience"],
                   "scope": request["scope"], "requirements": assignment["requirements"], "feedback": list(feedback),
@@ -221,8 +224,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if plan["action"] == "no_progress" and plan["value"].strip():
             raise Stop("repeated_failure_without_progress", plan["value"])
         if plan["action"] == "finish":
-            if not evidence or plan["open_gaps"]:
-                observation = {"error": "finish requires evidence and resolution of the model's reported gaps",
+            if not evidence:
+                observation = {"error": "finish requires at least one source section",
                                "open_gaps": plan["open_gaps"]}
                 continue
             break
@@ -246,7 +249,18 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if step == 8:
             observation["checkpoint"] = "State what was learned, remaining gaps and next distinct action using progress."
     else:
-        raise Stop("resource_limit_reached", "browser action limit before an evidenced finish")
+        closed = call(f"browse-close-{revision:02}", SKILL.with_name("browser-close.md"),
+                      {"request": request, "requirements": assignment["requirements"], "sources": list(sources.values()),
+                       "retained": [{key: value for key, value in row.items() if key != "context"} for row in evidence],
+                       "last_open_gaps": plan["open_gaps"], "actions": history}, CLOSE, 500)
+        save(out / f"browser-close-{revision:02}.json", closed)
+        if closed["action"] == "clarify":
+            raise Stop("caller_input_required", closed["reason"])
+        if closed["action"] == "unsupported":
+            raise Stop("unsupported_after_research", closed["reason"])
+        if closed["action"] != "write" or not evidence:
+            raise Stop("resource_limit_reached", closed["reason"])
+        plan = closed
     pack = {"schema_version": "EvidencePack/1", "request_sha256": digest(request),
             "assignment_sha256": digest(assignment), "sources": list(sources.values()),
             "passages": evidence, "material": request["material"]}

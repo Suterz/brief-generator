@@ -1,5 +1,19 @@
 # Researched video
 
+## 2026-12-01 — Review caller scope before public research
+
+The v9 staged intake passed the saved positive, omission and reversed
+direction controls. The exact box-plot return passed owner review and
+Mistral intake after three content edits and one reconsideration.
+All three fresh topics still hit browser limits before drafting
+(45 brief calls, 35m25s). The assignment made wind-barb hemisphere
+conventions and chess notation mandatory, and asked for a named
+Collection definition in the ShareAlike legal code. A separate local
+scope check now compares proposed requirements with the unchanged
+caller request. Browser gaps reach the writer and independent reviewer
+instead of preventing an evidenced finish; a separate model call
+decides whether to write after reaching the action limit.
+
 ## 2026-12-01 — Split the storyteller checks
 
 v8 returned the intact calendar answer because it was not repeated in

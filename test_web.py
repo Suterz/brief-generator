@@ -52,7 +52,7 @@ class PublicWebTests(unittest.TestCase):
                       {"action": "read", "value": "d1-1", "open_gaps": [], "keep": [{
                           "section": "d1-1", "requirements": ["rule"], "claim": "Premature keep.",
                           "rationale": "Not a viewed section ID."}]},
-                      {"action": "finish", "value": "", "open_gaps": [], "keep": [{
+                      {"action": "finish", "value": "", "open_gaps": ["Optional historical detail"], "keep": [{
                           "section": "d1-1.1", "requirements": ["rule"], "claim": "The rule has an exception.",
                           "rationale": "The passage states the exception."}]}))
         lead = {"url": body["page"], "title": "Lesson", "snippet": "rule"}
@@ -83,5 +83,7 @@ class PublicWebTests(unittest.TestCase):
             self.assertEqual(pack["passages"][0]["quote"], text)
             self.assertEqual(pack["passages"][0]["requirements"], ["rule"])
             self.assertEqual(json.loads((out / "support-01.json").read_text())["unmapped"], ["other"])
+            self.assertEqual(json.loads((out / "support-01.json").read_text())["open_gaps"],
+                             ["Optional historical detail"])
             verify_snapshots(pack, out / "retrieval")
             self.assertEqual(json.loads((out / "retrieval/r1-04.json").read_text())["action"], "document")

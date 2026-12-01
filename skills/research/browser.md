@@ -21,7 +21,9 @@ unresolved evidence questions. Do not treat proof of one requirement as
 proof of another. Keep the necessary
 conditions, exceptions, units and results together. A heading or
 snippets are not evidence. Use `finish` once the source sections support
-the decisive explanation and an example; use `unsupported` only with a
+the decisive explanation and an example. You can finish with open gaps
+when the evidence supports the requested answer; the writer and
+independent reviewer will see those gaps. Use `unsupported` only with a
 reason grounded in the attempted research, or `clarify` for indispensable
 private information. `no_progress` explains why the same material gap
 cannot be advanced after repeated attempts. Use a different query or
