@@ -1,5 +1,14 @@
 # Researched video
 
+## 2026-12-01 17:00 CET — Delivery checkpoint
+
+Thirty frozen request hashes verified. One source-checked live delivery
+(25); one independently incorrect acceptance (02). Prior 01 and 19
+stopped on exact-witness and verdict-format issues. Live ShareAlike
+repair held the GPU at the checkpoint; the new cohort and saved-draft
+recovery were waiting. The 17:00 CET register, receipts and timing are
+in the XPS Web semantic handoff gallery. No GPU trial was stopped.
+
 ## 2026-12-01 — Review evidence and findings without a redundant verdict
 
 The preserved chess review classified all facts, called one inference
