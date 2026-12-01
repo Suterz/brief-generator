@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-01 — Review evidence and findings without a redundant verdict
+
+The preserved chess review classified all facts, called one inference
+reasonable despite labelling it partial, returned no actionable findings,
+and chose accept. The contradictory fields caused an infrastructure
+stop. The reviewer now gives one assessment per exact fact ID and names
+material findings once; there is no second semantic verdict to contradict.
+The accepted accordion-folding control exposed an unsupported stress-to-
+stiffness deduction in the prose, now explicitly checked in the review.
+
 ## 2026-12-01 — DeepSeek chooses when to write
 
 Use `finish_and_write` inside the existing browser loop. Searches,

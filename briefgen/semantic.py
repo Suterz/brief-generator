@@ -48,10 +48,7 @@ def review(out, call, packet, brief, label):
     ids = [row["id"] for row in candidate["facts"]]
     passage_ids = [row["id"] for row in packet["passages"]]
     span_schema = seq(choices(*passage_ids)) if passage_ids else seq(ID, 0, 0)
-    schema = obj(decision=choices("accept", "revise"),
-                 assessments=seq(obj(fact_id=choices(*ids),
-                                     status=choices("supported", "partial", "contradicted", "missing"),
-                                      spans=span_schema, reasoning=TEXT), 1, 14),
+    schema = obj(assessments=obj(**{fact_id: obj(spans=span_schema, reasoning=TEXT) for fact_id in ids}),
                  findings=CONCISE_CRITIQUE["properties"]["findings"])
     review_packet = {key: packet[key] for key in ("request", "sources", "passages")}
     review_packet["passages"] = [{key: value for key, value in row.items() if key != "requirements"}
@@ -60,14 +57,9 @@ def review(out, call, packet, brief, label):
         review_packet["reconsideration"] = packet["reconsideration"]
     result = call(f"web-review-{label}", SYNTH / "semantic-review.md",
                   {**review_packet, "candidate": candidate}, schema, 2200)
-    reviewed_ids = [item["fact_id"] for item in result["assessments"]]
-    complete = sorted(reviewed_ids) == sorted(ids)
-    supported = all(item["status"] == "supported" for item in result["assessments"])
-    if not complete or (result["decision"] == "accept") != (supported and not result["findings"]):
-        raise Stop("infrastructure_error", "review protocol: inconsistent decision or incomplete fact assessments")
-    if result["decision"] == "revise" and not result["findings"]:
-        raise Stop("infrastructure_error", "review protocol: revision without a concrete finding")
-    save(out / f"web-verdict-{label}.json", {"brief_sha256": digest(brief), **result})
+    save(out / f"web-verdict-{label}.json", {
+        "brief_sha256": digest(brief), "decision": "revise" if result["findings"] else "accept", **result,
+    })
     return result["findings"]
 
 
