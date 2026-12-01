@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-01 — Do not suppress a good tool request because a keep is invalid
+
+The first live semantic wind-barb job opened NOAA but coupled its initial
+read request with a premature keep. The browser discarded the valid read
+with the invalid keep, and the model repeated the stale request. The next
+pin reports which keeps failed while still running the nonterminal tool.
+The model must cite a genuinely viewed section on the next turn. Native
+search continuations use provider-supplied cursors; eligibility remains
+separate from relevance.
+
 ## 2026-12-01 — Model-owned evidence and exact storyteller return
 
 - All three archived `R1` assignments replayed with opaque IDs and no

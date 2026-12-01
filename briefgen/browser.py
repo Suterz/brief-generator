@@ -10,7 +10,7 @@ from .web import open_page, search, sections
 SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
 STRING = {"type": "string", "maxLength": 240}
 KEEP = obj(section=STRING, requirements=seq(STRING, 1, 7), claim=STRING, rationale=STRING)
-ACTION = obj(action=choices("search", "results", "open", "find", "read", "index", "links", "progress",
+ACTION = obj(action=choices("search", "results", "next", "open", "find", "read", "index", "links", "progress",
                            "finish", "unsupported", "clarify"),
              value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
 
@@ -30,6 +30,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
     required = {row["id"] for row in assignment["requirements"]}
     events = 0
     cached = {}
+    pages = {}
 
     def transaction(action, value, run):
         nonlocal events
@@ -59,20 +60,36 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
 
     def find_hits(query):
         key = " ".join(query.casefold().split())
-        if not key or key in queries or len(query) > 180:
+        if not key or ("query", key) in queries or len(query) > 180:
             return {"error": "use a different short public query, or open an existing hit"}
         if len(queries) >= limits["searches"]:
             raise Stop("resource_limit_reached", "search limit")
-        queries.add(key)
+        queries.add(("query", key))
         result = transaction("web-search", query, lambda: search(query, "web"))
         primary = result["provider"]
         if not result.get("admitted"):
             result = transaction("web-wiki", query, lambda: search(query, "wiki"))
         added = leads(result.get("admitted", []))
+        query_id = f"q{len(pages)+1}"
+        pages[query_id] = query, result["provider"], result.get("next_page")
         return {"query": query, "primary": primary, "provider": result["provider"],
                 "error": result.get("error"), "new_hits": added[:8],
                 "additional_hits": max(0, len(added)-8),
-                "provider_page": "one provider response; use a different query for additional results"}
+                "next_provider_page": query_id if result.get("next_page") else None}
+
+    def next_hits(query_id):
+        query, provider, cursor = pages.get(query_id, (None, None, None))
+        if not cursor:
+            return {"error": "this search returned no further provider page"}
+        if len(queries) >= limits["searches"]:
+            raise Stop("resource_limit_reached", "search limit")
+        queries.add(("page", query_id, cursor["offset"]))
+        result = transaction("web-next", f"{query_id}:{cursor['offset']}",
+                             lambda: search(query, "wiki" if provider == "wikimedia" else "web", cursor))
+        new = result.get("next_page")
+        pages[query_id] = query, provider, new
+        return {"query": query, "provider": result["provider"], "offset": cursor["offset"], "error": result.get("error"),
+                "next_provider_page": query_id if new else None, "new_hits": leads(result.get("admitted", []))}
 
     def view(doc_id, number):
         page, spans = docs[doc_id]
@@ -118,6 +135,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
             return find_hits(value)
         if action == "open":
             return open_hit(value)
+        if action == "next":
+            return next_hits(value)
         if action == "results":
             offset = int(value) if value.isdecimal() and len(value) <= 5 else 0
             return {"hits": list(hits.values())[offset:offset+8], "next_offset": offset+8
@@ -126,6 +145,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if doc_id not in docs:
             return {"error": "use an opened document ID"}
         page, spans = docs[doc_id]
+        if action == "read" and not query:
+            return view(doc_id, 1)
         if action == "read" and query.isdecimal() and len(query) <= 6:
             return view(doc_id, int(query))
         if action == "index":
@@ -142,7 +163,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
             leads(rows[offset:offset+12])
             return {"links": [hits[row["url"]] for row in rows[offset:offset+12]],
                     "next_offset": offset+12 if offset+12 < len(rows) and (not query or offset) else None}
-        return {"error": "use read d1.3, find d1:literal words, or links d1:keyword"}
+        return {"error": "use read d1-1.3, find d1-1:literal words, or links d1-1:keyword"}
 
     observation = find_hits(assignment["searches"][0])
     history, repeated = [], set()
@@ -154,6 +175,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                   "prior_actions": history, "recent_observation": observation,
                   "unused_hits": [row for row in hits.values() if row["id"] not in attempted][-8:],
                   "opened": {key: page["page"] for key, (page, _) in docs.items()},
+                  "provider_pages_available": [key for key, (_, _, cursor) in pages.items() if cursor],
                   "kept_sections": [{"id": row["id"], "requirements": row["requirements"]} for row in evidence],
                   "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
                   "support_notes": support}
@@ -170,8 +192,9 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
             if prior_row:
                 additional = sorted(set(mark["requirements"]) - set(prior_row["requirements"]))
                 prior_row["requirements"].extend(additional)
-                if additional:
+                if mark not in support:
                     support.append(mark)
+                if additional:
                     new_evidence = True
                 continue
             if len(evidence) == 30:
@@ -186,7 +209,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                              "start": start, "end": end, "requirements": mark["requirements"]})
             support.append(mark)
             new_evidence = True
-        if problems:
+        if problems and plan["action"] in {"finish", "unsupported", "clarify"}:
             observation = {"error": "keep must name a viewed section, a known requirement and the claim rationale",
                            "rejected_keeps": problems}
             continue
@@ -203,7 +226,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if plan["action"] == "progress":
             observation = {"progress": plan["value"], "open_gaps": plan["open_gaps"]}
             continue
-        key = plan["action"], plan["value"], digest(evidence)
+        cursor = pages.get(plan["value"], (None, None, None))[2] if plan["action"] == "next" else None
+        key = plan["action"], plan["value"], digest(evidence), digest(cursor)
         if key in repeated and not new_evidence:
             observation = {"error": "identical action on unchanged evidence; take a distinct action"}
             if history[-1:] == ["repeat " + str(key[:2])]:
@@ -213,6 +237,9 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         repeated.add(key)
         history.append(f"{plan['action']} {plan['value']}")
         observation = choose(plan["action"], plan["value"])
+        if problems:
+            observation["rejected_keeps"] = problems
+            observation["keep_error"] = "Only previously displayed sections can be retained; retry after reading."
         if step == 8:
             observation["checkpoint"] = "State what was learned, remaining gaps and next distinct action using progress."
     else:

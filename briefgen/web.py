@@ -42,7 +42,7 @@ def public_addresses(host):
     return sorted(addresses, key=lambda ip: ":" in ip)
 
 
-def download(url, limit, types, headers=None):
+def download(url, limit, types, headers=None, body=None):
     """Connect to a vetted DNS answer while retaining SNI and TLS verification."""
     deadline = time.monotonic() + 18
     for _ in range(5):
@@ -69,7 +69,8 @@ def download(url, limit, types, headers=None):
             try:
                 target = urlunsplit(("", "", quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~"),
                                      quote(parts.query, safe="%&=@+/?;:,-._~"), ""))
-                connection.request("GET", target, headers={"User-Agent": AGENT, **(headers or {})})
+                connection.request("POST" if body else "GET", target, body=body,
+                                   headers={"User-Agent": AGENT, **(headers or {})})
                 with connection.getresponse() as response:
                     if response.status in (301, 302, 303, 307, 308) and response.getheader("Location"):
                         if headers:
@@ -102,12 +103,21 @@ class SearchResults(HTMLParser):
         self.rows = []
         self.field = None
         self.challenge = False
+        self.next_form = False
+        self.next_fields = {}
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         classes = attrs.get("class", "").split()
         if tag == "form" and "anomaly" in attrs.get("action", ""):
             self.challenge = True
+        if tag == "form":
+            self.next_form = ("next_form" in classes and attrs.get("action") == "/lite/"
+                              and attrs.get("method", "").lower() == "post")
+        if self.next_form and tag == "input" and attrs.get("type") == "hidden":
+            name = attrs.get("name")
+            if name in {"q", "s", "nextParams", "v", "o", "dc", "api", "vqd", "kl"}:
+                self.next_fields[name] = attrs.get("value", "")
         if tag == "a" and "result-link" in classes:
             url = attrs.get("href", "")
             parsed = urlsplit(url)
@@ -119,6 +129,8 @@ class SearchResults(HTMLParser):
             self.field = "snippet"
 
     def handle_endtag(self, tag):
+        if tag == "form":
+            self.next_form = False
         if (tag, self.field) in (("a", "title"), ("td", "snippet")):
             self.field = None
 
@@ -127,20 +139,33 @@ class SearchResults(HTMLParser):
             self.rows[-1][self.field] += data
 
 
-def search(query, provider):
+def search(query, provider, cursor=None):
+    cursor = cursor or {}
+    next_page = None
+    offset = cursor.get("offset", 0)
     if provider == "web":
         key = os.getenv("BRAVE_SEARCH_API_KEY")
         if key:
-            endpoint = "https://api.search.brave.com/res/v1/web/search?" + urlencode({"q": query, "count": 10})
+            endpoint = "https://api.search.brave.com/res/v1/web/search?" + urlencode(
+                {"q": query, "count": 10, "offset": offset})
             response = download(endpoint, 512000, {"application/json"}, {"X-Subscription-Token": key})
             if "error" in response:
                 return {"provider": "brave", **response}
+            payload = json.loads(response["data"])
             raw = [{"url": row["url"], "title": row["title"], "snippet": row.get("description", "")}
-                   for row in json.loads(response["data"]).get("web", {}).get("results", [])]
+                   for row in payload.get("web", {}).get("results", [])]
+            if offset < 9 and payload.get("query", {}).get("more_results_available"):
+                next_page = {"offset": offset + 1}
             provider = "brave"
         else:
-            endpoint = "https://lite.duckduckgo.com/lite/?" + urlencode({"q": query})
-            response = download(endpoint, 512000, {"text/html"})
+            endpoint = "https://lite.duckduckgo.com/lite/"
+            if cursor.get("form"):
+                form = {**cursor["form"], "q": query}
+                response = download(endpoint, 512000, {"text/html"},
+                                    {"Content-Type": "application/x-www-form-urlencoded"},
+                                    urlencode(form).encode())
+            else:
+                response = download(endpoint + "?" + urlencode({"q": query}), 512000, {"text/html"})
             if "error" in response:
                 return {"provider": "duckduckgo-lite", **response}
             page = SearchResults()
@@ -148,15 +173,22 @@ def search(query, provider):
             if page.challenge:
                 return {"provider": "duckduckgo-lite", "error": "provider challenge"}
             raw, provider = page.rows, "duckduckgo-lite"
+            page_start = page.next_fields.get("s", "")
+            if page_start.isascii() and page_start.isdecimal() and len(page_start) <= 4 and int(page_start) > offset:
+                next_page = {"offset": int(page_start), "form": page.next_fields}
     else:
         endpoint = "https://en.wikipedia.org/w/api.php?" + urlencode(
-            {"action": "query", "format": "json", "list": "search", "srsearch": query, "srlimit": 6})
+            {"action": "query", "format": "json", "list": "search", "srsearch": query, "srlimit": 6,
+             "sroffset": offset})
         response = download(endpoint, 512000, {"application/json"})
         if "error" in response:
             return {"provider": "wikimedia", **response}
+        payload = json.loads(response["data"])
         raw = [{"title": row["title"], "snippet": re.sub(r"<[^>]+>", "", row.get("snippet", "")),
                 "url": "https://en.wikipedia.org/wiki/" + quote(row["title"].replace(" ", "_"), safe="()")}
-               for row in json.loads(response["data"]).get("query", {}).get("search", [])]
+               for row in payload.get("query", {}).get("search", [])]
+        if "sroffset" in payload.get("continue", {}):
+            next_page = {"offset": payload["continue"]["sroffset"]}
     admitted, rejected, seen = [], [], set()
     for rank, row in enumerate(raw, 1):
         candidate = {**row, "rank": rank}
@@ -169,7 +201,8 @@ def search(query, provider):
                              "snippet": " ".join(row["snippet"].split())[:350]})
         except ValueError as error:
             rejected.append({**candidate, "reason": str(error)})
-    return {"provider": provider, "raw": raw, "admitted": admitted, "rejected": rejected}
+    return {"provider": provider, "raw": raw, "admitted": admitted, "rejected": rejected,
+            "next_page": next_page}
 
 
 class Article(HTMLParser):

@@ -49,6 +49,9 @@ class PublicWebTests(unittest.TestCase):
                 "retrieved": "2026-12-01", "links": {}, "sha256": sha256(raw).hexdigest()}
         plans = iter(({"action": "search", "value": "a different query", "keep": [], "open_gaps": []},
                       {"action": "open", "value": "h1", "keep": [], "open_gaps": []},
+                      {"action": "read", "value": "d1-1", "open_gaps": [], "keep": [{
+                          "section": "d1-1", "requirements": ["rule"], "claim": "Premature keep.",
+                          "rationale": "Not a viewed section ID."}]},
                       {"action": "finish", "value": "", "open_gaps": [], "keep": [{
                           "section": "d1-1.1", "requirements": ["rule"], "claim": "The rule has an exception.",
                           "rationale": "The passage states the exception."}]}))
@@ -69,7 +72,14 @@ class PublicWebTests(unittest.TestCase):
                        "audience": "Students", "scope": [], "material": []}
             assignment = {"searches": ["no results"], "requirements": [
                 {"id": "rule", "question": "What changes?"}, {"id": "other", "question": "What is the history?"}]}
-            pack = browser.research(out, lambda *_: next(plans), request, assignment, 1, [])
+            def act(name, _, packet, *rest):
+                if name.endswith("-04"):
+                    observation = packet["recent_observation"]
+                    self.assertEqual(observation["rejected_keeps"], ["d1-1"])
+                    self.assertEqual(observation["sections"][0]["text"], text)
+                return next(plans)
+
+            pack = browser.research(out, act, request, assignment, 1, [])
             self.assertEqual(pack["passages"][0]["quote"], text)
             self.assertEqual(pack["passages"][0]["requirements"], ["rule"])
             self.assertEqual(json.loads((out / "support-01.json").read_text())["unmapped"], ["other"])

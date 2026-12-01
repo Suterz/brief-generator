@@ -9,19 +9,21 @@ from .contracts import BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, diges
 from .repair_budget import claim
 from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
 
-PLAN = obj(action=choices("research", "revise", "reconsider", "clarify", "unsupported"),
+PLAN = obj(action=choices("research", "revise", "reconsider", "clarify", "unsupported", "no_progress"),
            reason=TEXT, fields=seq(TEXT, 0, 8),
            witnesses=seq(obj(path=TEXT, quote=TEXT), 0, 8))
 SYNTH = SKILLS / "synthesize"
 
 
-def packet_for(out, request, assignment, pack):
+def packet_for(out, request, assignment, pack, *, research_revision=1):
     notes = []
-    for path in sorted(out.glob("support-*.json")):
-        notes.extend(read(path)["support_notes"])
+    for revision in range(1, research_revision + 1):
+        path = out / f"support-{revision:02}.json"
+        if path.is_file():
+            notes.extend(read(path)["support_notes"])
     return {"request": request, "requirements": assignment["requirements"],
             "passages": pack["passages"], "sources": pack["sources"],
-            "support_notes": notes[-16:],
+            "support_notes": notes,
             "unmapped": sorted({r["id"] for r in assignment["requirements"]} -
                                {key for row in pack["passages"] for key in row["requirements"]})}
 
@@ -95,12 +97,11 @@ def bundle_for(request, assignment, pack, brief):
             "assignment": assignment, "evidence": pack, "brief": brief}
 
 
-def run(out, call, request, assignment, feedback, *, previous=None):
+def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None):
     ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
     if previous:
         pack, brief = previous["evidence"], previous["brief"]
         revision = brief["revision"]
-        research_revision = max(int(path.name.split("-")[0][1:]) for path in (out / "retrieval").glob("r*-*.json"))
     else:
         research_revision = revision = 1
         pack = research(out, call, request, assignment, research_revision, feedback)
@@ -109,8 +110,9 @@ def run(out, call, request, assignment, feedback, *, previous=None):
         brief = make_brief(request, pack, numbered_content(content, mechanical_only=True), 1)
 
     passed = False
+    history = []
     for attempt in range(1, int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3")) + 3):
-        packet = packet_for(out, request, assignment, pack)
+        packet = packet_for(out, request, assignment, pack, research_revision=research_revision)
         label = f"{attempt:02}"
         save(out / f"content-brief-{label}.json", brief)
         if not (previous and attempt == 1):
@@ -124,13 +126,17 @@ def run(out, call, request, assignment, feedback, *, previous=None):
                     passed = True
                     break
         plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
-                    {**packet, "rejected_brief": brief, "findings": feedback}, PLAN, 850)
+                    {**packet, "rejected_brief": brief, "findings": feedback, "intake_rejection": rejection,
+                     "prior_repairs": history}, PLAN, 850)
         action = plan["action"]
+        history.append({"brief_sha256": digest(brief), "findings": feedback, **plan})
         save(out / f"repair-route-{label}.json", {"rejected_brief_sha256": digest(brief), "findings": feedback, **plan})
         if action == "clarify":
             raise Stop("caller_input_required", plan["reason"])
         if action == "unsupported":
             raise Stop("unsupported_after_research", plan["reason"])
+        if action == "no_progress":
+            raise Stop("repeated_failure_without_progress", plan["reason"])
         if not claim(ledger, str(out.resolve()), action, attempt):
             raise Stop("resource_limit_reached", "shared content repair limit")
         if action == "reconsider":
@@ -138,10 +144,11 @@ def run(out, call, request, assignment, feedback, *, previous=None):
                     not witness["quote"].strip() or witness["quote"] not in
                     field_text(brief["content"], witness["path"]) for witness in plan["witnesses"]):
                 raise Stop("infrastructure_error", "reconsideration did not bind an exact brief span")
-            save(out / "reconsideration.json", {"bundle_sha256": digest(
-                bundle_for(request, assignment, pack, brief)), "findings": feedback, **plan})
-            feedback = review(out, call, packet, brief, f"{label}-reconsidered")
+            dispute = {"bundle_sha256": digest(bundle_for(request, assignment, pack, brief)),
+                       "findings": feedback, **plan}
+            feedback = review(out, call, {**packet, "reconsideration": dispute}, brief, f"{label}-reconsidered")
             if not feedback:
+                save(out / "reconsideration.json", dispute)
                 passed = True
                 break
             continue
@@ -149,13 +156,13 @@ def run(out, call, request, assignment, feedback, *, previous=None):
             research_revision += 1
             pack = research(out, call, request, assignment, research_revision,
                             [*feedback, {"model_research_gap": plan["reason"]}], prior=pack)
-            packet = packet_for(out, request, assignment, pack)
+            packet = packet_for(out, request, assignment, pack, research_revision=research_revision)
         if plan["fields"]:
             content = patch_content(call, brief["content"], packet, plan, feedback, attempt)
         else:
             content = brief["content"]
-        if content == brief["content"] and digest(pack) == brief["evidence_sha256"]:
-            raise Stop("repeated_failure_without_progress", "repair returned identical content and evidence")
+        history[-1]["exact_content_and_evidence_repeat"] = (
+            content == brief["content"] and digest(pack) == brief["evidence_sha256"])
         revision += 1
         brief = make_brief(request, pack, content, revision)
     if not passed:
@@ -188,4 +195,6 @@ def respond_to_intake(args, call, incoming):
         shutil.copyfile(path, args.out / path.name)
     save(args.out / "rejected-bundle.json", previous)
     save(args.out / "rejected-intake.json", rejection)
-    return run(args.out, call, previous["request"], previous["assignment"], rejection["findings"], previous=previous)
+    revisions = [int(path.stem.split("-")[1]) for path in args.prior_run.glob("support-*.json")]
+    return run(args.out, call, previous["request"], previous["assignment"], rejection["findings"],
+               previous=previous, research_revision=max(revisions, default=0), rejection=rejection)

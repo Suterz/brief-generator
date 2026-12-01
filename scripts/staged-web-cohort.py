@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 
 
@@ -23,12 +24,6 @@ def save(path, data):
     pending.replace(path)
 
 
-def revision(path):
-    if subprocess.check_output(["git", "-C", path, "status", "--porcelain"], text=True).strip():
-        raise SystemExit(f"qualification requires a clean checkout: {path}")
-    return subprocess.check_output(["git", "-C", path, "rev-parse", "HEAD"], text=True).strip()
-
-
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("freeze", type=Path)
@@ -37,7 +32,11 @@ def main():
     args = parser.parse_args()
     root = args.freeze.resolve().parent
     here = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(here))
+    from staged_web_job import candidate_configuration
+
     story = Path(os.environ.get("BRIEFGEN_STORY_REPO", root / "story-brief-web")).resolve()
+    candidate = candidate_configuration(root, story)
     request_rows = read(args.freeze)["requests"]
     requests = {}
     for row in request_rows:
@@ -56,17 +55,17 @@ def main():
         final = Path(job["final_stage"])
         intake = read(final / "intake/intake-outcome.json")
         terminal = read(final / "terminal.json")
+        qualified = read(run / "job-configuration.json")
         if (not row["independently_correct"] or not row["unseeded_live"] or
+                qualified["candidate"] != candidate or
+                qualified["request_file_sha256"] != hash_file(requests[topic]) or
                 job["status"] != "accepted" or intake["status"] != "accepted" or
                 intake["bundle_sha256"] != terminal["bundle_sha256"] or
                 hash_file(final / "bundle.json") != row["bundle_sha256"] or
                 read(final / "bundle.json")["request"] != read(requests[topic])):
             raise SystemExit(f"qualification not established for {topic}")
-    pin = {"freeze_sha256": hash_file(args.freeze), "brief_revision": revision(here),
-           "story_revision": revision(story), "approval_sha256": hash_file(args.gate),
-           "provider": "brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo-lite",
-           "model_manifest_sha256": hash_file(root / "models/deepseek/pinned-files.json"),
-           "runtime_sha256": hash_file(root / "runtime/tandem/bin/llama-server")}
+    pin = {"freeze_sha256": hash_file(args.freeze), "candidate": candidate,
+           "approval_sha256": hash_file(args.gate)}
     args.out.mkdir(parents=True, exist_ok=True)
     pin_file = args.out / "configuration.json"
     if pin_file.exists() and read(pin_file) != pin:
@@ -86,13 +85,15 @@ def main():
             process = subprocess.run(["bash", here / "scripts/staged-web-brief.sh", request, run],
                                      stdout=log, stderr=subprocess.STDOUT, env=env, check=False)
         terminal, intake, job = run / "terminal.json", run / "intake/intake-outcome.json", run / "job-outcome.json"
+        outcome = read(job) if job.exists() else {"status": "infrastructure_error", "reason": "missing job receipt"}
         rows[topic] = {
-            "process_exit": process.returncode, "elapsed_seconds": round(time.monotonic() - started, 2),
-            "brief_model_calls": len(list(run.glob("*.response.json"))),
-            "intake_model_calls": len(list((run / "intake").glob("*.response.json"))),
+            "process_exit": process.returncode,
+            "elapsed_seconds": outcome.get("elapsed_seconds", round(time.monotonic() - started, 2)),
+            "brief_model_calls": outcome.get("brief_model_calls"),
+            "intake_model_calls": outcome.get("intake_model_calls"),
             "brief": read(terminal) if terminal.exists() else {"status": "missing_terminal"},
             "intake": read(intake) if intake.exists() else {"status": "not_run"},
-            "job": read(job) if job.exists() else {"status": "infrastructure_error", "reason": "missing job receipt"},
+            "job": outcome,
             "independent_correctness": "pending",
         }
         save(register, rows)

@@ -11,7 +11,8 @@ or a summary can lead to it but is not a substitute for the rule and
 its conditions.
 
 Return one JSON action. `search` takes query words; `results` takes a
-result offset; `open` takes a hit ID. An opened document has an ID such
+result offset; `next` takes a search ID to load the next provider page;
+`open` takes a hit ID. An opened document has an ID such
 as d1-1. `index` takes d1-1:offset, `find` d1-1:literal words, `read`
 d1-1.3, and `links` d1-1:keyword or d1-1:offset. With any action `keep`
 records viewed section IDs, the requirement IDs each section supports,

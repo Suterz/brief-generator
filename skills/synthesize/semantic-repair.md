@@ -13,3 +13,7 @@ objection is wrong. Do not use reconsideration to dismiss other real defects.
 Choose clarify only for indispensable private information and ask one
 specific question. Choose unsupported only for an evidenced reason after
 research, never because of a limit. Keep unaffected fields unchanged.
+
+Compare earlier repair attempts with the exact current artifact and
+finding. Choose no_progress only if the same material defect keeps
+returning and neither the evidence nor the repairs offer a new route.

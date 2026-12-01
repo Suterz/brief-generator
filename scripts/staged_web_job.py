@@ -9,6 +9,7 @@ import sys
 import time
 
 from briefgen.contracts import digest, read, request_input, save
+from briefgen.runtime import sha
 
 
 def process(command, path, env, timeout):
@@ -36,19 +37,32 @@ def main():
         run(args)
 
 
-def run(args):
-    out = args.out
-    request_hash = digest(request_input(args.input, args.text))
-    budget = int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3"))
-    timeout = int(os.getenv("BRIEFGEN_STAGE_TIMEOUT", "2400"))
-    config = {"request_sha256": request_hash, "repair_limit": budget, "stage_timeout": timeout,
-              "story": str(args.story.resolve()), "lab": str(args.lab.resolve()),
+def candidate_configuration(lab, story):
+    story_runtime = Path.home() / "ai/storyboard-rehearsal/writer/runtime/build/bin/llama-server"
+    config = {"repair_limit": int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3")),
+              "stage_timeout": int(os.getenv("BRIEFGEN_STAGE_TIMEOUT", "2400")),
+              "brief_model_manifest_sha256": sha(lab / "models/deepseek/pinned-files.json"),
+              "brief_runtime_sha256": sha(lab / "runtime/tandem/bin/llama-server"),
+              "intake_model": read(story / "models.json")["mistral-small"],
+              "intake_runtime_sha256": sha(story_runtime),
+              "intake_skill": "v6",
               "provider": "brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo-lite",
               "browse_limits": {name: os.getenv(f"BRIEFGEN_{name.upper()}_LIMIT", default)
                                 for name, default in (("search", "6"), ("open", "8"), ("browse", "14"))}}
-    for name, repo in (("brief", Path(__file__).resolve().parents[1]), ("story", args.story)):
+    for name, repo in (("brief", Path(__file__).resolve().parents[1]), ("story", story)):
+        if subprocess.check_output(["git", "-C", repo, "status", "--porcelain"], text=True).strip():
+            raise SystemExit(f"staging requires a clean checkout: {repo}")
         config[f"{name}_commit"] = subprocess.check_output(
             ["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
+    return config
+
+
+def run(args):
+    out = args.out
+    request_hash = digest(request_input(args.input, args.text))
+    candidate = candidate_configuration(args.lab, args.story)
+    config = {"request_sha256": request_hash, "request_file_sha256": sha(args.input), "candidate": candidate}
+    budget, timeout = candidate["repair_limit"], candidate["stage_timeout"]
     pin = out / "job-configuration.json"
     if pin.exists() and read(pin) != config:
         raise SystemExit("staged job configuration changed; use a new run directory")
