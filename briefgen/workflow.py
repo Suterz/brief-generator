@@ -758,7 +758,9 @@ def prepare_with_model(args, call):
     if clarification := missing_decision(request):
         decide(out, "evaluate", 1, "needs_input", reason=clarification, policy="assignment-preflight/v1")
         raise Stop("needs_input", clarification)
-    assignment = call("evaluate-01", SKILLS / "evaluate/v2/SKILL.md", request, ASSIGNMENT, 850)
+    web = getattr(args, "web", False)
+    assignment = call("evaluate-01", SKILLS / "evaluate" / ("web.md" if web else "v2/SKILL.md"),
+                      request, ASSIGNMENT, 850)
     if assignment["clarification"]:
         decide(out, "evaluate", 1, "needs_input", reason=assignment["clarification"])
         raise Stop("needs_input", assignment["clarification"])
@@ -770,7 +772,6 @@ def prepare_with_model(args, call):
     index(assignment["requirements"])
     save(out / "research-assignment.json", assignment)
     decide(out, "evaluate", 1, "accepted", artifact_sha256=digest(assignment))
-    web = getattr(args, "web", False)
     if not web and any((out / "retrieval").glob("r*-*.json")):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
@@ -801,7 +802,7 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
         "BRIEFGEN_REVIEW_SKILL", "v2" if skill_version not in {"v1", "v2"} else skill_version)
     if reviewer_version not in {"v1", "v2", "v3", "v4"}:
         raise ValueError("unknown brief reviewer version")
-    reviewer = SKILLS / "synthesize" / reviewer_version / "review.md"
+    reviewer = SKILLS / "synthesize/web-review.md" if web else SKILLS / "synthesize" / reviewer_version / "review.md"
     prior = None
     for revision in ((1, 2) if web else (1, 2, 3)):
         if revision > 1 and (ledger := os.getenv("BRIEFGEN_REPAIR_LEDGER")):
@@ -887,8 +888,12 @@ def synthesize(out, call, request, assignment, evidence_for_revision, feedback=(
                              "correction": "Correct the reference, prerequisite or exact derivation.", "evidence_ids": []})
         review_packet = {**packet, "findings_to_resolve": [], "candidate": content}
         try:
-            review = call(f"review-brief-{revision:02d}", reviewer, review_packet,
-                          CONCISE_CRITIQUE if reviewer_version in {"v3", "v4"} else CRITIQUE, 1500)
+            schema = CONCISE_CRITIQUE if reviewer_version in {"v3", "v4"} else CRITIQUE
+            if web:
+                schema = obj(decision=choices("accept", "revise"), findings=schema["properties"]["findings"])
+            review = call(f"review-brief-{revision:02d}", reviewer, review_packet, schema, 1500)
+            if web and (review["decision"] == "accept") != (not review["findings"]):
+                raise ValueError("brief review decision contradicts its findings")
             feedback.extend(review["findings"])
         except ValueError as error:
             decide(out, "synthesize", revision, "withheld", artifact_sha256=digest(brief), reason=str(error))

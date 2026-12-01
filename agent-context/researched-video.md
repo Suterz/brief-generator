@@ -1,5 +1,22 @@
 # Researched video
 
+## 2026-12-01 — First unseeded briefs; tighten the authority and review handoff
+
+- First pin, three terminal trials, zero bundles handed to storytelling.
+  NOAA and FIDE were opened successfully; ShareAlike stopped at explanatory
+  material without obtaining the legal code. The first wind-barb review
+  had earlier crashed on `040` in a real source; that parser bug was fixed
+  without regenerating the first draft.
+- All three terminal reviews described correct features as findings.
+  Independent reading also identified real defects: the wind-barb rewrite
+  lost its executable calculation and changed case; the chess version
+  confused a board-position consequence with an absent requirement; the
+  ShareAlike explanation needed the actual 4.0 license terms.
+- New qualification pin: seek the text of a named standard/version,
+  keep verified calculations across revisions, and require a coherent
+  accept/revise decision with concrete defects. Original receipts stay
+  unchanged; no 30-request sweep has been started.
+
 ## 2026-12-01 — Stage a bounded public-web browser
 
 - Baseline: 25/30 jobs had zero eligible leads before selection; all nine

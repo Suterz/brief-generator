@@ -18,3 +18,8 @@ Do not put units or variable names in the expression. Qualitative
 explanations can leave derivations empty. Include only visual relationships
 necessary for understanding. Fix concrete feedback without adding
 unsupported details.
+
+Keep a valid derivation on revision unless its actual inputs changed.
+If a display encodes already-rounded values, decode the encoded values
+without rounding the sum again. Derive consequences of sourced rules
+without claiming that every consequence must also be stated explicitly.
