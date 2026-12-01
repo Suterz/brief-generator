@@ -1,5 +1,6 @@
 """A durable content-repair budget shared by the brief and story workers."""
 from contextlib import closing
+import os
 from pathlib import Path
 import sqlite3
 
@@ -30,7 +31,7 @@ def claim(ledger: Path, stage: str, operation: str, revision: int) -> int | None
         ).fetchone()
         if row is None:
             used, = connection.execute("SELECT COUNT(*) FROM repairs").fetchone()
-            if used < LIMIT:
+            if used < int(os.getenv("BRIEFGEN_REPAIR_LIMIT", str(LIMIT))):
                 cursor = connection.execute(
                     "INSERT INTO repairs (stage, operation, revision) VALUES (?, ?, ?)",
                     (stage, operation, revision),

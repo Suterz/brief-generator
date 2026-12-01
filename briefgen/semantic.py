@@ -1,0 +1,191 @@
+"""Web brief writing, review and targeted repair. Models own semantic decisions."""
+from copy import deepcopy
+import os
+from pathlib import Path
+import shutil
+
+from .browser import research
+from .contracts import BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
+from .repair_budget import claim
+from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
+
+PLAN = obj(action=choices("research", "revise", "reconsider", "clarify", "unsupported"),
+           reason=TEXT, fields=seq(TEXT, 0, 8),
+           witnesses=seq(obj(path=TEXT, quote=TEXT), 0, 8))
+SYNTH = SKILLS / "synthesize"
+
+
+def packet_for(out, request, assignment, pack):
+    notes = []
+    for path in sorted(out.glob("support-*.json")):
+        notes.extend(read(path)["support_notes"])
+    return {"request": request, "requirements": assignment["requirements"],
+            "passages": pack["passages"], "sources": pack["sources"],
+            "support_notes": notes[-16:],
+            "unmapped": sorted({r["id"] for r in assignment["requirements"]} -
+                               {key for row in pack["passages"] for key in row["requirements"]})}
+
+
+def make_brief(request, pack, content, revision):
+    return {"schema_version": "ContentBrief/1", "request_sha256": digest(request),
+            "evidence_sha256": digest(pack), "revision": revision, "content": content}
+
+
+def review(out, call, packet, brief, label):
+    candidate = brief["content"]
+    ids = [row["id"] for row in candidate["facts"]]
+    passage_ids = [row["id"] for row in packet["passages"]]
+    schema = obj(decision=choices("accept", "revise"),
+                 assessments=seq(obj(fact_id=choices(*ids),
+                                     status=choices("supported", "partial", "contradicted", "missing"),
+                                     spans=seq(choices(*passage_ids)), reasoning=TEXT), 1, 14),
+                 findings=CONCISE_CRITIQUE["properties"]["findings"])
+    result = call(f"web-review-{label}", SYNTH / "semantic-review.md",
+                  {**packet, "candidate": candidate}, schema, 2200)
+    reviewed_ids = [item["fact_id"] for item in result["assessments"]]
+    complete = sorted(reviewed_ids) == sorted(ids)
+    supported = all(item["status"] == "supported" for item in result["assessments"])
+    if not complete or (result["decision"] == "accept") != (supported and not result["findings"]):
+        raise Stop("infrastructure_error", "review protocol: inconsistent decision or incomplete fact assessments")
+    if result["decision"] == "revise" and not result["findings"]:
+        raise Stop("infrastructure_error", "review protocol: revision without a concrete finding")
+    save(out / f"web-verdict-{label}.json", {"brief_sha256": digest(brief), **result})
+    return result["findings"]
+
+
+def field(content, path):
+    """Resolve a model-selected JSON pointer, with its exact field schema."""
+    if not path.startswith("/") or "~" in path:
+        raise ValueError("repair paths must point inside the content")
+    keys = path[1:].split("/")
+    node, schema = content, BODY
+    parent, key = None, None
+    for part in keys:
+        parent = node
+        if isinstance(node, list) and part.isascii() and part.isdecimal() and len(part) < 4:
+            key = int(part)
+            if key >= len(node):
+                raise ValueError(f"unknown patch path: {path}")
+            schema = schema["items"]
+        elif isinstance(node, dict) and part in node and part in schema.get("properties", {}):
+            key, schema = part, schema["properties"][part]
+        else:
+            raise ValueError(f"unknown patch path: {path}")
+        node = parent[key]
+    return parent, key, schema
+
+
+def patch_content(call, content, packet, plan, feedback, attempt):
+    replacement = deepcopy(content)
+    pointers = plan["fields"]
+    if not pointers or len(pointers) != len(set(pointers)) or any(
+            second.startswith(first + "/") for first in pointers for second in pointers):
+        raise ValueError("repair must name distinct non-overlapping fields")
+    updates = {pointer: field(replacement, pointer) for pointer in pointers}
+    changes = call(f"web-patch-{attempt:02}", SYNTH / "semantic-patch.md",
+                   {**packet, "previous_content": content, "repair_plan": plan, "findings": feedback},
+                   obj(**{path: item[2] for path, item in updates.items()}), 1900)
+    for pointer, (node, key, _) in updates.items():
+        node[key] = changes[pointer]
+    return replacement
+
+
+def bundle_for(request, assignment, pack, brief):
+    return {"schema_version": "BriefBundle/1", "workflow": "semantic-web-v1", "request": request,
+            "assignment": assignment, "evidence": pack, "brief": brief}
+
+
+def run(out, call, request, assignment, feedback, *, previous=None):
+    ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
+    if previous:
+        pack, brief = previous["evidence"], previous["brief"]
+        revision = brief["revision"]
+        research_revision = max(int(path.name.split("-")[0][1:]) for path in (out / "retrieval").glob("r*-*.json"))
+    else:
+        research_revision = revision = 1
+        pack = research(out, call, request, assignment, research_revision, feedback)
+        packet = packet_for(out, request, assignment, pack)
+        content = call("synthesize-01", SYNTH / "web.md", packet, numbered_content_schema(packet), 3100)
+        brief = make_brief(request, pack, numbered_content(content, mechanical_only=True), 1)
+
+    passed = False
+    for attempt in range(1, int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3")) + 3):
+        packet = packet_for(out, request, assignment, pack)
+        label = f"{attempt:02}"
+        save(out / f"content-brief-{label}.json", brief)
+        if not (previous and attempt == 1):
+            try:
+                check_brief(request, pack, brief, mechanical_only=True)
+            except ValueError as error:
+                feedback = [{"kind": "mechanical", "observation": str(error)}]
+            else:
+                feedback = review(out, call, packet, brief, label)
+                if not feedback:
+                    passed = True
+                    break
+        plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
+                    {**packet, "rejected_brief": brief, "findings": feedback}, PLAN, 850)
+        action = plan["action"]
+        save(out / f"repair-route-{label}.json", {"rejected_brief_sha256": digest(brief), "findings": feedback, **plan})
+        if action == "clarify":
+            raise Stop("caller_input_required", plan["reason"])
+        if action == "unsupported":
+            raise Stop("unsupported_after_research", plan["reason"])
+        if not claim(ledger, str(out.resolve()), action, attempt):
+            raise Stop("resource_limit_reached", "shared content repair limit")
+        if action == "reconsider":
+            if not plan["witnesses"] or any(
+                    not witness["quote"].strip() or witness["quote"] not in
+                    field_text(brief["content"], witness["path"]) for witness in plan["witnesses"]):
+                raise Stop("infrastructure_error", "reconsideration did not bind an exact brief span")
+            save(out / "reconsideration.json", {"bundle_sha256": digest(
+                bundle_for(request, assignment, pack, brief)), "findings": feedback, **plan})
+            feedback = review(out, call, packet, brief, f"{label}-reconsidered")
+            if not feedback:
+                passed = True
+                break
+            continue
+        if action == "research":
+            research_revision += 1
+            pack = research(out, call, request, assignment, research_revision,
+                            [*feedback, {"model_research_gap": plan["reason"]}], prior=pack)
+            packet = packet_for(out, request, assignment, pack)
+        if plan["fields"]:
+            content = patch_content(call, brief["content"], packet, plan, feedback, attempt)
+        else:
+            content = brief["content"]
+        if content == brief["content"] and digest(pack) == brief["evidence_sha256"]:
+            raise Stop("repeated_failure_without_progress", "repair returned identical content and evidence")
+        revision += 1
+        brief = make_brief(request, pack, content, revision)
+    if not passed:
+        raise Stop("resource_limit_reached", "review attempt limit before acceptance")
+    verify_snapshots(pack, out / "retrieval")
+    readable_brief(out, request, pack, brief["content"])
+    return bundle_for(request, assignment, pack, brief)
+
+
+def field_text(content, path):
+    node, key, _ = field(content, path)
+    value = node[key]
+    if not isinstance(value, str):
+        raise ValueError("reconsideration must specify a textual field")
+    return value
+
+
+def respond_to_intake(args, call, incoming):
+    previous = read(args.prior_run / "bundle.json")
+    terminal = read(args.prior_run / "terminal.json")
+    rejection = read(args.rejection)
+    binding = digest(previous)
+    if (terminal["status"] != "accepted" or terminal["bundle_sha256"] != binding
+            or terminal["request_sha256"] != digest(incoming) or rejection["bundle_sha256"] != binding
+            or rejection["status"] != "brief_repair_required" or not rejection.get("findings")):
+        raise ValueError("intake rejection does not bind to the exact accepted brief and request")
+    verify_snapshots(previous["evidence"], args.prior_run / "retrieval")
+    shutil.copytree(args.prior_run / "retrieval", args.out / "retrieval", dirs_exist_ok=True)
+    for path in args.prior_run.glob("support-*.json"):
+        shutil.copyfile(path, args.out / path.name)
+    save(args.out / "rejected-bundle.json", previous)
+    save(args.out / "rejected-intake.json", rejection)
+    return run(args.out, call, previous["request"], previous["assignment"], rejection["findings"], previous=previous)

@@ -10,14 +10,20 @@ rule text from its issuing body before finishing. An explanatory wiki
 or a summary can lead to it but is not a substitute for the rule and
 its conditions.
 
-Return one JSON action. `search` takes query words; `open` takes a hit ID
-like h1; `find` takes d1:literal words; `read` takes d1.3; `links` takes
-d1:keyword (or d1 for external links). The browser shows the section and
-its neighbors. With any action, `keep` lists viewed section IDs, e.g.
-["d1.3","d1.4"], that directly support the answer. Keep the necessary
+Return one JSON action. `search` takes query words; `results` takes a
+result offset; `open` takes a hit ID. An opened document has an ID such
+as d1-1. `index` takes d1-1:offset, `find` d1-1:literal words, `read`
+d1-1.3, and `links` d1-1:keyword or d1-1:offset. With any action `keep`
+records viewed section IDs, the requirement IDs each section supports,
+one specific claim and why the section supports it. `open_gaps` lists
+unresolved evidence questions. Do not treat proof of one requirement as
+proof of another. Keep the necessary
 conditions, exceptions, units and results together. A heading or
 snippets are not evidence. Use `finish` once the source sections support
-the decisive explanation and an example. Do not keep irrelevant text
+the decisive explanation and an example; use `unsupported` only with a
+reason grounded in the attempted research, or `clarify` for indispensable
+private information. `progress` records what you learned and the next
+distinct action. Do not keep irrelevant text
 or infer a measurement from a demonstration's instructions. If the
 current query or document fails, try a different short query or another
 source. Avoid spending extra steps on background once the answer is sourced.

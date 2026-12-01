@@ -182,6 +182,8 @@ class Article(HTMLParser):
         self.parts = []
         self.link = None
         self.links = []
+        self.headings = []
+        self.heading = None
 
     def handle_starttag(self, tag, attrs):
         if tag in self.hidden:
@@ -190,6 +192,8 @@ class Article(HTMLParser):
             return
         if tag in self.blocks:
             self.parts.append("\n")
+        if tag in {"h1", "h2", "h3", "h4"}:
+            self.heading = (tag, [])
         if tag in {"th", "td"}:
             self.parts.append(" | ")
         if tag == "a":
@@ -205,12 +209,17 @@ class Article(HTMLParser):
         if tag == "a" and self.link:
             self.links.append((self.link[0], " ".join("".join(self.link[1]).split())))
             self.link = None
+        if self.heading and self.heading[0] == tag:
+            self.headings.append(" ".join("".join(self.heading[1]).split()))
+            self.heading = None
 
     def handle_data(self, data):
         if not self.skip:
             self.parts.append(re.sub(r"\s+", " ", data))
             if self.link:
                 self.link[1].append(data)
+            if self.heading:
+                self.heading[1].append(data)
 
 
 def open_page(url, store):
@@ -219,6 +228,7 @@ def open_page(url, store):
         return response
     raw = response["data"]
     links = {}
+    titles = []
     if response["mime"] == "application/pdf":
         try:
             text = subprocess.run(["pdftotext", "-f", "1", "-l", "32", "-layout", "-", "-"],
@@ -234,6 +244,7 @@ def open_page(url, store):
             parser = Article()
             parser.feed(text)
             text = "".join(parser.parts)
+            titles = parser.headings
             for href, label in parser.links:
                 try:
                     link = public_url(urljoin(response["page"], href))
@@ -241,14 +252,25 @@ def open_page(url, store):
                         links.setdefault(link, label[:150])
                 except ValueError:
                     continue
-    text = "\n".join(line.strip() for line in text.splitlines() if line.strip())[:350000]
-    if len(text.split()) < 25:
+    text = "\n".join(line.strip() for line in text.splitlines() if line.strip())
+    truncation = {"characters_available": len(text), "character_limit": 350000,
+                  "pdf_pages_read_limit": 32 if response["mime"] == "application/pdf" else None}
+    text = text[:350000]
+    if not text:
         return {"error": "no readable article text", "page": response["page"]}
     digest = sha256(raw).hexdigest()
     (store / f"{digest}.raw").write_bytes(raw)
+    headings = []
+    cursor = 0
+    for title in titles:
+        match = re.search(r"(?m)^" + re.escape(title) + r"$", text[cursor:]) if title else None
+        if match:
+            headings.append({"start": cursor + match.start(), "text": title})
+            cursor += match.end()
     return {"page": response["page"], "text": text, "sha256": digest,
             "publisher": urlsplit(response["page"]).hostname, "links": links,
-            "retrieved": datetime.now(timezone.utc).date().isoformat()}
+            "retrieved": datetime.now(timezone.utc).date().isoformat(), "truncation": truncation,
+            "headings": headings}
 
 
 def sections(text, size=1650):

@@ -1,5 +1,6 @@
 """Bounded search, reading and citation loop adapted from Open Deep Research."""
 from hashlib import sha256
+import os
 from pathlib import Path
 import re
 
@@ -8,28 +9,43 @@ from .web import open_page, search, sections
 
 SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
 STRING = {"type": "string", "maxLength": 240}
-ACTION = obj(action=choices("search", "open", "find", "read", "links", "finish"),
-             value=STRING, keep=seq(STRING, 0, 3))
+KEEP = obj(section=STRING, requirements=seq(STRING, 1, 7), claim=STRING, rationale=STRING)
+ACTION = obj(action=choices("search", "results", "open", "find", "read", "index", "links", "progress",
+                           "finish", "unsupported", "clarify"),
+             value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
 
 
-def research(out, call, request, assignment, revision, feedback):
+def research(out, call, request, assignment, revision, feedback, prior=None):
+    from .workflow import Stop
+
     store = out / "retrieval"
     store.mkdir(exist_ok=True)
     hits, docs, seen_sections, queries, attempted = {}, {}, {}, set(), set()
-    sources, evidence = {}, []
+    sources = {row["id"]: row for row in prior["sources"]} if prior else {}
+    evidence = [{**row, "requirements": list(row["requirements"])} for row in prior["passages"]] if prior else []
+    support = []
+    limits = {"searches": int(os.getenv("BRIEFGEN_SEARCH_LIMIT", "6")),
+              "opens": int(os.getenv("BRIEFGEN_OPEN_LIMIT", "8")),
+              "steps": int(os.getenv("BRIEFGEN_BROWSE_LIMIT", "14"))}
+    required = {row["id"] for row in assignment["requirements"]}
     events = 0
+    cached = {}
 
     def transaction(action, value, run):
         nonlocal events
+        if (action, value) in cached:
+            return cached[action, value]
         events += 1
         path = store / f"r{revision}-{events:02}.json"
         if path.exists():
             saved = read(path)
             if (saved["action"], saved["input"]) != (action, value):
                 raise ValueError("research checkpoint action changed")
-            return saved["result"]
-        result = run()
-        save(path, {"action": action, "input": value, "result": result})
+            result = saved["result"]
+        else:
+            result = run()
+            save(path, {"action": action, "input": value, "result": result})
+        cached[action, value] = result
         return result
 
     def leads(rows):
@@ -43,17 +59,20 @@ def research(out, call, request, assignment, revision, feedback):
 
     def find_hits(query):
         key = " ".join(query.casefold().split())
-        if not key or key in queries or len(queries) == 5 or len(query) > 180:
+        if not key or key in queries or len(query) > 180:
             return {"error": "use a different short public query, or open an existing hit"}
+        if len(queries) >= limits["searches"]:
+            raise Stop("resource_limit_reached", "search limit")
         queries.add(key)
         result = transaction("web-search", query, lambda: search(query, "web"))
         primary = result["provider"]
         if not result.get("admitted"):
             result = transaction("web-wiki", query, lambda: search(query, "wiki"))
+        added = leads(result.get("admitted", []))
         return {"query": query, "primary": primary, "provider": result["provider"],
-                "error": result.get("error"), "new_hits": leads(result.get("admitted", [])[:8])}
-
-    keywords = set(re.findall(r"[a-z]{4,}", request["question"].casefold() + " " + request["objective"].casefold()))
+                "error": result.get("error"), "new_hits": added[:8],
+                "additional_hits": max(0, len(added)-8),
+                "provider_page": "one provider response; use a different query for additional results"}
 
     def view(doc_id, number):
         page, spans = docs[doc_id]
@@ -70,58 +89,93 @@ def research(out, call, request, assignment, revision, feedback):
 
     def open_hit(value):
         hit = next((row for row in hits.values() if row["id"] == value), None)
-        if not hit or value in attempted or len(attempted) >= 7:
-            return {"error": "open an unused hit ID (maximum seven opens)"}
+        if not hit or value in attempted:
+            return {"error": "open an unused hit ID or read an existing document"}
+        if len(attempted) >= limits["opens"]:
+            raise Stop("resource_limit_reached", "document open limit")
         attempted.add(value)
         page = transaction("document", hit["url"], lambda: open_page(hit["url"], store))
         if "error" in page:
             return page
-        doc_id = f"d{len(docs) + 1}"
+        doc_id = f"d{revision}-{len(docs) + 1}"
         spans = list(sections(page["text"]))
         docs[doc_id] = page, spans
-        number = max(range(len(spans)), key=lambda i: len(keywords & set(
-            re.findall(r"[a-z]{4,}", page["text"][slice(*spans[i])].casefold())))) + 1
-        return {"document": doc_id, **view(doc_id, number)}
+        if len(spans) <= 2:
+            return {"document": doc_id, "truncation": page.get("truncation"), **view(doc_id, 1)}
+        return document_index(doc_id, 0)
+
+    def document_index(doc_id, offset):
+        page, spans = docs[doc_id]
+        return {"document": doc_id, "url": page["page"], "count": len(spans), "truncation": page.get("truncation"),
+                "sections": [{"id": f"{doc_id}.{i+1}", "preview": page["text"][a:b].strip()[:110],
+                              "start": a, "end": b, "headings": [h["text"] for h in page.get("headings", [])
+                                                                if a <= h["start"] < b]}
+                             for i, (a, b) in enumerate(spans[offset:offset+20], offset)],
+                "next_offset": offset+20 if offset+20 < len(spans) else None}
 
     def choose(action, value):
         if action == "search":
             return find_hits(value)
         if action == "open":
             return open_hit(value)
-        doc_id, _, query = value.partition(":" if action != "read" else ".")
+        if action == "results":
+            offset = int(value) if value.isdecimal() and len(value) <= 5 else 0
+            return {"hits": list(hits.values())[offset:offset+8], "next_offset": offset+8
+                    if offset+8 < len(hits) else None}
+        doc_id, _, query = value.partition("." if action == "read" else ":")
         if doc_id not in docs:
             return {"error": "use an opened document ID"}
         page, spans = docs[doc_id]
         if action == "read" and query.isdecimal() and len(query) <= 6:
             return view(doc_id, int(query))
+        if action == "index":
+            return document_index(doc_id, int(query) if query.isdecimal() and len(query) <= 5 else 0)
         if action == "find" and query.strip():
-            term = query.strip().casefold()
-            matches = [i + 1 for i, (a, b) in enumerate(spans) if term in page["text"][a:b].casefold()]
+            hits_at = [hit.start() for hit in re.finditer(re.escape(query.strip()), page["text"], re.I)]
+            matches = [i + 1 for i, (a, b) in enumerate(spans) if any(a <= h < b for h in hits_at)]
             return {"matches": matches[:15], **(view(doc_id, matches[0]) if matches else {})}
         if action == "links":
             term = query.casefold()
+            offset = int(query) if query.isdecimal() and len(query) <= 5 else 0
             rows = [{"url": url, "title": title, "snippet": f"linked from {page['page']}"}
-                    for url, title in page["links"].items() if term in (title + " " + url).casefold()
-                    and (query or url.split("/")[2] != page["page"].split("/")[2])]
-            return {"new_hits": leads(rows[:12])}
+                    for url, title in page["links"].items() if offset or term in (title + " " + url).casefold()]
+            leads(rows[offset:offset+12])
+            return {"links": [hits[row["url"]] for row in rows[offset:offset+12]],
+                    "next_offset": offset+12 if offset+12 < len(rows) and (not query or offset) else None}
         return {"error": "use read d1.3, find d1:literal words, or links d1:keyword"}
 
     observation = find_hits(assignment["searches"][0])
-    history = []
-    for step in range(1, 15):
+    history, repeated = [], set()
+    for step in range(1, limits["steps"] + 1):
         packet = {"question": request["question"], "objective": request["objective"], "audience": request["audience"],
                   "scope": request["scope"], "requirements": assignment["requirements"], "feedback": list(feedback),
-                  "remaining": {"searches": 5-len(queries), "opens": 7-len(attempted), "steps": 15-step},
+                  "remaining": {"searches": limits["searches"]-len(queries), "opens": limits["opens"]-len(attempted),
+                                "steps": limits["steps"]+1-step},
                   "prior_actions": history, "recent_observation": observation,
-                  "unused_hits": [row for row in hits.values() if row["id"] not in attempted][-18:],
+                  "unused_hits": [row for row in hits.values() if row["id"] not in attempted][-8:],
                   "opened": {key: page["page"] for key, (page, _) in docs.items()},
-                  "kept_sections": [row["id"] for row in evidence]}
-        plan = call(f"browse-{revision:02}-{step:02}", SKILL, packet, ACTION, 380)
-        for label in dict.fromkeys(plan["keep"]):
-            if label not in seen_sections or any(row["id"] == label.replace(".", "-") for row in evidence):
+                  "kept_sections": [{"id": row["id"], "requirements": row["requirements"]} for row in evidence],
+                  "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
+                  "support_notes": support}
+        plan = call(f"browse-{revision:02}-{step:02}", SKILL, packet, ACTION, 700)
+        problems = []
+        new_evidence = False
+        for mark in plan["keep"]:
+            label = mark["section"]
+            if label not in seen_sections or set(mark["requirements"]) - required or not (
+                    mark["claim"].strip() and mark["rationale"].strip()):
+                problems.append(label)
                 continue
-            if len(evidence) == 7:
-                break
+            prior_row = next((row for row in evidence if row["id"] == label.replace(".", "-")), None)
+            if prior_row:
+                additional = sorted(set(mark["requirements"]) - set(prior_row["requirements"]))
+                prior_row["requirements"].extend(additional)
+                if additional:
+                    support.append(mark)
+                    new_evidence = True
+                continue
+            if len(evidence) == 30:
+                raise Stop("resource_limit_reached", "evidence packet span limit")
             doc_id, start, end, quote = seen_sections[label]
             page, _ = docs[doc_id]
             sources.setdefault(doc_id, {"id": doc_id, "url": page["page"], "publisher": page["publisher"],
@@ -129,19 +183,47 @@ def research(out, call, request, assignment, revision, feedback):
                                         "text_sha256": sha256(page["text"].encode()).hexdigest()})
             evidence.append({"id": label.replace(".", "-"), "source_id": doc_id, "quote": quote,
                              "context": page["text"][max(0, start-180):end+180][:3000],
-                             "start": start, "end": end, "requirements": [r["id"] for r in assignment["requirements"]]})
+                             "start": start, "end": end, "requirements": mark["requirements"]})
+            support.append(mark)
+            new_evidence = True
+        if problems:
+            observation = {"error": "keep must name a viewed section, a known requirement and the claim rationale",
+                           "rejected_keeps": problems}
+            continue
+        if plan["action"] == "clarify" and plan["value"].strip():
+            raise Stop("caller_input_required", plan["value"])
+        if plan["action"] == "unsupported" and plan["value"].strip():
+            raise Stop("unsupported_after_research", plan["value"])
         if plan["action"] == "finish":
+            if not evidence or plan["open_gaps"]:
+                observation = {"error": "finish requires evidence and resolution of the model's reported gaps",
+                               "open_gaps": plan["open_gaps"]}
+                continue
             break
+        if plan["action"] == "progress":
+            observation = {"progress": plan["value"], "open_gaps": plan["open_gaps"]}
+            continue
+        key = plan["action"], plan["value"], digest(evidence)
+        if key in repeated and not new_evidence:
+            observation = {"error": "identical action on unchanged evidence; take a distinct action"}
+            if history[-1:] == ["repeat " + str(key[:2])]:
+                raise Stop("repeated_failure_without_progress", observation["error"])
+            history.append("repeat " + str(key[:2]))
+            continue
+        repeated.add(key)
         history.append(f"{plan['action']} {plan['value']}")
         observation = choose(plan["action"], plan["value"])
-    if not evidence:
-        from .workflow import Stop
-
-        raise Stop("insufficient_evidence", "No opened section was retained as relevant evidence.")
+        if step == 8:
+            observation["checkpoint"] = "State what was learned, remaining gaps and next distinct action using progress."
+    else:
+        raise Stop("resource_limit_reached", "browser action limit before an evidenced finish")
     pack = {"schema_version": "EvidencePack/1", "request_sha256": digest(request),
             "assignment_sha256": digest(assignment), "sources": list(sources.values()),
             "passages": evidence, "material": request["material"]}
     validate(EVIDENCE, pack)
     verify_snapshots(pack, store)
     save(out / f"evidence-{revision:02}.json", pack)
+    save(out / f"support-{revision:02}.json", {"support_notes": support, "open_gaps": plan["open_gaps"],
+                                              "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
+                                              "limits": limits, "disposition": plan["action"]})
     return pack

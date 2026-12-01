@@ -21,6 +21,8 @@ def main():
     parser.add_argument("--lease", type=Path, default=home / "ai/storyboard-build/v2/gpu.lock")
     parser.add_argument("--feedback", type=Path)
     parser.add_argument("--repair-handoff", type=Path)
+    parser.add_argument("--rejection", type=Path)
+    parser.add_argument("--prior-run", type=Path)
     parser.add_argument("--text", action="store_true", help="interpret the input file as caller notes")
     parser.add_argument("--web", action="store_true", help="use the staging DeepSeek public-web researcher")
     parser.add_argument("--tandem-root", type=Path,
@@ -33,13 +35,20 @@ def main():
         return
     if args.repair_handoff and args.feedback:
         parser.error("supply either --repair-handoff or --feedback")
+    if bool(args.rejection) != bool(args.prior_run) or (args.rejection and (
+            not args.web or args.feedback or args.repair_handoff)):
+        parser.error("a rejection requires --web and --prior-run, without legacy feedback or repair")
+    if args.web and args.repair_handoff:
+        parser.error("use --rejection for web repairs")
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         terminal = args.out / "terminal.json"
         request_sha = digest(request_input(args.input, args.text))
         handoff = read(args.repair_handoff) if args.repair_handoff else None
-        feedback_sha = digest(read(args.feedback)) if args.feedback else digest(handoff) if handoff else None
+        feedback_sha = (digest({"rejection": read(args.rejection), "prior": read(args.prior_run / "bundle.json")})
+                        if args.rejection else digest(read(args.feedback)) if args.feedback else
+                        digest(handoff) if handoff else None)
         if terminal.exists():
             saved = read(terminal)
             if (saved["request_sha256"] != request_sha or saved.get("feedback_sha256") != feedback_sha
@@ -61,8 +70,12 @@ def main():
             result = {"status": "accepted", "bundle_sha256": digest(bundle)}
         except Stop as error:
             result = {"status": error.status, "reason": str(error)}
-        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
-            result = {"status": "withheld", "reason": str(error)}
+        except (OSError, RuntimeError, ValueError, KeyError, ArithmeticError, subprocess.SubprocessError) as error:
+            status = "withheld"
+            if args.web:
+                status = "resource_limit_reached" if "exhausted its token budget" in str(error) or (
+                    "exceeds the available context" in str(error)) else "infrastructure_error"
+            result = {"status": status, "reason": str(error)}
         save(terminal, {**result, "request_sha256": request_sha, "feedback_sha256": feedback_sha,
                         **({"web": True} if args.web else {})})
         print(terminal.read_text(), end="")

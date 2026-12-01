@@ -1,0 +1,15 @@
+# Decide how to respond to an objection to the exact brief
+
+Read the objection and the cited brief, not a reconstruction of it.
+Choose research for missing public evidence; state the exact missing
+condition and list affected fields. Choose revise for sufficient evidence
+and incorrect or incomplete wording; list only the fields needing repair.
+Fields are JSON pointers relative to content (for example /steps/0/explanation,
+/example or /facts/1/proposition). Do not include both a parent and child.
+
+Reconsider when the brief already contains the required reasoning: return
+one or more textual JSON pointers and exact quotes, and explain why the
+objection is wrong. Do not use reconsideration to dismiss other real defects.
+Choose clarify only for indispensable private information and ask one
+specific question. Choose unsupported only for an evidenced reason after
+research, never because of a limit. Keep unaffected fields unchanged.

@@ -1,5 +1,18 @@
 # Researched video
 
+## 2026-12-01 — Model-owned evidence and exact storyteller return
+
+- All three archived `R1` assignments replayed with opaque IDs and no
+  inference. The original malformed-response terminals remain unchanged.
+- The staging reader no longer chooses an initial passage by keyword
+  overlap. The model navigates ordered spans and supplies support and
+  rationale for each requirement; the writer receives complete retained
+  text and source identities. DuckDuckGo/NOAA and the `040°` fix remain.
+- The web job binds review and intake to artifact hashes and responds to
+  a real objection through the same tandem profile. Revisions replace
+  only explicit fields; one durable ledger covers the handoff. A fresh
+  live qualification is required before opening the frozen cohort.
+
 ## 2026-12-01 — First unseeded briefs; tighten the authority and review handoff
 
 - First pin, three terminal trials, zero bundles handed to storytelling.

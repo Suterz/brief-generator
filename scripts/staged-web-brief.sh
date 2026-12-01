@@ -14,10 +14,5 @@ out=$(realpath -m -- "$2")
 options=()
 if [ "$#" = 3 ]; then options+=(--text); fi
 cd "$here"
-export PYTHONPATH="$here" PYTHONDONTWRITEBYTECODE=1 RESEARCHED_INTAKE_SKILL=v5
-"$python" -B -m briefgen prepare "$input" --out "$out" --web --tandem-root "$lab" "${options[@]}"
-if ! "$python" -B -c 'import json, sys; sys.exit(json.load(open(sys.argv[1]))["status"] != "accepted")' \
-    "$out/terminal.json"; then
-    exit 0
-fi
-"$python" -B "$story/storygen.py" brief-intake "$out/bundle.json" --model mistral-small --out "$out/intake"
+export PYTHONPATH="$here" PYTHONDONTWRITEBYTECODE=1 RESEARCHED_INTAKE_SKILL=v6
+exec "$python" -B "$here/scripts/staged_web_job.py" "$input" "$out" "$lab" "$story" "${options[@]}"

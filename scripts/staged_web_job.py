@@ -1,0 +1,111 @@
+"""Coordinate the brief and storyteller processes through the shared intake gate."""
+from argparse import ArgumentParser
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+from briefgen.contracts import digest, read, request_input, save
+
+
+def process(command, path, env, timeout):
+    if path.exists():
+        return read(path)
+    try:
+        completed = subprocess.run([sys.executable, "-B", *map(str, command)], env=env, check=False, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"status": "resource_limit_reached", "reason": "stage wall-clock limit"}
+    if completed.returncode or not path.is_file():
+        return {"status": "infrastructure_error", "reason": f"missing terminal receipt (exit {completed.returncode})"}
+    return read(path)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    for word in ("input", "out", "lab", "story"):
+        parser.add_argument(word, type=Path)
+    parser.add_argument("--text", action="store_true")
+    args = parser.parse_args()
+    out = args.out
+    out.mkdir(parents=True, exist_ok=True)
+    with (out / ".job-lock").open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        run(args)
+
+
+def run(args):
+    out = args.out
+    request_hash = digest(request_input(args.input, args.text))
+    budget = int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3"))
+    timeout = int(os.getenv("BRIEFGEN_STAGE_TIMEOUT", "2400"))
+    config = {"request_sha256": request_hash, "repair_limit": budget, "stage_timeout": timeout,
+              "story": str(args.story.resolve()), "lab": str(args.lab.resolve()),
+              "provider": "brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo-lite",
+              "browse_limits": {name: os.getenv(f"BRIEFGEN_{name.upper()}_LIMIT", default)
+                                for name, default in (("search", "6"), ("open", "8"), ("browse", "14"))}}
+    for name, repo in (("brief", Path(__file__).resolve().parents[1]), ("story", args.story)):
+        config[f"{name}_commit"] = subprocess.check_output(
+            ["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
+    pin = out / "job-configuration.json"
+    if pin.exists() and read(pin) != config:
+        raise SystemExit("staged job configuration changed; use a new run directory")
+    save(pin, config)
+    elapsed = out / "elapsed.json"
+    initial = read(elapsed)["seconds"] if elapsed.exists() else 0
+    started = time.monotonic()
+    env = {**os.environ, "BRIEFGEN_REPAIR_LEDGER": str(out / "repair-ledger.sqlite3")}
+    base = ["-m", "briefgen", "prepare", args.input, "--web", "--tandem-root", args.lab]
+    if args.text:
+        base += ["--text"]
+    stages = []
+    seen = set()
+    previous = None
+    for index in range(budget + 2):
+        stage = out if not index else out / f"handoff-{index:02}"
+        command = [*base, "--out", stage]
+        if previous:
+            command += ["--prior-run", previous, "--rejection", previous / "intake/intake-outcome.json"]
+        terminal = process(command, stage / "terminal.json", env, timeout)
+        stages.append({"stage": str(stage), "brief": terminal})
+        if terminal["status"] != "accepted":
+            result = terminal
+            break
+        bundle = stage / "bundle.json"
+        if (not bundle.is_file() or digest(read(bundle)) != terminal["bundle_sha256"]
+                or terminal["request_sha256"] != request_hash):
+            result = {"status": "infrastructure_error", "reason": "brief receipt does not bind bundle and request"}
+            break
+        intake_dir = stage / "intake"
+        intake = process([args.story / "storygen.py", "brief-intake", bundle,
+                          "--model", "mistral-small", "--out", intake_dir],
+                         intake_dir / "intake-outcome.json", env, timeout)
+        stages[-1]["intake"] = intake
+        if (intake["status"] in {"accepted", "brief_repair_required"}
+                and intake.get("bundle_sha256") != terminal["bundle_sha256"]):
+            result = {"status": "infrastructure_error", "reason": "storyteller receipt does not bind bundle"}
+            break
+        if intake["status"] != "brief_repair_required":
+            result = intake
+            break
+        key = (intake["bundle_sha256"], digest(intake["findings"]))
+        if key in seen:
+            result = {"status": "repeated_failure_without_progress", "reason": "identical intake objection and bundle"}
+            break
+        seen.add(key)
+        previous = stage
+    else:
+        result = {"status": "resource_limit_reached", "reason": "handoff stage limit"}
+    seconds = round(initial + time.monotonic() - started, 2)
+    save(elapsed, {"seconds": seconds})
+    outcome = {**result, "final_stage": str(stage), "stages": stages, "elapsed_seconds": seconds,
+               "brief_model_calls": sum(len(list(Path(s["stage"]).glob("*.response.json"))) for s in stages),
+               "intake_model_calls": sum(len(list((Path(s["stage"]) / "intake").glob("*.response.json"))) for s in stages)}
+    save(out / "job-outcome.json", outcome)
+    print(json.dumps(outcome, ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()

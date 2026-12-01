@@ -112,8 +112,12 @@ class Calls:
             if receipt["call"] != meta:
                 raise ValueError(f"{name}: checkpoint inputs changed")
             return validate(schema, receipt["output"])
-        save(path.with_suffix(".input.json"), {"call": meta, "packet": packet, "schema": schema})
+        input_path = path.with_suffix(".input.json")
+        payload = {"call": meta, "packet": packet, "schema": schema}
         raw_path = path.with_suffix(".response.json")
+        if raw_path.exists() and (not input_path.exists() or read(input_path) != payload):
+            raise ValueError(f"{name}: raw checkpoint inputs changed")
+        save(input_path, payload)
         if not raw_path.exists():
             if self.endpoint:
                 with request(self.endpoint + "/v1/chat/completions", canonical(request_data), 900) as response:

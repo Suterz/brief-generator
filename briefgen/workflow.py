@@ -273,7 +273,7 @@ def numbered_content_schema(packet):
     return schema
 
 
-def numbered_content(content):
+def numbered_content(content, *, mechanical_only=False):
     chain = [content["introduction"], *content["steps"], content["conclusion"]]
     ids = ["intro", *(f"step-{i}" for i in range(1, len(chain)-1)), "conclusion"]
 
@@ -289,7 +289,8 @@ def numbered_content(content):
     for term in content["terms"]:
         literal = re.compile(r"(?<!\w)" + re.escape(term.get("term", "")) + r"(?!\w)", re.I)
         actual = next((step["id"] for step in ordered if term.get("term") and literal.search(step["explanation"])), None)
-        terms.append({**term, "first_step": actual or name(term["first_step"])})
+        terms.append({**term, "first_step": name(term["first_step"]) if mechanical_only
+                     else actual or name(term["first_step"])})
     return {**content, "introduction": ordered[0], "steps": ordered[1:-1], "conclusion": ordered[-1],
             "terms": terms,
             "example": {**content["example"], "steps": [name(n) for n in content["example"]["steps"]]}}
@@ -738,13 +739,18 @@ def prepare_with_model(args, call):
     out.mkdir(parents=True, exist_ok=True)
     raw = args.input.read_text()
     incoming = request_input(args.input, args.text)
+    if getattr(args, "rejection", None):
+        from .semantic import respond_to_intake
+
+        return respond_to_intake(args, call, incoming)
     (out / "original-request.txt").write_text(raw)
     if args.text:
         normalized = call("normalize-request", SKILLS / "evaluate/v2/normalize.md", incoming,
                           obj(clarification={"type": ["string", "null"]}, request=REQUEST), 1300)
         if normalized["clarification"]:
             decide(out, "evaluate", 1, "needs_input", reason=normalized["clarification"])
-            raise Stop("needs_input", normalized["clarification"])
+            raise Stop("caller_input_required" if getattr(args, "web", False) else "needs_input",
+                       normalized["clarification"])
         request = normalized["request"]
     else:
         request = validate(REQUEST, incoming)
@@ -755,16 +761,23 @@ def prepare_with_model(args, call):
     if request_path.exists() and read(request_path) != request:
         raise ValueError("request changed; use a new run directory")
     save(request_path, request)
-    if clarification := missing_decision(request):
+    web = getattr(args, "web", False)
+    if not web and (clarification := missing_decision(request)):
         decide(out, "evaluate", 1, "needs_input", reason=clarification, policy="assignment-preflight/v1")
         raise Stop("needs_input", clarification)
-    web = getattr(args, "web", False)
+    schema = ASSIGNMENT if not web else obj(
+        clarification={"type": ["string", "null"]},
+        requirements=seq(obj(question=TEXT), 0, 7), searches=seq(TEXT, 0, 5))
     assignment = call("evaluate-01", SKILLS / "evaluate" / ("web.md" if web else "v2/SKILL.md"),
-                      request, ASSIGNMENT, 850)
+                      request, schema, 850)
     if assignment["clarification"]:
         decide(out, "evaluate", 1, "needs_input", reason=assignment["clarification"])
-        raise Stop("needs_input", assignment["clarification"])
-    if os.getenv("BRIEFGEN_PROTECT_ASSIGNMENT_SCOPE") == "1":
+        raise Stop("caller_input_required" if web else "needs_input", assignment["clarification"])
+    if web:
+        from .protocol import assignment_with_ids
+
+        assignment = assignment_with_ids(assignment)
+    elif os.getenv("BRIEFGEN_PROTECT_ASSIGNMENT_SCOPE") == "1":
         adjusted = remove_invented_exclusions(request, assignment)
         if adjusted != assignment:
             save(out / "assignment-scope-decision.json", {"before": assignment, "after": adjusted})
@@ -776,11 +789,9 @@ def prepare_with_model(args, call):
         confirm_live(out)
     feedback = read(args.feedback) if args.feedback else []
     if web:
-        from .browser import research as browse
+        from .semantic import run
 
-        return synthesize(out, call, request, assignment,
-                          lambda revision, findings: browse(out, call, request, assignment, revision, findings),
-                          feedback, web=True)
+        return run(out, call, request, assignment, feedback)
     return synthesize(out, call, request, assignment,
                       lambda revision, findings: research(out, call, request, assignment, revision, findings),
                       feedback)

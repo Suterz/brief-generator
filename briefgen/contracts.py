@@ -251,7 +251,7 @@ def verify_prose_measurements(content, facts, origins, calculations, *, role_che
             raise ValueError(f"{section.get('id', 'exercise')}: unsupported ratio in the explanatory text")
 
 
-def check_brief(request, pack, brief, *, role_check=False):
+def check_brief(request, pack, brief, *, role_check=False, mechanical_only=False):
     from fractions import Fraction
 
     validate(REQUEST, request)
@@ -298,6 +298,8 @@ def check_brief(request, pack, brief, *, role_check=False):
         for computation in stated_percentages(row["proposition"]):
             if not computation["valid"]:
                 raise ValueError(f"{row['id']}: displayed arithmetic would be false: {computation['text']}")
+        if mechanical_only:
+            continue
         try:
             cite_measured_values(row["proposition"],
                                 [origins[entry] for entry in row["evidence_ids"] if entry in origins],
@@ -311,6 +313,11 @@ def check_brief(request, pack, brief, *, role_check=False):
             raise ValueError("an explanatory step, term, visual, or transfer cites an undefined fact")
     if any(row["first_step"] not in steps for row in content["terms"]):
         raise ValueError("technical term does not name a first-use step")
+    example = content["example"]
+    if set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys():
+        raise ValueError("worked example does not bind to real material and explanatory steps")
+    if mechanical_only:
+        return
     for term in content["terms"]:
         expression = r"\b" + re.escape(term["term"].casefold()) + r"\b"
         first = next((row["id"] for row in ordered
@@ -320,9 +327,6 @@ def check_brief(request, pack, brief, *, role_check=False):
     reject_echoed_transfer(request["question"], content["transfer"]["question"])
     if os.getenv("BRIEFGEN_VERIFY_LITERAL_TRANSFER") == "1":
         check_literal_transfer(content["transfer"]["question"])
-    example = content["example"]
-    if set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys():
-        raise ValueError("worked example does not bind to real material and explanatory steps")
     verify_prose_measurements(content, facts, origins, calculations, role_check=role_check)
     example_text = " ".join(example[key] for key in ("scenario", "assumptions", "result", "limits"))
     cite_measured_values(example_text, [origins[key] for key in example["origin"]],
