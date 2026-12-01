@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-01 — Split the storyteller checks
+
+v8 returned the intact calendar answer because it was not repeated in
+the conclusion. On source-verified saved controls, separate Mistral
+calls caught reversed fact f2, reconstructed the intact answer, and
+identified the missing century condition. Recheck those controls via
+real intake before running fresh jobs. An exact reconsideration without
+an edit is recorded and bounded separately from the three content
+repair tickets.
+
 ## 2026-12-01 — Full context and fact-level intake control
 
 - `ebb8bf8`/`74f8e98`: 0/3 fresh qualifications. Wind synthesis hit

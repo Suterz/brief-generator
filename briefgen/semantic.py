@@ -147,8 +147,6 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             raise Stop("unsupported_after_research", plan["reason"])
         if action == "no_progress":
             raise Stop("repeated_failure_without_progress", plan["reason"])
-        if not claim(ledger, str(out.resolve()), action, attempt):
-            raise Stop("resource_limit_reached", "shared content repair limit")
         if action == "reconsider":
             if not plan["witnesses"] or any(
                     not witness["quote"].strip() or witness["quote"] not in
@@ -162,6 +160,8 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                 passed = True
                 break
             continue
+        if not claim(ledger, str(out.resolve()), action, attempt):
+            raise Stop("resource_limit_reached", "shared content repair limit")
         if action == "research":
             research_revision += 1
             pack = research(out, call, request, assignment, research_revision,

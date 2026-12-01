@@ -14,5 +14,5 @@ out=$(realpath -m -- "$2")
 options=()
 if [ "$#" = 3 ]; then options+=(--text); fi
 cd "$here"
-export PYTHONPATH="$here" PYTHONDONTWRITEBYTECODE=1 RESEARCHED_INTAKE_SKILL=v8
+export PYTHONPATH="$here" PYTHONDONTWRITEBYTECODE=1 RESEARCHED_INTAKE_SKILL=v9
 exec "$python" -B "$here/scripts/staged_web_job.py" "$input" "$out" "$lab" "$story" "${options[@]}"
