@@ -1,20 +1,17 @@
 """Bounded search, reading and citation loop adapted from Open Deep Research."""
 from hashlib import sha256
-import os
 from pathlib import Path
 import re
 
-from .contracts import choices, digest, obj, read, save, seq, validate, EVIDENCE, verify_snapshots
+from .contracts import choices, digest, obj, read, save, seq, validate, WEB_EVIDENCE, verify_snapshots
 from .web import open_page, search, sections
 
 SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
 STRING = {"type": "string", "maxLength": 240}
 KEEP = obj(section=STRING, requirements=seq(STRING, 1, 7), claim=STRING, rationale=STRING)
 ACTION = obj(action=choices("search", "results", "next", "open", "find", "read", "index", "links", "progress",
-                            "finish", "unsupported", "clarify", "no_progress"),
-             value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
-CLOSE = obj(action=choices("write", "limit", "unsupported", "clarify"), reason=STRING,
-            open_gaps=seq(STRING, 0, 7))
+                             "finish_and_write", "unsupported", "clarify", "no_progress"),
+              value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
 
 
 def research(out, call, request, assignment, revision, feedback, prior=None):
@@ -26,9 +23,6 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
     sources = {row["id"]: row for row in prior["sources"]} if prior else {}
     evidence = [{**row, "requirements": list(row["requirements"])} for row in prior["passages"]] if prior else []
     support = []
-    limits = {"searches": int(os.getenv("BRIEFGEN_SEARCH_LIMIT", "6")),
-              "opens": int(os.getenv("BRIEFGEN_OPEN_LIMIT", "8")),
-              "steps": int(os.getenv("BRIEFGEN_BROWSE_LIMIT", "14"))}
     required = {row["id"] for row in assignment["requirements"]}
     events = 0
     cached = {}
@@ -64,8 +58,6 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         key = " ".join(query.casefold().split())
         if not key or ("query", key) in queries or len(query) > 180:
             return {"error": "use a different short public query, or open an existing hit"}
-        if len(queries) >= limits["searches"]:
-            return {"error": "search limit reached; use existing hits or assess retained evidence"}
         queries.add(("query", key))
         result = transaction("web-search", query, lambda: search(query, "web"))
         primary = result["provider"]
@@ -83,8 +75,6 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         query, provider, cursor = pages.get(query_id, (None, None, None))
         if not cursor:
             return {"error": "this search returned no further provider page"}
-        if len(queries) >= limits["searches"]:
-            return {"error": "search limit reached; use existing hits or assess retained evidence"}
         queries.add(("page", query_id, cursor["offset"]))
         result = transaction("web-next", f"{query_id}:{cursor['offset']}",
                              lambda: search(query, "wiki" if provider == "wikimedia" else "web", cursor))
@@ -110,8 +100,6 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         hit = next((row for row in hits.values() if row["id"] == value), None)
         if not hit or value in attempted:
             return {"error": "open an unused hit ID or read an existing document"}
-        if len(attempted) >= limits["opens"]:
-            return {"error": "document open limit reached; read opened documents or assess retained evidence"}
         attempted.add(value)
         page = transaction("document", hit["url"], lambda: open_page(hit["url"], store))
         if "error" in page:
@@ -169,24 +157,31 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         return {"error": "use read d1-1.3, find d1-1:literal words, or links d1-1:keyword"}
 
     observation = find_hits(assignment["searches"][0])
-    history, repeated = [], set()
-    plan = {"open_gaps": [row["question"] for row in assignment["requirements"]]}
-    for step in range(1, limits["steps"] + 1):
+    history = []
+    observations = {("search", assignment["searches"][0], None): observation}
+    plan = {"open_gaps": []}
+    step = 0
+    while True:
+        step += 1
         packet = {"question": request["question"], "objective": request["objective"], "audience": request["audience"],
                   "scope": request["scope"], "requirements": assignment["requirements"], "feedback": list(feedback),
-                  "remaining": {"searches": limits["searches"]-len(queries), "opens": limits["opens"]-len(attempted),
-                                "steps": limits["steps"]+1-step},
-                  "prior_actions": history, "recent_observation": observation,
+                  "prior_actions": history[-12:], "recent_observation": observation,
+                  "last_open_gaps": plan["open_gaps"],
                   "unused_hits": [row for row in hits.values() if row["id"] not in attempted][-8:],
                   "opened": {key: page["page"] for key, (page, _) in docs.items()},
                   "provider_pages_available": [key for key, (_, _, cursor) in pages.items() if cursor],
-                  "kept_sections": [{"id": row["id"], "requirements": row["requirements"]} for row in evidence],
+                  "kept_sections": [{"id": row["id"], "quote": row["quote"]} for row in evidence],
                   "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
                   "support_notes": support}
         plan = call(f"browse-{revision:02}-{step:02}", SKILL, packet, ACTION, 700)
+        if plan["action"] in {"clarify", "unsupported", "no_progress"} and plan["value"].strip():
+            disposition = {"clarify": "caller_input_required", "unsupported": "unsupported_after_research",
+                           "no_progress": "repeated_failure_without_progress"}[plan["action"]]
+            save(out / f"research-stop-{revision:02}.json", {
+                "model_call": f"browse-{revision:02}-{step:02}", "status": disposition, **plan,
+            })
+            raise Stop(disposition, plan["value"])
         problems = []
-        new_evidence = False
-        span_limit = False
         for mark in plan["keep"]:
             label = mark["section"]
             if label not in seen_sections or set(mark["requirements"]) - required or not (
@@ -199,11 +194,6 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                 prior_row["requirements"].extend(additional)
                 if mark not in support:
                     support.append(mark)
-                if additional:
-                    new_evidence = True
-                continue
-            if len(evidence) == 30:
-                span_limit = True
                 continue
             doc_id, start, end, quote = seen_sections[label]
             page, _ = docs[doc_id]
@@ -214,64 +204,34 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                              "context": page["text"][max(0, start-180):end+180][:3000],
                              "start": start, "end": end, "requirements": mark["requirements"]})
             support.append(mark)
-            new_evidence = True
-        if problems and plan["action"] in {"finish", "unsupported", "clarify", "no_progress"}:
+        if problems and plan["action"] == "finish_and_write":
             observation = {"error": "keep must name a viewed section, a known requirement and the claim rationale",
                            "rejected_keeps": problems}
             continue
-        if plan["action"] == "clarify" and plan["value"].strip():
-            raise Stop("caller_input_required", plan["value"])
-        if plan["action"] == "unsupported" and plan["value"].strip():
-            raise Stop("unsupported_after_research", plan["value"])
-        if plan["action"] == "no_progress" and plan["value"].strip():
-            raise Stop("repeated_failure_without_progress", plan["value"])
-        if plan["action"] == "finish":
-            if not evidence:
-                observation = {"error": "finish requires at least one source section",
-                               "open_gaps": plan["open_gaps"]}
-                continue
+        if plan["action"] == "finish_and_write":
             break
         if plan["action"] == "progress":
             observation = {"progress": plan["value"], "open_gaps": plan["open_gaps"]}
             continue
         cursor = pages.get(plan["value"], (None, None, None))[2] if plan["action"] == "next" else None
-        key = plan["action"], plan["value"], digest(evidence), digest(cursor)
-        if key in repeated and not new_evidence:
-            observation = {**observation, "repeated_action": f"{plan['action']} {plan['value']}",
-                           "checkpoint": "Do not repeat this action. Try a different literal, section, link or query. "
-                                         "If none can address the gap, explain why with no_progress."}
-            history.append("repeat " + str(key[:2]))
-            continue
-        repeated.add(key)
+        key = plan["action"], plan["value"], digest(cursor) if cursor is not None else None
         history.append(f"{plan['action']} {plan['value']}")
-        observation = choose(plan["action"], plan["value"])
+        if key in observations and plan["action"] in {"search", "open", "read", "find", "index"}:
+            observation = {**observations[key], "already_observed": True}
+        else:
+            observation = choose(plan["action"], plan["value"])
+            observations[key] = observation.copy()
         if problems:
             observation["rejected_keeps"] = problems
             observation["keep_error"] = "Only previously displayed sections can be retained; retry after reading."
-        if span_limit:
-            observation["span_limit"] = "No more evidence sections can be retained; assess those already retained."
-        if step == 8:
-            observation["checkpoint"] = "State what was learned, remaining gaps and next distinct action using progress."
-    else:
-        closed = call(f"browse-close-{revision:02}", SKILL.with_name("browser-close.md"),
-                      {"request": request, "requirements": assignment["requirements"], "sources": list(sources.values()),
-                       "retained": [{key: value for key, value in row.items() if key != "context"} for row in evidence],
-                       "last_open_gaps": plan["open_gaps"], "actions": history}, CLOSE, 500)
-        save(out / f"browser-close-{revision:02}.json", closed)
-        if closed["action"] == "clarify":
-            raise Stop("caller_input_required", closed["reason"])
-        if closed["action"] == "unsupported":
-            raise Stop("unsupported_after_research", closed["reason"])
-        if closed["action"] != "write" or not evidence:
-            raise Stop("resource_limit_reached", closed["reason"])
-        plan = closed
     pack = {"schema_version": "EvidencePack/1", "request_sha256": digest(request),
             "assignment_sha256": digest(assignment), "sources": list(sources.values()),
             "passages": evidence, "material": request["material"]}
-    validate(EVIDENCE, pack)
+    validate(WEB_EVIDENCE, pack)
     verify_snapshots(pack, store)
     save(out / f"evidence-{revision:02}.json", pack)
     save(out / f"support-{revision:02}.json", {"support_notes": support, "open_gaps": plan["open_gaps"],
                                               "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
-                                              "limits": limits, "disposition": plan["action"]})
+                                               "disposition": plan["action"], "reason": plan["value"],
+                                               "model_call": f"browse-{revision:02}-{step:02}"})
     return pack

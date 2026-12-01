@@ -45,6 +45,9 @@ PASSAGE = obj(id=ID, source_id=ID, quote=TEXT, start={"type": "integer", "minimu
 SOURCE = obj(id=ID, url=TEXT, publisher=TEXT, retrieved_at=TEXT, raw_sha256=HASH, text_sha256=HASH)
 EVIDENCE = obj(schema_version=version("EvidencePack/1"), request_sha256=HASH, assignment_sha256=HASH,
                sources=seq(SOURCE, 1), passages=seq(PASSAGE, 1, 30), material=seq(MATERIAL))
+WEB_EVIDENCE = obj(**{**EVIDENCE["properties"],
+    "sources": {"type": "array", "items": SOURCE},
+    "passages": {"type": "array", "items": PASSAGE}})
 FACT = obj(id=ID, proposition=TEXT, scope=TEXT, evidence_ids=IDS, requirements=IDS)
 STEP = obj(id=ID, explanation=TEXT, fact_ids=IDS, requires=seq(ID))
 TERM = obj(term=TEXT, definition=TEXT, first_step=ID, fact_ids=IDS)
@@ -54,6 +57,13 @@ BODY = obj(introduction=STEP, facts=seq(FACT, 1, 14), steps=seq(STEP, 1, 9), ter
            derivations=seq(DERIVATION), conclusion=STEP,
            transfer=obj(question=TEXT, answer=TEXT, reasoning=TEXT, fact_ids=IDS),
            visible_relationships=seq(obj(id=ID, description=TEXT, fact_ids=IDS), 1, 8))
+WEB_BODY = obj(**{**BODY["properties"],
+    "facts": seq(obj(**{**FACT["properties"], "evidence_ids": seq(ID)}), 1, 14),
+    **{name: {**BODY["properties"][name], "minItems": 0}
+       for name in ("steps", "terms", "visible_relationships")},
+    **{name: {"anyOf": [BODY["properties"][name], {"type": "null"}]}
+       for name in ("example", "transfer")},
+})
 BRIEF = obj(schema_version=version("ContentBrief/1"), request_sha256=HASH, evidence_sha256=HASH,
             revision={"type": "integer", "minimum": 1}, content=BODY)
 FINDING = obj(kind=choices("missing_evidence", "missing_step", "fidelity", "clarity", "capability", "editorial"),
@@ -255,8 +265,8 @@ def check_brief(request, pack, brief, *, role_check=False, mechanical_only=False
     from fractions import Fraction
 
     validate(REQUEST, request)
-    validate(EVIDENCE, pack)
-    validate(BRIEF, brief)
+    validate(WEB_EVIDENCE if mechanical_only else EVIDENCE, pack)
+    validate(obj(**{**BRIEF["properties"], "content": WEB_BODY}) if mechanical_only else BRIEF, brief)
     if not (digest(request) == brief["request_sha256"] == pack["request_sha256"]
             and digest(pack) == brief["evidence_sha256"] and pack["material"] == request["material"]):
         raise ValueError("request, evidence and content revision do not bind")
@@ -308,13 +318,14 @@ def check_brief(request, pack, brief, *, role_check=False, mechanical_only=False
             raise ValueError(f"{row['id']}: {error}") from error
     ordered = [content["introduction"], *content["steps"], content["conclusion"]]
     steps = verify_teaching_order(ordered, facts)
-    for row in [*content["terms"], *content["visible_relationships"], content["transfer"]]:
+    for row in [*content["terms"], *content["visible_relationships"],
+                *([content["transfer"]] if content["transfer"] is not None else [])]:
         if set(row["fact_ids"]) - facts.keys():
             raise ValueError("an explanatory step, term, visual, or transfer cites an undefined fact")
     if any(row["first_step"] not in steps for row in content["terms"]):
         raise ValueError("technical term does not name a first-use step")
     example = content["example"]
-    if set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys():
+    if example is not None and (set(example["origin"]) - origins.keys() or set(example["steps"]) - steps.keys()):
         raise ValueError("worked example does not bind to real material and explanatory steps")
     if mechanical_only:
         return

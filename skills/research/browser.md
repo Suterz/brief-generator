@@ -19,18 +19,15 @@ records viewed section IDs, the requirement IDs each section supports,
 one specific claim and why the section supports it. `open_gaps` lists
 unresolved evidence questions. Do not treat proof of one requirement as
 proof of another. Keep the necessary
-conditions, exceptions, units and results together. A heading or
-snippets are not evidence. Use `finish` once the source sections support
-the requested answer. Assignment questions are research leads; the
-original question, objective and scope determine what matters. You can finish with open gaps
-when the evidence supports the requested answer; the writer and
-independent reviewer will see those gaps. Use `unsupported` only with a
-reason grounded in the attempted research, or `clarify` for indispensable
-private information. `no_progress` explains why the same material gap
-cannot be advanced after repeated attempts. Use a different query or
-document before giving up on a material gap. A term used by the caller
-need not occur verbatim in the governing text. `progress` records what you learned and the next
-distinct action. Do not keep irrelevant text
-or infer a measurement from a demonstration's instructions. If the
-current query or document fails, try a different short query or another
-source. Avoid spending extra steps on background once the answer is sourced.
+conditions, exceptions, units and results together. A heading or snippet
+is not evidence.
+
+Return to the caller’s original topic. Can you now write a complete, sourced brief that explains it simply to a beginner and gives the storyteller all the factual content it needs? If yes, finish researching and write it. If another search is necessary, identify the specific missing fact, exception, example detail, or unresolved contradiction that could change the brief, then choose an action likely to resolve it. Your own optional research questions may remain unanswered. If an essential fact genuinely cannot be established after reasonable attempts, say exactly what remains unknown.
+
+Choose `finish_and_write` when ready, and give your reason in `value`.
+On another research action, state the unresolved question in `open_gaps`.
+An `already_observed` flag means the returned text is unchanged; decide
+whether to use it, act on a different source, or report an essential gap.
+Use `unsupported` for a substantive research conclusion, `clarify` for
+indispensable private information, or `no_progress` if attempts did not
+advance the same material gap. Explain your choice in `value`.

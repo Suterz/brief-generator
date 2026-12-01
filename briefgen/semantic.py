@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 
 from .browser import research
-from .contracts import BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
+from .contracts import ID, WEB_BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
 from .repair_budget import claim
 from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
 
@@ -47,13 +47,19 @@ def review(out, call, packet, brief, label):
     candidate = brief["content"]
     ids = [row["id"] for row in candidate["facts"]]
     passage_ids = [row["id"] for row in packet["passages"]]
+    span_schema = seq(choices(*passage_ids)) if passage_ids else seq(ID, 0, 0)
     schema = obj(decision=choices("accept", "revise"),
                  assessments=seq(obj(fact_id=choices(*ids),
                                      status=choices("supported", "partial", "contradicted", "missing"),
-                                     spans=seq(choices(*passage_ids)), reasoning=TEXT), 1, 14),
+                                      spans=span_schema, reasoning=TEXT), 1, 14),
                  findings=CONCISE_CRITIQUE["properties"]["findings"])
+    review_packet = {key: packet[key] for key in ("request", "sources", "passages")}
+    review_packet["passages"] = [{key: value for key, value in row.items() if key != "requirements"}
+                                 for row in packet["passages"]]
+    if "reconsideration" in packet:
+        review_packet["reconsideration"] = packet["reconsideration"]
     result = call(f"web-review-{label}", SYNTH / "semantic-review.md",
-                  {**packet, "candidate": candidate}, schema, 2200)
+                  {**review_packet, "candidate": candidate}, schema, 2200)
     reviewed_ids = [item["fact_id"] for item in result["assessments"]]
     complete = sorted(reviewed_ids) == sorted(ids)
     supported = all(item["status"] == "supported" for item in result["assessments"])
@@ -70,9 +76,11 @@ def field(content, path):
     if not path.startswith("/") or "~" in path:
         raise ValueError("repair paths must point inside the content")
     keys = path[1:].split("/")
-    node, schema = content, BODY
+    node, schema = content, WEB_BODY
     parent, key = None, None
     for part in keys:
+        if isinstance(node, dict) and "anyOf" in schema:
+            schema = schema["anyOf"][0]
         parent = node
         if isinstance(node, list) and part.isascii() and part.isdecimal() and len(part) < 4:
             key = int(part)
@@ -116,7 +124,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
         research_revision = revision = 1
         pack = research(out, call, request, assignment, research_revision, feedback)
         packet = packet_for(out, request, assignment, pack)
-        content = call("synthesize-01", SYNTH / "web.md", packet, numbered_content_schema(packet), 3100)
+        content = call("synthesize-01", SYNTH / "web.md", packet, numbered_content_schema(packet, web=True), 3100)
         brief = make_brief(request, pack, numbered_content(content, mechanical_only=True), 1)
 
     passed = False

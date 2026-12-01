@@ -11,8 +11,10 @@ material conditions and exceptions, define unfamiliar terms at first use,
 and explain why each step follows. Prefer primary authorities when
 sources conflict. Do not assume that a procedure reports an observation.
 Identify invented example inputs as hypothetical and predictions as
-predictions. Keep the worked scenario, result and boundary conditions
-explicit. Use a genuinely changed case for transfer.
+predictions. When an example helps answer the question, give its setup,
+result, reasoning and limits. Leave example or transfer null if it does
+not help this particular explanation. Leave optional lists empty when
+they add nothing.
 
 Return the numbered brief schema. Give facts short lowercase IDs and cite
 exact passage IDs for each fact. Introduction step is 0; numbered

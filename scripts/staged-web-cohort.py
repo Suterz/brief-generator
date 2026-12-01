@@ -68,7 +68,7 @@ def run_cohort(args, pin, requests, here, story, root):
     for topic, request in requests.items():
         prior = rows.get(topic, {})
         status = prior.get("job", {}).get("status")
-        if status and (status != "infrastructure_error" or not args.retry_infrastructure):
+        if status and status != "interrupted" and (status != "infrastructure_error" or not args.retry_infrastructure):
             continue
         run = args.out / topic
         if args.adopt and not run.exists():
@@ -79,13 +79,14 @@ def run_cohort(args, pin, requests, here, story, root):
                 saved = read(configuration)
                 if (saved["candidate"] == pin["candidate"] and
                         saved["request_file_sha256"] == hash_file(request) and
-                        read(job)["status"] != "infrastructure_error"):
+                        read(job)["status"] not in {"infrastructure_error", "interrupted"}):
                     run.symlink_to(existing, target_is_directory=True)
         run.mkdir(exist_ok=True)
         started = time.monotonic()
         terminal, intake, job = run / "terminal.json", run / "intake/intake-outcome.json", run / "job-outcome.json"
         exit_code = 0
-        if not job.is_file() or (args.retry_infrastructure and read(job)["status"] == "infrastructure_error"):
+        saved_status = read(job)["status"] if job.is_file() else None
+        if saved_status in {None, "interrupted"} or (args.retry_infrastructure and saved_status == "infrastructure_error"):
             with (run / "launcher.log").open("ab") as log:
                 process = subprocess.run(["bash", here / "scripts/staged-web-brief.sh", request, run],
                                          stdout=log, stderr=subprocess.STDOUT, env=env, check=False)

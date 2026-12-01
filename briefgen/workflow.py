@@ -8,7 +8,7 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, EVIDENCE, ID, REQUEST, TEXT,
+from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, DERIVATION, EVIDENCE, ID, REQUEST, TEXT,
                         check_brief, check_literal_transfer, choices, cite_measured_values, digest, index, measured_values, obj, read, reject_echoed_transfer,
                         request_input, save, seq,
                         stated_percentages, validate, verify_snapshots)
@@ -217,12 +217,16 @@ def readable_brief(out, request, pack, content):
         refs = ", ".join(f"{key} → {', '.join(facts[key]['evidence_ids'])}" for key in step["fact_ids"])
         lines.extend([f"## {step['id']}", step["explanation"], "", f"Evidence: {refs}", ""])
     example = content["example"]
-    lines.extend(["## Worked example", example["scenario"], example["assumptions"], example["result"],
-                  example["limits"], f"Origin: {', '.join(example['origin'])}", "", "## Terms at first use"])
-    lines.extend(f"- **{row['term']}** ({row['first_step']}): {row['definition']}" for row in content["terms"])
+    if example is not None:
+        lines.extend(["## Worked example", example["scenario"], example["assumptions"], example["result"],
+                      example["limits"], f"Origin: {', '.join(example['origin'])}", ""])
+    if content["terms"]:
+        lines.append("## Terms")
+        lines.extend(f"- **{row['term']}** ({row['first_step']}): {row['definition']}" for row in content["terms"])
     transfer = content["transfer"]
-    lines.extend(["", "## Transfer", transfer["question"], transfer["answer"], transfer["reasoning"],
-                  "", "## Source and calculation key"])
+    if transfer is not None:
+        lines.extend(["", "## Transfer", transfer["question"], transfer["answer"], transfer["reasoning"]])
+    lines.extend(["", "## Source and calculation key"])
     for key, item in evidence.items():
         if "source_id" in item:
             source = sources[item["source_id"]]
@@ -260,7 +264,7 @@ def bound_content_schema(packet):
     return schema
 
 
-def numbered_content_schema(packet):
+def numbered_content_schema(packet, *, web=False):
     schema = bound_content_schema(packet)
     number = {"type": "integer", "minimum": 0, "maximum": 10}
     fields = schema["properties"]
@@ -270,6 +274,17 @@ def numbered_content_schema(packet):
     fields["conclusion"] = step
     fields["terms"]["items"]["properties"]["first_step"] = number
     fields["example"]["properties"]["steps"] = seq(number, 1)
+    if web:
+        for name in ("steps", "terms", "visible_relationships"):
+            fields[name]["minItems"] = 0
+        if not packet["passages"] and not any(row["status"] in {"approved", "hypothetical"}
+                                              for row in packet["request"]["material"]):
+            fields["example"] = {"type": "null"}
+            fields["facts"]["items"]["properties"]["evidence_ids"] = seq(ID, 0, 0)
+            fields["derivations"] = seq(DERIVATION, 0, 0)
+        else:
+            fields["example"] = {"anyOf": [fields["example"], {"type": "null"}]}
+        fields["transfer"] = {"anyOf": [fields["transfer"], {"type": "null"}]}
     return schema
 
 
@@ -293,7 +308,8 @@ def numbered_content(content, *, mechanical_only=False):
                      else actual or name(term["first_step"])})
     return {**content, "introduction": ordered[0], "steps": ordered[1:-1], "conclusion": ordered[-1],
             "terms": terms,
-            "example": {**content["example"], "steps": [name(n) for n in content["example"]["steps"]]}}
+            "example": ({**content["example"], "steps": [name(n) for n in content["example"]["steps"]]}
+                        if content["example"] is not None else None)}
 
 
 def repair_measurement_refs(content, packet, call, revision, *, pairwise=False, scoped=False):

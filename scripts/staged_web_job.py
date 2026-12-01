@@ -13,7 +13,7 @@ from briefgen.contracts import digest, read, request_input, save
 from briefgen.runtime import sha
 
 
-def process(command, path, env, timeout):
+def process(command, path, env):
     if path.exists():
         prior = read(path)
         if prior["status"] != "infrastructure_error" or env.get("BRIEFGEN_RETRY_INFRASTRUCTURE") != "1":
@@ -26,15 +26,15 @@ def process(command, path, env, timeout):
         path.rename(archived)
     with subprocess.Popen([sys.executable, "-B", *map(str, command)], env=env, start_new_session=True) as worker:
         try:
-            status = worker.wait(timeout=timeout)
-        except BaseException as error:
+            status = worker.wait()
+        except BaseException:
             try:
                 os.killpg(worker.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-            if not isinstance(error, subprocess.TimeoutExpired):
-                raise
-            return {"status": "resource_limit_reached", "reason": "stage wall-clock limit"}
+            raise
+    if status in {-signal.SIGTERM, -signal.SIGINT}:
+        return {"status": "interrupted", "reason": "stage cancelled", "resumable": True}
     if status or not path.is_file():
         return {"status": "infrastructure_error", "reason": f"missing terminal receipt (exit {status})"}
     return read(path)
@@ -55,21 +55,26 @@ def main():
     signal.signal(signal.SIGTERM, interrupted)
     with (out / ".job-lock").open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        run(args)
+        try:
+            run(args)
+        except (KeyboardInterrupt, SystemExit) as error:
+            if isinstance(error, KeyboardInterrupt) or error.code == 128 + signal.SIGTERM:
+                result = {"status": "interrupted", "reason": "worker cancelled", "resumable": True}
+                save(out / f"interruption-{time.time_ns()}.json", result)
+                if not (out / "job-outcome.json").exists():
+                    save(out / "job-outcome.json", result)
+            raise
 
 
 def candidate_configuration(lab, story):
     story_runtime = Path.home() / "ai/storyboard-rehearsal/writer/runtime/build/bin/llama-server"
     config = {"repair_limit": int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3")),
-              "stage_timeout": int(os.getenv("BRIEFGEN_STAGE_TIMEOUT", "2400")),
               "brief_model_manifest_sha256": sha(lab / "models/deepseek/pinned-files.json"),
               "brief_runtime_sha256": sha(lab / "runtime/tandem/bin/llama-server"),
               "intake_model": read(story / "models.json")["mistral-small"],
               "intake_runtime_sha256": sha(story_runtime),
               "intake_skill": "v9",
-              "provider": "brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo-lite",
-              "browse_limits": {name: os.getenv(f"BRIEFGEN_{name.upper()}_LIMIT", default)
-                                for name, default in (("search", "6"), ("open", "8"), ("browse", "14"))}}
+              "provider": "brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo-lite"}
     for name, repo in (("brief", Path(__file__).resolve().parents[1]), ("story", story)):
         if subprocess.check_output(["git", "-C", repo, "status", "--porcelain"], text=True).strip():
             raise SystemExit(f"staging requires a clean checkout: {repo}")
@@ -83,7 +88,7 @@ def run(args):
     request_hash = digest(request_input(args.input, args.text))
     candidate = candidate_configuration(args.lab, args.story)
     config = {"request_sha256": request_hash, "request_file_sha256": sha(args.input), "candidate": candidate}
-    budget, timeout = candidate["repair_limit"], candidate["stage_timeout"]
+    budget = candidate["repair_limit"]
     pin = out / "job-configuration.json"
     if pin.exists() and read(pin) != config:
         raise SystemExit("staged job configuration changed; use a new run directory")
@@ -103,7 +108,7 @@ def run(args):
         command = [*base, "--out", stage]
         if previous:
             command += ["--prior-run", previous, "--rejection", previous / "intake/intake-outcome.json"]
-        terminal = process(command, stage / "terminal.json", env, timeout)
+        terminal = process(command, stage / "terminal.json", env)
         stages.append({"stage": str(stage), "brief": terminal})
         if terminal["status"] != "accepted":
             result = terminal
@@ -116,7 +121,7 @@ def run(args):
         intake_dir = stage / "intake"
         intake = process([args.story / "storygen.py", "brief-intake", bundle,
                           "--model", "mistral-small", "--out", intake_dir],
-                         intake_dir / "intake-outcome.json", env, timeout)
+                          intake_dir / "intake-outcome.json", env)
         stages[-1]["intake"] = intake
         if (intake["status"] in {"accepted", "brief_repair_required"}
                 and intake.get("bundle_sha256") != terminal["bundle_sha256"]):

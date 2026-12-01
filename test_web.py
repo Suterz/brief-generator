@@ -52,7 +52,8 @@ class PublicWebTests(unittest.TestCase):
                       {"action": "read", "value": "d1-1", "open_gaps": [], "keep": [{
                           "section": "d1-1", "requirements": ["rule"], "claim": "Premature keep.",
                           "rationale": "Not a viewed section ID."}]},
-                      {"action": "finish", "value": "", "open_gaps": ["Optional historical detail"], "keep": [{
+                      {"action": "finish_and_write", "value": "The source states the applicable rule.",
+                       "open_gaps": ["Optional historical detail"], "keep": [{
                           "section": "d1-1.1", "requirements": ["rule"], "claim": "The rule has an exception.",
                           "rationale": "The passage states the exception."}]}))
         lead = {"url": body["page"], "title": "Lesson", "snippet": "rule"}

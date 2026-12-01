@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-01 — DeepSeek chooses when to write
+
+Use `finish_and_write` inside the existing browser loop. Searches,
+opens and browse steps have no fixed count cutoff; a repeated exact
+observation returns cached text. External worker cancellation is
+interrupted and resumable. The independent reviewer receives the
+original request, draft and sources, without research leads: replaying
+the exact flute/violin draft that way removed the false requirement.
+Topic 25 passed source audit and real Mistral intake on the prior pin.
+
 ## 2026-12-01 — Deadline cohort: original scope and per-brief acceptance
 
 The 9b635c8 scope replay dropped chess notation but retained wind-barb
