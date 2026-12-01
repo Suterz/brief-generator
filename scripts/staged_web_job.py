@@ -88,6 +88,12 @@ def run(args):
     request_hash = digest(request_input(args.input, args.text))
     candidate = candidate_configuration(args.lab, args.story)
     config = {"request_sha256": request_hash, "request_file_sha256": sha(args.input), "candidate": candidate}
+    draft_source = None
+    if draft_root := os.getenv("BRIEFGEN_REUSE_DRAFTS"):
+        prior = Path(draft_root) / args.input.stem
+        if any(prior.glob("content-brief-*.json")) and any(prior.glob("evidence-*.json")):
+            draft_source = prior.resolve()
+            config["draft_source"] = str(draft_source)
     budget = candidate["repair_limit"]
     pin = out / "job-configuration.json"
     if pin.exists() and read(pin) != config:
@@ -108,6 +114,8 @@ def run(args):
         command = [*base, "--out", stage]
         if previous:
             command += ["--prior-run", previous, "--rejection", previous / "intake/intake-outcome.json"]
+        elif draft_source:
+            command += ["--draft-from", draft_source]
         terminal = process(command, stage / "terminal.json", env)
         stages.append({"stage": str(stage), "brief": terminal})
         if terminal["status"] != "accepted":

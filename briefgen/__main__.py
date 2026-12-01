@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--repair-handoff", type=Path)
     parser.add_argument("--rejection", type=Path)
     parser.add_argument("--prior-run", type=Path)
+    parser.add_argument("--draft-from", type=Path, help="re-review an exact saved web draft and its snapshots")
     parser.add_argument("--text", action="store_true", help="interpret the input file as caller notes")
     parser.add_argument("--web", action="store_true", help="use the staging DeepSeek public-web researcher")
     parser.add_argument("--tandem-root", type=Path,
@@ -40,13 +41,18 @@ def main():
         parser.error("a rejection requires --web and --prior-run, without legacy feedback or repair")
     if args.web and args.repair_handoff:
         parser.error("use --rejection for web repairs")
+    if args.draft_from and (not args.web or args.text or args.rejection or args.feedback):
+        parser.error("--draft-from requires the original JSON request and --web, without other feedback")
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         terminal = args.out / "terminal.json"
         request_sha = digest(request_input(args.input, args.text))
         handoff = read(args.repair_handoff) if args.repair_handoff else None
-        feedback_sha = (digest({"rejection": read(args.rejection), "prior": read(args.prior_run / "bundle.json")})
+        from .semantic import saved_draft
+
+        feedback_sha = (digest(saved_draft(args.draft_from, request_sha)) if args.draft_from else
+                        digest({"rejection": read(args.rejection), "prior": read(args.prior_run / "bundle.json")})
                         if args.rejection else digest(read(args.feedback)) if args.feedback else
                         digest(handoff) if handoff else None)
         if terminal.exists():

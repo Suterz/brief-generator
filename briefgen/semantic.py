@@ -133,7 +133,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
         packet = packet_for(out, request, assignment, pack, research_revision=research_revision)
         label = f"{attempt:02}"
         save(out / f"content-brief-{label}.json", brief)
-        if not (previous and attempt == 1):
+        if not (rejection and attempt == 1):
             try:
                 check_brief(request, pack, brief, mechanical_only=True)
             except ValueError as error:
@@ -199,6 +199,36 @@ def field_text(content, path):
     if not isinstance(value, str):
         raise ValueError("reconsideration must specify a textual field")
     return value
+
+
+def saved_draft(source, request_hash):
+    draft = read(max(source.glob("content-brief-*.json")))
+    if draft["request_sha256"] != request_hash:
+        raise ValueError("saved draft does not bind to the original request")
+    for path in sorted(source.glob("evidence-*.json"), reverse=True):
+        evidence = read(path)
+        if digest(evidence) == draft["evidence_sha256"]:
+            assignment = read(source / "research-assignment.json")
+            if digest(assignment) != evidence["assignment_sha256"]:
+                raise ValueError("saved evidence does not bind to its assignment")
+            return {"brief": draft, "evidence": evidence, "assignment": assignment}
+    raise ValueError("saved draft has no matching evidence packet")
+
+
+def resume_draft(args, call, request):
+    source = args.draft_from
+    previous = saved_draft(source, digest(request))
+    verify_snapshots(previous["evidence"], source / "retrieval")
+    shutil.copytree(source / "retrieval", args.out / "retrieval", dirs_exist_ok=True)
+    for path in source.glob("support-*.json"):
+        shutil.copyfile(path, args.out / path.name)
+    save(args.out / "resumed-draft.json", {"source": str(source), **previous})
+    save(args.out / "topic-request.json", request)
+    save(args.out / "research-assignment.json", previous["assignment"])
+    revisions = [int(path.stem.split("-")[1]) for path in source.glob("support-*.json")]
+    revision = max(revisions, default=1)
+    save(args.out / f"evidence-{revision:02}.json", previous["evidence"])
+    return run(args.out, call, request, previous["assignment"], [], previous=previous, research_revision=revision)
 
 
 def respond_to_intake(args, call, incoming):
