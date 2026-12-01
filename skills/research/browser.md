@@ -21,13 +21,14 @@ unresolved evidence questions. Do not treat proof of one requirement as
 proof of another. Keep the necessary
 conditions, exceptions, units and results together. A heading or
 snippets are not evidence. Use `finish` once the source sections support
-the decisive explanation and an example. You can finish with open gaps
+the requested answer. Assignment questions are research leads; the
+original question, objective and scope determine what matters. You can finish with open gaps
 when the evidence supports the requested answer; the writer and
 independent reviewer will see those gaps. Use `unsupported` only with a
 reason grounded in the attempted research, or `clarify` for indispensable
 private information. `no_progress` explains why the same material gap
 cannot be advanced after repeated attempts. Use a different query or
-document before giving up on a missing literal. A term used by the caller
+document before giving up on a material gap. A term used by the caller
 need not occur verbatim in the governing text. `progress` records what you learned and the next
 distinct action. Do not keep irrelevant text
 or infer a measurement from a demonstration's instructions. If the

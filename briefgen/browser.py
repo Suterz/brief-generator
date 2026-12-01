@@ -65,7 +65,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if not key or ("query", key) in queries or len(query) > 180:
             return {"error": "use a different short public query, or open an existing hit"}
         if len(queries) >= limits["searches"]:
-            raise Stop("resource_limit_reached", "search limit")
+            return {"error": "search limit reached; use existing hits or assess retained evidence"}
         queries.add(("query", key))
         result = transaction("web-search", query, lambda: search(query, "web"))
         primary = result["provider"]
@@ -84,7 +84,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if not cursor:
             return {"error": "this search returned no further provider page"}
         if len(queries) >= limits["searches"]:
-            raise Stop("resource_limit_reached", "search limit")
+            return {"error": "search limit reached; use existing hits or assess retained evidence"}
         queries.add(("page", query_id, cursor["offset"]))
         result = transaction("web-next", f"{query_id}:{cursor['offset']}",
                              lambda: search(query, "wiki" if provider == "wikimedia" else "web", cursor))
@@ -111,7 +111,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if not hit or value in attempted:
             return {"error": "open an unused hit ID or read an existing document"}
         if len(attempted) >= limits["opens"]:
-            raise Stop("resource_limit_reached", "document open limit")
+            return {"error": "document open limit reached; read opened documents or assess retained evidence"}
         attempted.add(value)
         page = transaction("document", hit["url"], lambda: open_page(hit["url"], store))
         if "error" in page:
@@ -186,6 +186,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         plan = call(f"browse-{revision:02}-{step:02}", SKILL, packet, ACTION, 700)
         problems = []
         new_evidence = False
+        span_limit = False
         for mark in plan["keep"]:
             label = mark["section"]
             if label not in seen_sections or set(mark["requirements"]) - required or not (
@@ -202,7 +203,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                     new_evidence = True
                 continue
             if len(evidence) == 30:
-                raise Stop("resource_limit_reached", "evidence packet span limit")
+                span_limit = True
+                continue
             doc_id, start, end, quote = seen_sections[label]
             page, _ = docs[doc_id]
             sources.setdefault(doc_id, {"id": doc_id, "url": page["page"], "publisher": page["publisher"],
@@ -246,6 +248,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         if problems:
             observation["rejected_keeps"] = problems
             observation["keep_error"] = "Only previously displayed sections can be retained; retry after reading."
+        if span_limit:
+            observation["span_limit"] = "No more evidence sections can be retained; assess those already retained."
         if step == 8:
             observation["checkpoint"] = "State what was learned, remaining gaps and next distinct action using progress."
     else:

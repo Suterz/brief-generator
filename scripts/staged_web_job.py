@@ -15,7 +15,15 @@ from briefgen.runtime import sha
 
 def process(command, path, env, timeout):
     if path.exists():
-        return read(path)
+        prior = read(path)
+        if prior["status"] != "infrastructure_error" or env.get("BRIEFGEN_RETRY_INFRASTRUCTURE") != "1":
+            return prior
+        version = 1
+        archived = path.with_name(f"{path.stem}.infrastructure-{version:02}.json")
+        while archived.exists():
+            version += 1
+            archived = path.with_name(f"{path.stem}.infrastructure-{version:02}.json")
+        path.rename(archived)
     with subprocess.Popen([sys.executable, "-B", *map(str, command)], env=env, start_new_session=True) as worker:
         try:
             status = worker.wait(timeout=timeout)

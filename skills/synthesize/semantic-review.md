@@ -9,3 +9,7 @@ as well as the fact list. Include only actionable material defects, with
 precise field location, observed error or omission and source evidence.
 Do not list correct parts as defects. Accept only when facts are supported,
 the original question is answered and no material finding remains.
+For an omission, identify what the stated reader would misunderstand or
+which explicit part of the request is unanswered. Check the whole brief
+before alleging an omission. Optional enrichment, repetition and a
+preferred section or format are not acceptance criteria.

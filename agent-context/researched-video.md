@@ -1,5 +1,14 @@
 # Researched video
 
+## 2026-12-01 — Deadline cohort: original scope and per-brief acceptance
+
+The 9b635c8 scope replay dropped chess notation but retained wind-barb
+feather-side detail and a nonexistent license definition. Its browser
+sufficiency decision nevertheless put hash-verified NOAA direction and
+speed text into the actual writer prompt. The deadline candidate folds
+scope into assignment, keeps the browser sufficiency decision, and
+registers all 30 frozen requests with independent per-brief acceptance.
+
 ## 2026-12-01 — Review caller scope before public research
 
 The v9 staged intake passed the saved positive, omission and reversed

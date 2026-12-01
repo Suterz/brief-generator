@@ -734,18 +734,6 @@ def prepare(args):
     return prepare_with_model(args, Calls(args.out, args.runtime, args.weights, args.lease))
 
 
-def scope_web_assignment(out, call, request, assignment):
-    save(out / "proposed-web-assignment.json", assignment)
-    questions = {row["id"]: obj(status=choices("required", "optional"), question=TEXT, reason=TEXT)
-                 for row in assignment["requirements"]}
-    scoped = call("web-scope-01", SKILLS / "evaluate/web-scope.md",
-                  {"request": request, "draft_assignment": assignment},
-                  obj(requirements=obj(**questions), searches=seq(TEXT, 2, 5)), 1300)
-    return validate(ASSIGNMENT, {**assignment, "searches": scoped["searches"], "requirements": [
-        {"id": row["id"], "question": scoped["requirements"][row["id"]]["question"]}
-        for row in assignment["requirements"] if scoped["requirements"][row["id"]]["status"] == "required"]})
-
-
 def prepare_with_model(args, call):
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -788,7 +776,7 @@ def prepare_with_model(args, call):
     if web:
         from .protocol import assignment_with_ids
 
-        assignment = scope_web_assignment(out, call, request, assignment_with_ids(assignment))
+        assignment = assignment_with_ids(assignment)
     elif os.getenv("BRIEFGEN_PROTECT_ASSIGNMENT_SCOPE") == "1":
         adjusted = remove_invented_exclusions(request, assignment)
         if adjusted != assignment:

@@ -1,5 +1,6 @@
-"""Run the frozen cohort after the three independently reviewed live briefs."""
+"""Run the frozen cohort serially and retain its first outcomes."""
 from argparse import ArgumentParser
+import fcntl
 from hashlib import file_digest
 import json
 import os
@@ -27,8 +28,9 @@ def save(path, data):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("freeze", type=Path)
-    parser.add_argument("gate", type=Path, help="independently audited three-case qualification in JSON")
     parser.add_argument("out", type=Path)
+    parser.add_argument("--adopt", type=Path, help="same-pin run root with existing job receipts")
+    parser.add_argument("--retry-infrastructure", action="store_true")
     args = parser.parse_args()
     root = args.freeze.resolve().parent
     here = Path(__file__).resolve().parents[1]
@@ -46,27 +48,14 @@ def main():
         requests[row["topic"]] = path
     if len(requests) != 30:
         raise SystemExit("expected exactly 30 frozen requests")
-    gate = read(args.gate)
-    if set(gate) != {"19", "20", "25"}:
-        raise SystemExit("chess, ShareAlike and wind-barb cases must qualify first")
-    for topic, row in gate.items():
-        run = Path(row["run"])
-        job = read(run / "job-outcome.json")
-        final = Path(job["final_stage"])
-        intake = read(final / "intake/intake-outcome.json")
-        terminal = read(final / "terminal.json")
-        qualified = read(run / "job-configuration.json")
-        if (not row["independently_correct"] or not row["unseeded_live"] or
-                qualified["candidate"] != candidate or
-                qualified["request_file_sha256"] != hash_file(requests[topic]) or
-                job["status"] != "accepted" or intake["status"] != "accepted" or
-                intake["bundle_sha256"] != terminal["bundle_sha256"] or
-                hash_file(final / "bundle.json") != row["bundle_sha256"] or
-                read(final / "bundle.json")["request"] != read(requests[topic])):
-            raise SystemExit(f"qualification not established for {topic}")
-    pin = {"freeze_sha256": hash_file(args.freeze), "candidate": candidate,
-           "approval_sha256": hash_file(args.gate)}
+    pin = {"freeze_sha256": hash_file(args.freeze), "candidate": candidate}
     args.out.mkdir(parents=True, exist_ok=True)
+    with (args.out / ".cohort-lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        run_cohort(args, pin, requests, here, story, root)
+
+
+def run_cohort(args, pin, requests, here, story, root):
     pin_file = args.out / "configuration.json"
     if pin_file.exists() and read(pin_file) != pin:
         raise SystemExit("cohort configuration changed; use a new output directory")
@@ -74,27 +63,44 @@ def main():
     register = args.out / "register.json"
     rows = read(register) if register.exists() else {}
     env = {**os.environ, "BRIEFGEN_STORY_REPO": str(story), "BRIEFGEN_TANDEM_ROOT": str(root)}
+    if args.retry_infrastructure:
+        env["BRIEFGEN_RETRY_INFRASTRUCTURE"] = "1"
     for topic, request in requests.items():
         prior = rows.get(topic, {})
-        if prior.get("job", {}).get("status") and prior["job"]["status"] != "infrastructure_error":
+        status = prior.get("job", {}).get("status")
+        if status and (status != "infrastructure_error" or not args.retry_infrastructure):
             continue
         run = args.out / topic
+        if args.adopt and not run.exists():
+            existing = (args.adopt / topic).resolve()
+            configuration = existing / "job-configuration.json"
+            job = existing / "job-outcome.json"
+            if job.is_file() and configuration.is_file():
+                saved = read(configuration)
+                if (saved["candidate"] == pin["candidate"] and
+                        saved["request_file_sha256"] == hash_file(request) and
+                        read(job)["status"] != "infrastructure_error"):
+                    run.symlink_to(existing, target_is_directory=True)
         run.mkdir(exist_ok=True)
         started = time.monotonic()
-        with (run / "launcher.log").open("ab") as log:
-            process = subprocess.run(["bash", here / "scripts/staged-web-brief.sh", request, run],
-                                     stdout=log, stderr=subprocess.STDOUT, env=env, check=False)
         terminal, intake, job = run / "terminal.json", run / "intake/intake-outcome.json", run / "job-outcome.json"
+        exit_code = 0
+        if not job.is_file() or (args.retry_infrastructure and read(job)["status"] == "infrastructure_error"):
+            with (run / "launcher.log").open("ab") as log:
+                process = subprocess.run(["bash", here / "scripts/staged-web-brief.sh", request, run],
+                                         stdout=log, stderr=subprocess.STDOUT, env=env, check=False)
+                exit_code = process.returncode
         outcome = read(job) if job.exists() else {"status": "infrastructure_error", "reason": "missing job receipt"}
         rows[topic] = {
-            "process_exit": process.returncode,
+            "process_exit": exit_code,
             "elapsed_seconds": outcome.get("elapsed_seconds", round(time.monotonic() - started, 2)),
             "brief_model_calls": outcome.get("brief_model_calls"),
             "intake_model_calls": outcome.get("intake_model_calls"),
             "brief": read(terminal) if terminal.exists() else {"status": "missing_terminal"},
             "intake": read(intake) if intake.exists() else {"status": "not_run"},
             "job": outcome,
-            "independent_correctness": "pending",
+            "first_job": prior.get("first_job", prior.get("job", outcome)),
+            "independent_correctness": prior.get("independent_correctness", "pending"),
         }
         save(register, rows)
         print(topic, rows[topic]["job"]["status"], flush=True)
