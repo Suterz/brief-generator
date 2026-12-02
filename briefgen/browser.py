@@ -97,13 +97,16 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         return {"page": page["page"], "sections": displayed}
 
     def open_hit(value):
-        if value not in {row["id"] for row in hits.values()}:
-            labels = set(re.findall(r"(?<![\w.-])h[0-9]+(?![\w.-])", value))
-            if len(labels) == 1:
-                value = labels.pop()
-        hit = next((row for row in hits.values() if row["id"] == value), None)
-        if not hit or value in attempted:
-            return {"error": "open takes only one hit ID, for example `h1`; specify an unused hit"}
+        lookup = {row["id"]: row for row in hits.values()}
+        labels = {value} if value in lookup else set(re.findall(r"(?<![\w.-])h[0-9]+(?![\w.-])", value))
+        if len(labels) != 1:
+            return {"error": "open needs exactly one hit ID", "received_ids": sorted(labels),
+                    "available_hit_ids": [key for key in lookup if key not in attempted]}
+        value = labels.pop()
+        if value not in lookup or value in attempted:
+            return {"error": "hit already opened" if value in attempted else "unknown hit ID", "received_id": value,
+                    "available_hit_ids": [key for key in lookup if key not in attempted]}
+        hit = lookup[value]
         attempted.add(value)
         page = transaction("document", hit["url"], lambda: open_page(hit["url"], store))
         if "error" in page:

@@ -5,7 +5,16 @@ or follow from a clearly shown, verifiable derivation. Send an essential
 gap back for research and name what is unknown. Remove unsupported
 optional detail; do not fill either gap with plausible prose.
 
-Check every fact ID against the actual spans. Return its spans and why
+Start with causal, comparative and quantitative conclusions in the prose
+and examples, including conclusions absent from the fact list. For each
+material inference, identify the cited premise and the link to the
+conclusion. Compare the meaning, units, quantities, variables and
+conditions before and after that link. If a quantity can change, a rule
+that includes it does not justify dropping it or assuming it stays fixed.
+An accurate quotation of a general rule does not validate its application.
+Record any material broken link in the findings at the actual prose.
+
+Then check every fact ID against the actual spans. Return its spans and why
 they do or do not support the specific claim. A literal quote, a famous
 publisher, or a numerically correct calculation does not settle relevance,
 the applicable edition, the role of operands, or whether the explanation

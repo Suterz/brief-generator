@@ -5,6 +5,10 @@ or follow from a clearly shown, verifiable derivation. If essential
 information is missing, ask to research that specific gap. Omit
 unsupported optional details. If an essential gap remains after
 research, say precisely what is unknown. Never fill it with plausible prose.
+When a conclusion goes beyond a source's direct statement, show the
+reasoning that connects them. Keep quantities, variables and conditions
+consistent along that reasoning; state what stays fixed and what changes
+when the conclusion depends on it.
 
 `research_open_gaps` records uncertainty reported by the browser. Check
 whether it affects the requested answer. Use the cited text and valid
