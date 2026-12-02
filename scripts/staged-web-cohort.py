@@ -37,8 +37,7 @@ def main():
     sys.path.insert(0, str(here))
     from staged_web_job import candidate_configuration
 
-    story = Path(os.environ.get("BRIEFGEN_STORY_REPO", root / "story-brief-web")).resolve()
-    candidate = candidate_configuration(root, story)
+    candidate = candidate_configuration(root)
     request_rows = read(args.freeze)["requests"]
     requests = {}
     for row in request_rows:
@@ -52,17 +51,17 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.out / ".cohort-lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        run_cohort(args, pin, requests, here, story, root)
+        run_cohort(args, pin, requests, here, root)
 
 
-def run_cohort(args, pin, requests, here, story, root):
+def run_cohort(args, pin, requests, here, root):
     pin_file = args.out / "configuration.json"
     if pin_file.exists() and read(pin_file) != pin:
         raise SystemExit("cohort configuration changed; use a new output directory")
     save(pin_file, pin)
     register = args.out / "register.json"
     rows = read(register) if register.exists() else {}
-    env = {**os.environ, "BRIEFGEN_STORY_REPO": str(story), "BRIEFGEN_TANDEM_ROOT": str(root)}
+    env = {**os.environ, "BRIEFGEN_TANDEM_ROOT": str(root)}
     if args.retry_infrastructure:
         env["BRIEFGEN_RETRY_INFRASTRUCTURE"] = "1"
     for topic, request in requests.items():

@@ -1,5 +1,11 @@
 # Write a self-contained supported explanation
 
+Every material conclusion must be established by the cited evidence
+or follow from a clearly shown, verifiable derivation. If essential
+information is missing, ask to research that specific gap. Omit
+unsupported optional details. If an essential gap remains after
+research, say precisely what is unknown. Never fill it with plausible prose.
+
 `research_open_gaps` records uncertainty reported by the browser. Check
 whether it affects the requested answer. Use the cited text and valid
 deductions; do not invent missing evidence or turn an optional gap into

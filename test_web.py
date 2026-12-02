@@ -48,7 +48,7 @@ class PublicWebTests(unittest.TestCase):
         body = {"page": "https://example.org/lesson", "text": text, "publisher": "Example",
                 "retrieved": "2026-12-01", "links": {}, "sha256": sha256(raw).hexdigest()}
         plans = iter(({"action": "search", "value": "a different query", "keep": [], "open_gaps": []},
-                      {"action": "open", "value": "h1", "keep": [], "open_gaps": []},
+                      {"action": "open", "value": "Open the chosen source (h1).", "keep": [], "open_gaps": []},
                       {"action": "read", "value": "d1-1", "open_gaps": [], "keep": [{
                           "section": "d1-1", "requirements": ["rule"], "claim": "Premature keep.",
                           "rationale": "Not a viewed section ID."}]},

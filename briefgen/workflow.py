@@ -741,10 +741,7 @@ def remove_invented_exclusions(request, assignment):
 def prepare(args):
     if getattr(args, "web", False):
         root = args.tandem_root.resolve()
-        weights = sorted((root / "models/deepseek").glob("*IQ2_XS-00001-of-00006.gguf"))
-        if len(weights) != 1:
-            raise ValueError("expected exactly one verified DeepSeek V4.1 Flash IQ2_XS checkpoint")
-        call = Calls(args.out, root / "runtime/tandem/bin/llama-server", weights[0], args.lease)
+        call = Calls.for_tandem(args.out, root, args.lease)
         with call.tandem(root):
             return prepare_with_model(args, call)
     return prepare_with_model(args, Calls(args.out, args.runtime, args.weights, args.lease))

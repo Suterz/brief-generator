@@ -42,7 +42,7 @@ def process(command, path, env):
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    for word in ("input", "out", "lab", "story"):
+    for word in ("input", "out", "lab"):
         parser.add_argument(word, type=Path)
     parser.add_argument("--text", action="store_true")
     args = parser.parse_args()
@@ -66,27 +66,25 @@ def main():
             raise
 
 
-def candidate_configuration(lab, story):
-    story_runtime = Path.home() / "ai/storyboard-rehearsal/writer/runtime/build/bin/llama-server"
+def candidate_configuration(lab):
+    repo = Path(__file__).resolve().parents[1]
+    if subprocess.check_output(["git", "-C", repo, "status", "--porcelain"], text=True).strip():
+        raise SystemExit(f"staging requires a clean checkout: {repo}")
     config = {"repair_limit": int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3")),
               "brief_model_manifest_sha256": sha(lab / "models/deepseek/pinned-files.json"),
               "brief_runtime_sha256": sha(lab / "runtime/tandem/bin/llama-server"),
-              "intake_model": read(story / "models.json")["mistral-small"],
-              "intake_runtime_sha256": sha(story_runtime),
-              "intake_skill": "v9",
+              "intake_model": "DeepSeek V4.1 Flash/tandem",
+              "intake_skill_sha256": sha(repo / "skills/synthesize/story-intake.md"),
               "provider": "brave" if os.getenv("BRAVE_SEARCH_API_KEY") else "duckduckgo-lite"}
-    for name, repo in (("brief", Path(__file__).resolve().parents[1]), ("story", story)):
-        if subprocess.check_output(["git", "-C", repo, "status", "--porcelain"], text=True).strip():
-            raise SystemExit(f"staging requires a clean checkout: {repo}")
-        config[f"{name}_commit"] = subprocess.check_output(
-            ["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
+    config["brief_commit"] = subprocess.check_output(
+        ["git", "-C", repo, "rev-parse", "HEAD"], text=True).strip()
     return config
 
 
 def run(args):
     out = args.out
     request_hash = digest(request_input(args.input, args.text))
-    candidate = candidate_configuration(args.lab, args.story)
+    candidate = candidate_configuration(args.lab)
     config = {"request_sha256": request_hash, "request_file_sha256": sha(args.input), "candidate": candidate}
     draft_source = None
     inspection = None
@@ -135,8 +133,8 @@ def run(args):
             result = {"status": "infrastructure_error", "reason": "brief receipt does not bind bundle and request"}
             break
         intake_dir = stage / "intake"
-        intake = process([args.story / "storygen.py", "brief-intake", bundle,
-                          "--model", "mistral-small", "--out", intake_dir],
+        intake = process(["-m", "briefgen.story_intake", bundle,
+                          "--tandem-root", args.lab, "--out", intake_dir],
                           intake_dir / "intake-outcome.json", env)
         stages[-1]["intake"] = intake
         if (intake["status"] in {"accepted", "brief_repair_required"}

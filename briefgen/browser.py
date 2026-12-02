@@ -97,9 +97,13 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
         return {"page": page["page"], "sections": displayed}
 
     def open_hit(value):
+        if value not in {row["id"] for row in hits.values()}:
+            labels = set(re.findall(r"(?<![\w.-])h[0-9]+(?![\w.-])", value))
+            if len(labels) == 1:
+                value = labels.pop()
         hit = next((row for row in hits.values() if row["id"] == value), None)
         if not hit or value in attempted:
-            return {"error": "open an unused hit ID or read an existing document"}
+            return {"error": "open takes only one hit ID, for example `h1`; specify an unused hit"}
         attempted.add(value)
         page = transaction("document", hit["url"], lambda: open_page(hit["url"], store))
         if "error" in page:
@@ -158,6 +162,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
 
     observation = find_hits(assignment["searches"][0])
     history = []
+    sent_packets = set()
     observations = {("search", assignment["searches"][0], None): observation}
     plan = {"open_gaps": []}
     step = 0
@@ -173,6 +178,14 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                   "kept_sections": [{"id": row["id"], "quote": row["quote"]} for row in evidence],
                   "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
                   "support_notes": support}
+        packet_hash = digest(packet)
+        if packet_hash in sent_packets:
+            save(out / f"research-interruption-{revision:02}.json", {
+                "status": "interrupted", "resumable": True, "next_call": f"browse-{revision:02}-{step:02}",
+                "input_sha256": packet_hash, "reason": "identical research input would repeat a cached model call",
+            })
+            raise Stop("interrupted", "identical research input would repeat a cached model call")
+        sent_packets.add(packet_hash)
         plan = call(f"browse-{revision:02}-{step:02}", SKILL, packet, ACTION, 700)
         if plan["action"] in {"clarify", "unsupported", "no_progress"} and plan["value"].strip():
             disposition = {"clarify": "caller_input_required", "unsupported": "unsupported_after_research",

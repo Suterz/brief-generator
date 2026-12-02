@@ -1,5 +1,10 @@
 # Review the brief independently of its author
 
+Every material conclusion must be established by the cited evidence
+or follow from a clearly shown, verifiable derivation. Send an essential
+gap back for research and name what is unknown. Remove unsupported
+optional detail; do not fill either gap with plausible prose.
+
 Check every fact ID against the actual spans. Return its spans and why
 they do or do not support the specific claim. A literal quote, a famous
 publisher, or a numerically correct calculation does not settle relevance,

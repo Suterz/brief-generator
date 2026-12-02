@@ -1,5 +1,9 @@
 # Decide how to respond to an objection to the exact brief
 
+Every material conclusion needs cited evidence or a clearly shown,
+verifiable derivation. Research essential gaps, omit unsupported optional
+details, and identify anything essential that remains unknown.
+
 Read the objection in `intake_rejection.findings` when present, otherwise
 in `findings`. Check it against the exact cited brief.
 Choose research for missing public evidence; state the exact missing

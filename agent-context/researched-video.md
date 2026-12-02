@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-02 — Verified DeepSeek for all staged text calls
+
+Storyteller intake now has its own DeepSeek tandem call and exact bundle
+receipt. No Mistral fallback is used by the active staged launcher.
+The reviewer checks the original topic, exact draft and sources.
+Topic 03 was interrupted after stalled tool execution: its open request
+was prose around an exact issued hit ID. The bridge accepts one
+unambiguous ID and interrupts identical deterministic packets without
+marking the topic unsupported. Older model and delivery receipts remain.
+
 ## 2026-12-01 17:00 CET — Delivery checkpoint
 
 Thirty frozen request hashes verified. One source-checked live delivery

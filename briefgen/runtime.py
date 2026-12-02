@@ -79,6 +79,13 @@ def model_server(runtime, weights, lease, log, flags=(), environment=None):
 
 
 class Calls:
+    @classmethod
+    def for_tandem(cls, out, root, lease):
+        weights = sorted((root / "models/deepseek").glob("*IQ2_XS-00001-of-00006.gguf"))
+        if len(weights) != 1:
+            raise ValueError("expected one pinned DeepSeek first shard")
+        return cls(out, root / "runtime/tandem/bin/llama-server", weights[0], lease)
+
     def __init__(self, out, runtime, weights, lease):
         self.out, self.runtime, self.weights, self.lease = out, runtime, weights, lease
         self.identity = None
@@ -96,7 +103,8 @@ class Calls:
         manifest = {row["path"]: row["lfs"]["oid"] for row in pin["files"]}
         if sha(self.weights) != manifest[self.weights.name]:
             raise ValueError("DeepSeek first shard differs from the verified manifest")
-        self.identity = {"runtime_sha256": sha(self.runtime), "weights_sha256": manifest[self.weights.name],
+        self.identity = {"model": "DeepSeek V4.1 Flash/tandem",
+                         "runtime_sha256": sha(self.runtime), "weights_sha256": manifest[self.weights.name],
                          "weights_revision": pin["revision"], "shards": manifest, "tandem_flags": flags}
         with model_server(self.runtime, self.weights, self.lease, self.out / "model.log", flags,
                           environment) as endpoint:
