@@ -29,11 +29,17 @@ def process(command, path, env):
             status = worker.wait()
         except BaseException:
             try:
-                os.killpg(worker.pid, signal.SIGKILL)
+                os.killpg(worker.pid, signal.SIGTERM)
+                worker.wait(timeout=18)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(worker.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
             except ProcessLookupError:
                 pass
             raise
-    if status in {-signal.SIGTERM, -signal.SIGINT}:
+    if status in {-signal.SIGTERM, -signal.SIGINT, 128 + signal.SIGTERM}:
         return {"status": "interrupted", "reason": "stage cancelled", "resumable": True}
     if status or not path.is_file():
         return {"status": "infrastructure_error", "reason": f"missing terminal receipt (exit {status})"}

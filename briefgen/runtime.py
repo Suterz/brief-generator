@@ -5,8 +5,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import signal
 import socket
 import subprocess
+import sys
+import threading
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -47,35 +50,80 @@ def generation_schema(value):
 
 
 @contextmanager
-def model_server(runtime, weights, lease, log, flags=(), environment=None):
+def model_server(runtime, weights, lease, log, flags=(), environment=None, owner_file=None):
     with lease.open("a") as lock, log.open("a") as stream:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if owner_file and owner_file.exists():
+            owner = read(owner_file)
+            if process_identity(owner["pid"]) == owner["process_identity"]:
+                raise RuntimeError(f"previous GPU runtime PID {owner['pid']} still exists; see {owner['log']}")
+            owner_file.unlink()
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
         base = f"http://127.0.0.1:{port}"
         command = [str(runtime), "-m", str(weights), "--host", "127.0.0.1", "--port", str(port),
                    "-c", "8192", "-ngl", "99", "-np", "1", "--jinja", *flags]
-        with subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=environment) as process:
+        process = None
+        previous_handler = None
+
+        def on_term(_signum, _frame):
+            raise SystemExit(128 + signal.SIGTERM)
+
+        if owner_file and threading.current_thread() is threading.main_thread():
+            previous_handler = signal.signal(signal.SIGTERM, on_term)
+        try:
+            if owner_file:
+                command = [sys.executable, "-B", "-m", "briefgen.runtime_child", str(os.getpid()), *command]
+            process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT, env=environment)
+            if owner_file:
+                identity = process_identity(process.pid)
+                if identity is not None:
+                    save(owner_file, {"pid": process.pid, "parent_pid": os.getpid(),
+                                      "process_identity": identity, "log": str(log)})
+            print(f"briefgen: runtime PID {process.pid} started by {os.getpid()}", file=stream, flush=True)
+            until = time.monotonic() + 120
+            while time.monotonic() < until and process.poll() is None:
+                try:
+                    with request(base + "/health", timeout=2) as response:
+                        if json.load(response).get("status") == "ok":
+                            break
+                except (URLError, TimeoutError):
+                    time.sleep(.25)
+            else:
+                raise RuntimeError(f"local model is unavailable; see {log.name}")
+            yield base
+        finally:
             try:
-                until = time.monotonic() + 120
-                while time.monotonic() < until and process.poll() is None:
-                    try:
-                        with request(base + "/health") as response:
-                            if json.load(response).get("status") == "ok":
-                                break
-                    except (URLError, TimeoutError):
-                        time.sleep(.25)
-                else:
-                    raise RuntimeError(f"local model is unavailable; see {log.name}")
-                yield base
-            finally:
-                if process.poll() is None:
+                if process is not None and process.poll() is None:
+                    print(f"briefgen: sending SIGTERM to PID {process.pid}", file=stream, flush=True)
                     process.terminate()
                     try:
                         process.wait(10)
                     except subprocess.TimeoutExpired:
+                        print(f"briefgen: sending SIGKILL to PID {process.pid}", file=stream, flush=True)
                         process.kill()
+                        try:
+                            process.wait(5)
+                        except subprocess.TimeoutExpired as error:
+                            message = f"GPU runtime PID {process.pid} survived SIGKILL; see {log.name}"
+                            print(f"briefgen: {message}", file=stream, flush=True)
+                            raise RuntimeError(message) from error
+                if owner_file:
+                    owner_file.unlink(missing_ok=True)
+            finally:
+                if previous_handler is not None:
+                    signal.signal(signal.SIGTERM, previous_handler)
+
+
+def process_identity(pid):
+    try:
+        proc = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    except FileNotFoundError:
+        return None
+    if proc[0] in {"Z", "X"}:
+        return None
+    return [Path("/proc/sys/kernel/random/boot_id").read_text().strip(), proc[19]]
 
 
 class Calls:
@@ -107,7 +155,7 @@ class Calls:
                          "runtime_sha256": sha(self.runtime), "weights_sha256": manifest[self.weights.name],
                          "weights_revision": pin["revision"], "shards": manifest, "tandem_flags": flags}
         with model_server(self.runtime, self.weights, self.lease, self.out / "model.log", flags,
-                          environment) as endpoint:
+                          environment, root / "runtime/tandem/gpu-runtime-owner.json") as endpoint:
             self.endpoint = endpoint
             try:
                 yield self

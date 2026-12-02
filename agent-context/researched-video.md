@@ -1,5 +1,17 @@
 # Researched video
 
+## 2026-12-02 — Contain a runtime that outlives its worker
+
+Topic 12's CUDA runtime hit a grammar exception during inference and
+logged shutdown. The pipeline's direct cancellation removed its worker
+but left the original GPU child under PID 1. It later still had
+SIGKILL pending while holding GPU memory. The staged supervisor now
+records process identity, uses a parent-death signal, bounds cleanup
+and refuses another launch if the old owner is still live. Isolated
+CPU subprocess tests verified checkpoint preservation, TERM/KILL cleanup,
+hard parent death and reacquisition. CUDA-side restart testing remains
+separate; supervision cannot repair a driver that does not honor SIGKILL.
+
 ## 2026-12-02 — Exact arithmetic is not a source-wording requirement
 
 The live card and PCM drafts reached exact equations but the web
