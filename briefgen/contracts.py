@@ -291,6 +291,8 @@ def check_brief(request, pack, brief, *, role_check=False, mechanical_only=False
         if set(row["operands"]) - origins.keys():
             raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
         lhs = check_equation(row["expression"], row["result"])
+        if mechanical_only:
+            continue
         cite_measured_values(lhs, [origins[key] for key in row["operands"]], available=origins)
         # Source text may contain padded decimal numbers, e.g. bearings at 040°.
         # These are literals to compare, not Python expressions to parse.

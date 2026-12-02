@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-02 — Exact arithmetic is not a source-wording requirement
+
+The live card and PCM drafts reached exact equations but the web
+validator blocked a literal number that was not copied verbatim from
+a cited passage. Web mechanical checks now verify arithmetic and
+reference identity; DeepSeek still must judge whether the quantities
+are supported or verifiably derived. Saved drafts from both topics
+pass exact checks on this change; corrupted results still fail.
+No independent live review or intake was run for these saved drafts.
+
 ## 2026-12-02 — Verified DeepSeek for all staged text calls
 
 Storyteller intake now has its own DeepSeek tandem call and exact bundle
