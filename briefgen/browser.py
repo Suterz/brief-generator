@@ -10,6 +10,7 @@ SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
 STRING = {"type": "string", "maxLength": 240}
 KEEP = obj(section=STRING, requirements=seq(STRING, 1, 7), claim=STRING, rationale=STRING)
 NEXT_SECTION = re.compile(r"\bnext section\b", re.I)
+NAMED_SECTION = re.compile(r"""^read\s+(?:the\s+)?(.{1,80}?)\s+section\b""", re.I)
 ACTION = obj(action=choices("search", "results", "next", "open", "find", "read", "index", "links", "progress",
                               "finish_and_write", "unsupported", "clarify", "no_progress"),
               value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
@@ -223,6 +224,18 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                         return {"error": "all sections of this document have been displayed", "document": doc_id}
                 else:
                     section = "1"
+                    if named := NAMED_SECTION.match(value):
+                        heading = named[1].strip("\"'").casefold()
+                        page, spans = docs[doc_id]
+                        positions = {row["start"] for row in page.get("headings", [])
+                                     if row["text"].casefold() == heading}
+                        matches = [i for i, (start, end) in enumerate(spans, 1)
+                                   if any(start <= offset < end for offset in positions)]
+                        if len(matches) == 1:
+                            section = str(matches[0])
+                        elif len(matches) > 1:
+                            return {"error": "heading matches more than one section",
+                                    "available_sections": [f"{doc_id}.{i}" for i in matches]}
             if len(section) > 6:
                 return {"error": "section number is out of range", "document": doc_id}
             return view(doc_id, int(section))
