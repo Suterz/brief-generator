@@ -106,12 +106,16 @@ def field(content, path):
     return parent, key, schema
 
 
-def patch_content(call, content, packet, plan, feedback, attempt):
-    replacement = deepcopy(content)
-    pointers = plan["fields"]
+def check_patch_paths(pointers):
     if not pointers or len(pointers) != len(set(pointers)) or any(
             second.startswith(first + "/") for first in pointers for second in pointers):
         raise ValueError("repair must name distinct non-overlapping fields")
+
+
+def patch_content(call, content, packet, plan, feedback, attempt):
+    replacement = deepcopy(content)
+    pointers = plan["fields"]
+    check_patch_paths(pointers)
     updates = {pointer: field(replacement, pointer) for pointer in pointers}
     changes = call(f"web-patch-{attempt:02}", SYNTH / "semantic-patch.md",
                    {**packet, "previous_content": content, "repair_plan": plan, "findings": feedback},
@@ -208,6 +212,13 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                 passed = True
                 break
             continue
+        if plan["fields"]:
+            try:
+                check_patch_paths(plan["fields"])
+            except ValueError as error:
+                history[-1]["protocol_error"] = str(error)
+                save(out / f"repair-plan-rejected-{label}.json", history[-1])
+                continue
         if not claim(ledger, str(out.resolve()), action, attempt):
             raise Stop("resource_limit_reached", "shared content repair limit")
         if action == "research":
