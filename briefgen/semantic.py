@@ -159,7 +159,8 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
         revision = 1
         pack = completed_evidence
         if pack is None:
-            pack = research(out, call, request, assignment, research_revision, feedback, prior=partial_evidence)
+            pack = research(out, call, request, assignment, research_revision, feedback, prior=partial_evidence,
+                            source_checkpoint=source_checkpoint)
         packet = packet_for(out, request, assignment, pack)
         content = call("synthesize-01", SYNTH / "web.md", packet, numbered_content_schema(packet, web=True), 3100)
         brief = make_brief(request, pack, numbered_content(content, mechanical_only=True), 1)
@@ -306,6 +307,9 @@ def saved_research(source, request_hash):
     if not (status == "interrupted" or (status == "resource_limit_reached" and expected)):
         raise ValueError("saved research does not bind to an interrupted run of the original request")
     checkpoint = {"assignment": assignment, "interruption": interruption}
+    pointer = source / "source-checkpoint.json"
+    if pointer.is_file():
+        checkpoint["source_checkpoint"] = read(pointer)
     if expected:
         partial = read(path.with_name(path.name.replace("research-interruption-", "partial-evidence-")))
         if (digest(partial) != expected or partial["request_sha256"] != request_hash or
@@ -342,7 +346,8 @@ def resume_research(args, call, request):
     feedback = [{"prior_research_interruption": checkpoint["interruption"]}]
     return run(args.out, call, request, checkpoint["assignment"], feedback,
                research_revision=revision + 1,
-               partial_evidence=checkpoint.get("partial_evidence"))
+               partial_evidence=checkpoint.get("partial_evidence"),
+               source_checkpoint=checkpoint.get("source_checkpoint"))
 
 
 def resume_draft(args, call, request):
