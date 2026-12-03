@@ -227,15 +227,20 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                     if named := NAMED_SECTION.match(value):
                         heading = named[1].strip("\"'").casefold()
                         page, spans = docs[doc_id]
-                        positions = {row["start"] for row in page.get("headings", [])
-                                     if row["text"].casefold() == heading}
-                        matches = [i for i, (start, end) in enumerate(spans, 1)
-                                   if any(start <= offset < end for offset in positions)]
+                        headings = page.get("headings", [])
+                        selected = [row for row in headings if row["text"].casefold() == heading]
+                        if not selected and "/" in heading:
+                            parts = {part.strip() for part in heading.split("/")}
+                            selected = [row for row in headings if row["text"].casefold() in parts]
+                        matches = {i: [row["text"] for row in selected if start <= row["start"] < end]
+                                   for i, (start, end) in enumerate(spans, 1)}
+                        matches = {i: titles for i, titles in matches.items() if titles}
                         if len(matches) == 1:
-                            section = str(matches[0])
+                            section = str(next(iter(matches)))
                         elif len(matches) > 1:
                             return {"error": "heading matches more than one section",
-                                    "available_sections": [f"{doc_id}.{i}" for i in matches]}
+                                    "available_sections": [{"id": f"{doc_id}.{i}", "headings": titles}
+                                                           for i, titles in matches.items()]}
             if len(section) > 6:
                 return {"error": "section number is out of range", "document": doc_id}
             return view(doc_id, int(section))
