@@ -124,6 +124,12 @@ def check_patch_paths(pointers):
         raise ValueError("repair must name distinct non-overlapping fields")
 
 
+def normalize_patch_paths(pointers):
+    """Use each requested path once; a selected parent already covers its children."""
+    unique = list(dict.fromkeys(pointers))
+    return [path for path in unique if not any(path.startswith(parent + "/") for parent in unique)]
+
+
 def patch_content(call, content, packet, plan, feedback, attempt):
     replacement = deepcopy(content)
     pointers = plan["fields"]
@@ -227,13 +233,11 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                 passed = True
                 break
             continue
-        if plan["fields"]:
-            try:
-                check_patch_paths(plan["fields"])
-            except ValueError as error:
-                history[-1]["protocol_error"] = str(error)
-                save(out / f"repair-plan-rejected-{label}.json", history[-1])
-                continue
+        fields = normalize_patch_paths(plan["fields"])
+        if fields != plan["fields"]:
+            history[-1]["applied_fields"] = fields
+            save(out / f"repair-path-normalization-{label}.json", history[-1])
+            plan = {**plan, "fields": fields}
         if not claim(ledger, str(out.resolve()), action, attempt):
             raise Stop("resource_limit_reached", "shared content repair limit")
         if action == "research":
