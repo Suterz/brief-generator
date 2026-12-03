@@ -51,6 +51,10 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
     hits, docs, seen_sections, queries, attempted = {}, {}, {}, set(), set()
     sources = {row["id"]: row for row in prior["sources"]} if prior else {}
     evidence = [{**row, "requirements": list(row["requirements"])} for row in prior["passages"]] if prior else []
+    retained = {}
+    for row in evidence:
+        source = sources[row["source_id"]]
+        retained.setdefault((source["url"], source["raw_sha256"], row["start"], row["end"]), row)
     support = []
     required = {row["id"] for row in assignment["requirements"]}
     events = 0
@@ -346,21 +350,25 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                     mark["claim"].strip() and mark["rationale"].strip()):
                 problems.append(label)
                 continue
-            prior_row = next((row for row in evidence if row["id"] == label.replace(".", "-")), None)
+            doc_id, start, end, quote = seen_sections[label]
+            page, _ = docs[doc_id]
+            identity = page["page"], page["sha256"], start, end
+            prior_row = retained.get(identity)
             if prior_row:
                 additional = sorted(set(mark["requirements"]) - set(prior_row["requirements"]))
                 prior_row["requirements"].extend(additional)
-                if mark not in support:
-                    support.append(mark)
+                canonical_section = ".".join(prior_row["id"].rsplit("-", 1))
+                canonical_mark = {**mark, "section": canonical_section}
+                if canonical_mark not in support:
+                    support.append(canonical_mark)
                 continue
-            doc_id, start, end, quote = seen_sections[label]
-            page, _ = docs[doc_id]
             sources.setdefault(doc_id, {"id": doc_id, "url": page["page"], "publisher": page["publisher"],
-                                        "retrieved_at": page["retrieved"], "raw_sha256": page["sha256"],
-                                        "text_sha256": sha256(page["text"].encode()).hexdigest()})
-            evidence.append({"id": label.replace(".", "-"), "source_id": doc_id, "quote": quote,
-                             "context": page["text"][max(0, start-180):end+180][:3000],
-                             "start": start, "end": end, "requirements": mark["requirements"]})
+                                         "retrieved_at": page["retrieved"], "raw_sha256": page["sha256"],
+                                         "text_sha256": sha256(page["text"].encode()).hexdigest()})
+            retained[identity] = {"id": label.replace(".", "-"), "source_id": doc_id, "quote": quote,
+                                  "context": page["text"][max(0, start-180):end+180][:3000],
+                                  "start": start, "end": end, "requirements": list(mark["requirements"])}
+            evidence.append(retained[identity])
             support.append(mark)
         if problems and plan["action"] == "finish_and_write":
             observation = {"error": "keep must name a viewed section, a known requirement and the claim rationale",
