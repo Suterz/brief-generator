@@ -19,9 +19,10 @@ records viewed section IDs, the requirement IDs each section supports,
 one specific claim and why the section supports it. Use exact IDs in
 tool arguments; when a tool rejects a missing ID, choose from its
 returned IDs. Use `open_gaps` for what you still need to learn.
-On a repair, `saved_documents` lists already-opened source snapshots.
+On a repair or restart, `saved_documents` lists already-opened source snapshots.
 Use their current document IDs to locate missing passages before
 searching the web again, when those sources can resolve the gap.
+`saved_hits`, if present, can be opened without repeating the old search.
 `checkpoint_section`, when present, is already visible in `sections`.
 Assess that section yourself and keep it only if it supports the claim.
 Do not treat proof of one requirement as

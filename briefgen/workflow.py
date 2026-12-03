@@ -762,6 +762,10 @@ def prepare_with_model(args, call):
         from .semantic import resume_draft
 
         return resume_draft(args, call, incoming)
+    if getattr(args, "research_from", None):
+        from .semantic import resume_research
+
+        return resume_research(args, call, incoming)
     (out / "original-request.txt").write_text(raw)
     if args.text:
         normalized = call("normalize-request", SKILLS / "evaluate/v2/normalize.md", incoming,

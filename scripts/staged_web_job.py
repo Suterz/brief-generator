@@ -11,6 +11,7 @@ import time
 
 from briefgen.contracts import digest, read, request_input, save
 from briefgen.runtime import sha
+from briefgen.semantic import saved_research
 
 
 def process(command, path, env):
@@ -93,6 +94,7 @@ def run(args):
     candidate = candidate_configuration(args.lab)
     config = {"request_sha256": request_hash, "request_file_sha256": sha(args.input), "candidate": candidate}
     draft_source = None
+    research_source = None
     inspection = None
     if draft_root := os.getenv("BRIEFGEN_REUSE_DRAFTS"):
         prior = Path(draft_root) / args.input.stem
@@ -104,6 +106,12 @@ def run(args):
                 if candidate_note.is_file():
                     inspection = candidate_note.resolve()
                     config["inspection_file_sha256"] = sha(inspection)
+    if not draft_source and (research_root := os.getenv("BRIEFGEN_RESEARCH_CHECKPOINTS")):
+        prior = (Path(research_root) / args.input.stem).resolve()
+        if prior.is_dir():
+            research_source = prior
+            config["research_source"] = str(prior)
+            config["research_checkpoint_sha256"] = digest(saved_research(prior, request_hash))
     budget = candidate["repair_limit"]
     pin = out / "job-configuration.json"
     if pin.exists() and read(pin) != config:
@@ -128,6 +136,8 @@ def run(args):
             command += ["--draft-from", draft_source]
             if inspection:
                 command += ["--feedback", inspection]
+        elif research_source:
+            command += ["--research-from", research_source]
         terminal = process(command, stage / "terminal.json", env)
         stages.append({"stage": str(stage), "brief": terminal})
         if terminal["status"] != "accepted":

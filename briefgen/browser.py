@@ -14,14 +14,17 @@ ACTION = obj(action=choices("search", "results", "next", "open", "find", "read",
               value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
 
 
-def saved_documents(store, revision):
-    """Return previously opened pages whose raw bytes are still available."""
-    pages = {}
+def saved_transactions(store, revision):
     for path in sorted(store.glob("r*-*.json")):
         match = re.fullmatch(r"r(\d+)-(\d+)\.json", path.name)
-        if not match or int(match[1]) >= revision:
-            continue
-        record = read(path)
+        if match and int(match[1]) < revision:
+            yield read(path)
+
+
+def saved_documents(store, transactions):
+    """Return previously opened pages whose raw bytes are still available."""
+    pages = {}
+    for record in transactions:
         if record["action"] != "document":
             continue
         page = record["result"]
@@ -47,7 +50,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
     events = 0
     cached = {}
     pages = {}
-    restored = list(saved_documents(store, revision)) if prior else []
+    archived = list(saved_transactions(store, revision)) if revision > 1 else []
+    restored = list(saved_documents(store, archived))
     for page in restored:
         docs[f"d{revision}-{len(docs) + 1}"] = page, list(sections(page["text"]))
 
@@ -218,9 +222,15 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                     "next_offset": offset+12 if offset+12 < len(rows) and (not query or offset) else None}
         return {"error": "use read d1-1.3, find d1-1:literal words, or links d1-1:keyword"}
 
-    if restored:
+    if prior is None and archived:
+        for record in archived:
+            if record["action"] in {"web-search", "web-wiki", "web-next"}:
+                leads(record["result"].get("admitted", []))
+    if restored or hits:
         observation = {"saved_documents": [{"id": label, "url": page["page"]}
                                            for label, (page, _) in docs.items()]}
+        if hits:
+            observation["saved_hits"] = list(hits.values())[:8]
         if source_checkpoint:
             start, end = source_checkpoint["start"], source_checkpoint["end"]
             for label, (page, spans) in docs.items():

@@ -140,7 +140,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             revision += 1
             brief = make_brief(request, pack, brief["content"], revision)
     else:
-        research_revision = revision = 1
+        revision = 1
         pack = research(out, call, request, assignment, research_revision, feedback)
         packet = packet_for(out, request, assignment, pack)
         content = call("synthesize-01", SYNTH / "web.md", packet, numbered_content_schema(packet, web=True), 3100)
@@ -256,6 +256,34 @@ def saved_draft(source, request_hash):
     raise ValueError("saved draft has no matching evidence packet")
 
 
+def saved_research(source, request_hash):
+    request = read(source / "topic-request.json")
+    if digest(request) != request_hash or read(source / "job-outcome.json")["status"] != "interrupted":
+        raise ValueError("saved research does not bind to an interrupted run of the original request")
+    return {"assignment": read(source / "research-assignment.json"),
+            "interruption": read(source / "research-interruption-01.json")}
+
+
+def latest_research_revision(source):
+    revisions = [int(path.stem.split("-")[1]) for path in source.glob("support-*.json")]
+    for path in (source / "retrieval").glob("r*-*.json"):
+        if match := re.fullmatch(r"r(\d+)-\d+\.json", path.name):
+            revisions.append(int(match[1]))
+    return max(revisions, default=1)
+
+
+def resume_research(args, call, request):
+    source = args.research_from
+    checkpoint = saved_research(source, digest(request))
+    shutil.copytree(source / "retrieval", args.out / "retrieval", dirs_exist_ok=True)
+    save(args.out / "resumed-research.json", {"source": str(source), **checkpoint})
+    save(args.out / "topic-request.json", request)
+    save(args.out / "research-assignment.json", checkpoint["assignment"])
+    feedback = [{"prior_research_interruption": checkpoint["interruption"]}]
+    return run(args.out, call, request, checkpoint["assignment"], feedback,
+               research_revision=latest_research_revision(source) + 1)
+
+
 def resume_draft(args, call, request):
     source = args.draft_from
     previous = saved_draft(source, digest(request))
@@ -269,11 +297,7 @@ def resume_draft(args, call, request):
     save(args.out / "resumed-draft.json", {"source": str(source), **previous})
     save(args.out / "topic-request.json", request)
     save(args.out / "research-assignment.json", previous["assignment"])
-    revisions = [int(path.stem.split("-")[1]) for path in source.glob("support-*.json")]
-    for path in (source / "retrieval").glob("r*-*.json"):
-        if match := re.fullmatch(r"r(\d+)-\d+\.json", path.name):
-            revisions.append(int(match[1]))
-    revision = max(revisions, default=1)
+    revision = latest_research_revision(source)
     save(args.out / f"evidence-{revision:02}.json", previous["evidence"])
     return run(args.out, call, request, previous["assignment"], inspection["findings"] if inspection else [],
                previous=previous, research_revision=revision,
