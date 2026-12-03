@@ -7,10 +7,12 @@ import operator
 OPERATIONS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
 
 
-def calculate(expression):
-    """Accept a bounded numeric expression, never names, calls or exponentiation."""
+def calculate(expression, *, allow_powers=False):
+    """Interpret bounded numeric notation without evaluating arbitrary code."""
     if not isinstance(expression, str) or len(expression) > 120:
         raise ValueError("arithmetic expression must be short text")
+    if allow_powers:
+        expression = expression.replace("^", "**")
     try:
         tree = ast.parse(expression, mode="eval")
     except SyntaxError as error:
@@ -27,6 +29,11 @@ def calculate(expression):
                 exact = -exact
         elif isinstance(node, ast.BinOp) and type(node.op) in OPERATIONS:
             exact = OPERATIONS[type(node.op)](value(node.left), value(node.right))
+        elif allow_powers and isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            base, exponent = value(node.left), value(node.right)
+            if exponent.denominator != 1 or abs(exponent) > 12:
+                raise ValueError("arithmetic requires a bounded integer exponent")
+            exact = base ** int(exponent)
         else:
             raise ValueError("only arithmetic with numbers is supported")
         if max(abs(exact.numerator), exact.denominator) > 10**12:

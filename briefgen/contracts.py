@@ -218,7 +218,7 @@ def verify_teaching_order(ordered, facts):
     return steps
 
 
-def check_equation(expression, result):
+def check_equation(expression, result, *, allow_powers=False):
     from .arithmetic import calculate
     from fractions import Fraction
 
@@ -235,9 +235,9 @@ def check_equation(expression, result):
         value = Fraction(numerator) * first_scale / bottom
         return f"({value.numerator}/{value.denominator})"
 
-    value = calculate(re.sub(MEASURED_RATIO, cancel_units, lhs).strip())
-    if ((separator and value != calculate(rhs.strip()))
-            or value != calculate(result.strip().removesuffix("%").strip())):
+    value = calculate(re.sub(MEASURED_RATIO, cancel_units, lhs).strip(), allow_powers=allow_powers)
+    if ((separator and value != calculate(rhs.strip(), allow_powers=allow_powers))
+            or value != calculate(result.strip().removesuffix("%").strip(), allow_powers=allow_powers)):
         raise ValueError("arithmetic expression, equality and reported result disagree")
     return lhs
 
@@ -290,7 +290,7 @@ def check_brief(request, pack, brief, *, role_check=False, mechanical_only=False
         # trailing percent sign records that unit, never a modulo operator.
         if set(row["operands"]) - origins.keys():
             raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
-        lhs = check_equation(row["expression"], row["result"])
+        lhs = check_equation(row["expression"], row["result"], allow_powers=mechanical_only)
         if mechanical_only:
             continue
         cite_measured_values(lhs, [origins[key] for key in row["operands"]], available=origins)

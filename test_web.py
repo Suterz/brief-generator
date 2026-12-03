@@ -7,13 +7,20 @@ from unittest.mock import patch
 
 from briefgen import browser, web
 from briefgen.arithmetic import calculate
-from briefgen.contracts import verify_snapshots
+from briefgen.contracts import check_equation, verify_snapshots
 
 
 class PublicWebTests(unittest.TestCase):
     def test_bad_expressions_are_recoverable_checker_failures(self):
         with self.assertRaisesRegex(ValueError, "invalid arithmetic"):
             calculate("50 +")
+
+    def test_staged_integer_power_notation_uses_exact_arithmetic(self):
+        self.assertEqual(check_equation("30^2", "900", allow_powers=True), "30^2")
+        with self.assertRaisesRegex(ValueError, "result disagree"):
+            check_equation("30^2", "901", allow_powers=True)
+        with self.assertRaisesRegex(ValueError, "bounded integer exponent"):
+            check_equation("30^100", "1", allow_powers=True)
     def test_disallowed_url_and_rebinding_addresses(self):
         for url in ("http://example.org/", "file:///etc/passwd", "https://user@example.org/",
                     "https://example.org:8000/", "https://example.org\\@localhost/"):

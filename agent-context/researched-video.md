@@ -1,5 +1,14 @@
 # Researched video
 
+## 2026-12-03 — Recover a general method and exact power notation
+
+Topic 09 asked for a booklet page count despite the original request
+being for a general method. The assignment skill now distinguishes a
+method from a caller-requested specific instance. Topic 10's saved
+failure rejected `30^2`; staging mechanical checks now accept bounded
+integer powers and still reject false results. These changes do not
+constitute live acceptance of either topic.
+
 ## 2026-12-02 — Contain a runtime that outlives its worker
 
 Topic 12's CUDA runtime hit a grammar exception during inference and

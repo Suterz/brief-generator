@@ -275,6 +275,8 @@ def numbered_content_schema(packet, *, web=False):
     fields["terms"]["items"]["properties"]["first_step"] = number
     fields["example"]["properties"]["steps"] = seq(number, 1)
     if web:
+        derivation_fields = fields["derivations"]["items"]["properties"]
+        derivation_fields["expression"]["pattern"] = r"^[0-9+*/^÷ .()=WhkM\-]+$"
         for name in ("steps", "terms", "visible_relationships"):
             fields[name]["minItems"] = 0
         if not packet["passages"] and not any(row["status"] in {"approved", "hypothetical"}
