@@ -55,6 +55,14 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
     for page in restored:
         docs[f"d{revision}-{len(docs) + 1}"] = page, list(sections(page["text"]))
 
+    def evidence_pack():
+        pack = {"schema_version": "EvidencePack/1", "request_sha256": digest(request),
+                "assignment_sha256": digest(assignment), "sources": list(sources.values()),
+                "passages": evidence, "material": request["material"]}
+        validate(WEB_EVIDENCE, pack)
+        verify_snapshots(pack, store)
+        return pack
+
     def transaction(action, value, run):
         nonlocal events
         if (action, value) in cached:
@@ -252,7 +260,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
         observations = {("search", query, None): observation}
     history = []
     sent_packets = set()
-    rejected_commands = set()
+    stalled_commands = set()
     plan = {"open_gaps": []}
     step = 0
     while True:
@@ -324,26 +332,26 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
             observation = choose(plan["action"], plan["value"])
             if not observation.get("error"):
                 observations[key] = observation.copy()
-        if observation.get("error"):
+        if observation.get("error") or observation.get("already_observed"):
             state = digest({"hits": list(hits), "documents": list(docs), "attempted": sorted(attempted),
-                            "evidence": evidence, "support": support, "error": observation})
-            rejected = key, state
-            if rejected in rejected_commands:
-                reason = "same rejected browser command against unchanged state"
+                            "evidence": evidence, "support": support, "observation": observation})
+            stalled = key, state
+            if stalled in stalled_commands:
+                reason = ("same rejected browser command against unchanged state" if observation.get("error")
+                          else "same browser observation with no new evidence or support")
+                partial = evidence_pack()
+                save(out / f"partial-evidence-{revision:02}.json", partial)
                 save(out / f"research-interruption-{revision:02}.json", {
                     "status": "interrupted", "resumable": True, "reason": reason,
                     "model_call": f"browse-{revision:02}-{step:02}", "action": plan, "observation": observation,
+                    "partial_evidence_sha256": digest(partial),
                 })
                 raise Stop("interrupted", reason)
-            rejected_commands.add(rejected)
+            stalled_commands.add(stalled)
         if problems:
             observation["rejected_keeps"] = problems
             observation["keep_error"] = "Only previously displayed sections can be retained; retry after reading."
-    pack = {"schema_version": "EvidencePack/1", "request_sha256": digest(request),
-            "assignment_sha256": digest(assignment), "sources": list(sources.values()),
-            "passages": evidence, "material": request["material"]}
-    validate(WEB_EVIDENCE, pack)
-    verify_snapshots(pack, store)
+    pack = evidence_pack()
     save(out / f"evidence-{revision:02}.json", pack)
     save(out / f"support-{revision:02}.json", {"support_notes": support, "open_gaps": plan["open_gaps"],
                                               "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
