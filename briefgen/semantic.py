@@ -2,6 +2,7 @@
 from copy import deepcopy
 import os
 from pathlib import Path
+import re
 import shutil
 
 from .browser import research
@@ -111,6 +112,7 @@ def bundle_for(request, assignment, pack, brief):
 
 def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None):
     ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
+    inspection = {"independent_inspection": feedback} if previous and not rejection and feedback else {}
     if previous:
         pack, brief = previous["evidence"], previous["brief"]
         revision = brief["revision"]
@@ -135,8 +137,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             except ValueError as error:
                 feedback = [{"kind": "mechanical", "observation": str(error)}]
             else:
-                inspection = {"independent_inspection": feedback} if previous and attempt == 1 and feedback else {}
-                review_packet = {**packet, **inspection}
+                review_packet = {**packet, **(inspection if attempt == 1 else {})}
                 review_key = digest({"brief": brief, "packet": review_packet})
                 if review_key not in reviewed:
                     reviewed[review_key] = review(out, call, review_packet, brief, label)
@@ -146,7 +147,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                     break
         intake_rejection = (rejection if attempt == 1 else None)
         plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
-                    {**packet, "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
+                     {**packet, **inspection, "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
                      "intake_rejection": intake_rejection,
                      "prior_repairs": history}, PLAN, 850)
         action = plan["action"]
@@ -188,8 +189,10 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             raise Stop("resource_limit_reached", "shared content repair limit")
         if action == "research":
             research_revision += 1
-            pack = research(out, call, request, assignment, research_revision,
-                            [*feedback, {"model_research_gap": plan["reason"]}], prior=pack)
+            research_feedback = [*feedback, {"model_research_gap": plan["reason"]}]
+            if inspection:
+                research_feedback.append(inspection)
+            pack = research(out, call, request, assignment, research_revision, research_feedback, prior=pack)
             packet = packet_for(out, request, assignment, pack, research_revision=research_revision)
         if plan["fields"]:
             content = patch_content(call, brief["content"], packet, plan, feedback, attempt)
@@ -243,6 +246,9 @@ def resume_draft(args, call, request):
     save(args.out / "topic-request.json", request)
     save(args.out / "research-assignment.json", previous["assignment"])
     revisions = [int(path.stem.split("-")[1]) for path in source.glob("support-*.json")]
+    for path in (source / "retrieval").glob("r*-*.json"):
+        if match := re.fullmatch(r"r(\d+)-\d+\.json", path.name):
+            revisions.append(int(match[1]))
     revision = max(revisions, default=1)
     save(args.out / f"evidence-{revision:02}.json", previous["evidence"])
     return run(args.out, call, request, previous["assignment"], inspection["findings"] if inspection else [],

@@ -10,8 +10,28 @@ SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
 STRING = {"type": "string", "maxLength": 240}
 KEEP = obj(section=STRING, requirements=seq(STRING, 1, 7), claim=STRING, rationale=STRING)
 ACTION = obj(action=choices("search", "results", "next", "open", "find", "read", "index", "links", "progress",
-                             "finish_and_write", "unsupported", "clarify", "no_progress"),
+                              "finish_and_write", "unsupported", "clarify", "no_progress"),
               value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
+
+
+def saved_documents(store, revision):
+    """Return previously opened pages whose raw bytes are still available."""
+    pages = {}
+    for path in sorted(store.glob("r*-*.json")):
+        match = re.fullmatch(r"r(\d+)-(\d+)\.json", path.name)
+        if not match or int(match[1]) >= revision:
+            continue
+        record = read(path)
+        if record["action"] != "document":
+            continue
+        page = record["result"]
+        raw_hash = page.get("sha256", "")
+        if not re.fullmatch(r"[0-9a-f]{64}", raw_hash) or not page.get("text"):
+            continue
+        raw = store / f"{raw_hash}.raw"
+        if raw.is_file() and sha256(raw.read_bytes()).hexdigest() == raw_hash:
+            pages.setdefault((page["page"], raw_hash), page)
+    return pages.values()
 
 
 def research(out, call, request, assignment, revision, feedback, prior=None):
@@ -27,6 +47,9 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
     events = 0
     cached = {}
     pages = {}
+    restored = list(saved_documents(store, revision)) if prior else []
+    for page in restored:
+        docs[f"d{revision}-{len(docs) + 1}"] = page, list(sections(page["text"]))
 
     def transaction(action, value, run):
         nonlocal events
@@ -195,11 +218,17 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                     "next_offset": offset+12 if offset+12 < len(rows) and (not query or offset) else None}
         return {"error": "use read d1-1.3, find d1-1:literal words, or links d1-1:keyword"}
 
-    observation = find_hits(assignment["searches"][0])
+    if restored:
+        observation = {"saved_documents": [{"id": label, "url": page["page"]}
+                                           for label, (page, _) in docs.items()]}
+        observations = {}
+    else:
+        query = assignment["searches"][0]
+        observation = find_hits(query)
+        observations = {("search", query, None): observation}
     history = []
     sent_packets = set()
     rejected_commands = set()
-    observations = {("search", assignment["searches"][0], None): observation}
     plan = {"open_gaps": []}
     step = 0
     while True:
