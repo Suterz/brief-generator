@@ -131,7 +131,7 @@ def bundle_for(request, assignment, pack, brief):
 
 
 def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None,
-        source_checkpoint=None):
+        source_checkpoint=None, partial_evidence=None):
     ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
     inspection = {"independent_inspection": feedback} if previous and not rejection and feedback else {}
     if previous:
@@ -145,7 +145,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             brief = make_brief(request, pack, brief["content"], revision)
     else:
         revision = 1
-        pack = research(out, call, request, assignment, research_revision, feedback)
+        pack = research(out, call, request, assignment, research_revision, feedback, prior=partial_evidence)
         packet = packet_for(out, request, assignment, pack)
         content = call("synthesize-01", SYNTH / "web.md", packet, numbered_content_schema(packet, web=True), 3100)
         brief = make_brief(request, pack, numbered_content(content, mechanical_only=True), 1)
@@ -271,12 +271,23 @@ def saved_research(source, request_hash):
     request = read(source / "topic-request.json")
     if digest(request) != request_hash or read(source / "job-outcome.json")["status"] != "interrupted":
         raise ValueError("saved research does not bind to an interrupted run of the original request")
-    return {"assignment": read(source / "research-assignment.json"),
-            "interruption": read(source / "research-interruption-01.json")}
+    assignment = read(source / "research-assignment.json")
+    path = max(source.glob("research-interruption-*.json"))
+    interruption = read(path)
+    checkpoint = {"assignment": assignment, "interruption": interruption}
+    if expected := interruption.get("partial_evidence_sha256"):
+        partial = read(path.with_name(path.name.replace("research-interruption-", "partial-evidence-")))
+        if (digest(partial) != expected or partial["request_sha256"] != request_hash or
+                partial["assignment_sha256"] != digest(assignment)):
+            raise ValueError("saved partial evidence does not bind to the interrupted research")
+        verify_snapshots(partial, source / "retrieval")
+        checkpoint["partial_evidence"] = partial
+    return checkpoint
 
 
 def latest_research_revision(source):
-    revisions = [int(path.stem.split("-")[1]) for path in source.glob("support-*.json")]
+    revisions = [int(path.stem.rsplit("-", 1)[1])
+                 for pattern in ("support-*.json", "research-interruption-*.json") for path in source.glob(pattern)]
     for path in (source / "retrieval").glob("r*-*.json"):
         if match := re.fullmatch(r"r(\d+)-\d+\.json", path.name):
             revisions.append(int(match[1]))
@@ -292,7 +303,8 @@ def resume_research(args, call, request):
     save(args.out / "research-assignment.json", checkpoint["assignment"])
     feedback = [{"prior_research_interruption": checkpoint["interruption"]}]
     return run(args.out, call, request, checkpoint["assignment"], feedback,
-               research_revision=latest_research_revision(source) + 1)
+               research_revision=latest_research_revision(source) + 1,
+               partial_evidence=checkpoint.get("partial_evidence"))
 
 
 def resume_draft(args, call, request):

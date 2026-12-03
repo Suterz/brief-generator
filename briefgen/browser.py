@@ -9,6 +9,7 @@ from .web import open_page, search, sections
 SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
 STRING = {"type": "string", "maxLength": 240}
 KEEP = obj(section=STRING, requirements=seq(STRING, 1, 7), claim=STRING, rationale=STRING)
+NEXT_SECTION = re.compile(r"\bnext section\b", re.I)
 ACTION = obj(action=choices("search", "results", "next", "open", "find", "read", "index", "links", "progress",
                               "finish_and_write", "unsupported", "clarify", "no_progress"),
               value=STRING, keep=seq(KEEP, 0, 3), open_gaps=seq(STRING, 0, 7))
@@ -200,7 +201,15 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                         "available_document_ids": list(docs)}
             if not section:
                 ordinal = re.search(r"\b" + re.escape(doc_id) + r"\s+section\s+([0-9]+)\b", value, re.I)
-                section = ordinal[1] if ordinal else "1"
+                if ordinal:
+                    section = ordinal[1]
+                elif NEXT_SECTION.search(value):
+                    section = next((str(i) for i in range(1, len(docs[doc_id][1]) + 1)
+                                    if f"{doc_id}.{i}" not in seen_sections), None)
+                    if section is None:
+                        return {"error": "all sections of this document have been displayed", "document": doc_id}
+                else:
+                    section = "1"
             if len(section) > 6:
                 return {"error": "section number is out of range", "document": doc_id}
             return view(doc_id, int(section))
@@ -323,7 +332,11 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
         if plan["action"] == "progress":
             observation = {"progress": plan["value"], "open_gaps": plan["open_gaps"]}
             continue
-        cursor = pages.get(plan["value"], (None, None, None))[2] if plan["action"] == "next" else None
+        cursor = None
+        if plan["action"] == "next":
+            cursor = pages.get(plan["value"], (None, None, None))[2]
+        elif plan["action"] == "read" and NEXT_SECTION.search(plan["value"]):
+            cursor = sorted(seen_sections)
         key = plan["action"], plan["value"], digest(cursor) if cursor is not None else None
         history.append(f"{plan['action']} {plan['value']}")
         if key in observations and plan["action"] in {"search", "open", "read", "find", "index"}:
