@@ -296,12 +296,19 @@ def check_brief(request, pack, brief, *, role_check=False, mechanical_only=False
     calculations = index(content["derivations"])
     if origins.keys() & calculations.keys():
         raise ValueError("evidence and derivation IDs collide")
-    for row in calculations.values():
+    arithmetic_errors = []
+    for position, row in enumerate(calculations.values()):
         # The result is a magnitude in the calculation's output unit. A
         # trailing percent sign records that unit, never a modulo operator.
-        if set(row["operands"]) - origins.keys():
-            raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
-        lhs = check_equation(row["expression"], row["result"], allow_powers=mechanical_only)
+        try:
+            if set(row["operands"]) - origins.keys():
+                raise ValueError(f"{row['id']}: incorrect or unsupported derivation")
+            lhs = check_equation(row["expression"], row["result"], allow_powers=mechanical_only)
+        except ValueError as error:
+            if not mechanical_only:
+                raise
+            arithmetic_errors.append(f"/derivations/{position} ({row['id']}): {error}")
+            continue
         if mechanical_only:
             continue
         cite_measured_values(lhs, [origins[key] for key in row["operands"]], available=origins)
@@ -315,6 +322,9 @@ def check_brief(request, pack, brief, *, role_check=False, mechanical_only=False
         expression = re.sub(r"\*100(?![\d.])", "", expression)
         if literal_numbers(expression) - operands:
             raise ValueError(f"{row['id']}: arithmetic introduces an uncited operand")
+    if arithmetic_errors:
+        raise ValueError("Use only a numeric expression and numeric result for each derivation. "
+                         + "\n".join(arithmetic_errors))
     for row in facts.values():
         if set(row["evidence_ids"]) - (origins.keys() | calculations.keys()):
             raise ValueError(f"{row['id']}: unsupported evidence reference")
