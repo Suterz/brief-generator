@@ -171,7 +171,12 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
             return view(doc_id, int(section))
         doc_id, _, query = value.partition(":")
         if doc_id not in docs:
-            return {"error": "use an opened document ID"}
+            first = next(iter(docs), None)
+            example = {"find": f"{first}:literal text", "index": f"{first}:0", "links": f"{first}:keyword"}
+            return {"error": "use an opened document ID",
+                    "available_documents": [{"id": label, "url": page["page"]}
+                                            for label, (page, _) in docs.items()],
+                    "example": example.get(action) if first else None}
         page, spans = docs[doc_id]
         if action == "index":
             return document_index(doc_id, int(query) if query.isdecimal() and len(query) <= 5 else 0)
