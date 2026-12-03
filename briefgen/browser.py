@@ -51,6 +51,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
     hits, docs, seen_sections, queries, attempted = {}, {}, {}, set(), set()
     sources = {row["id"]: row for row in prior["sources"]} if prior else {}
     evidence = [{**row, "requirements": list(row["requirements"])} for row in prior["passages"]] if prior else []
+    evidence_ids = {row["id"]: row for row in evidence}
     retained = {}
     for row in evidence:
         source = sources[row["source_id"]]
@@ -347,8 +348,14 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
         problems = []
         for mark in plan["keep"]:
             label = mark["section"]
-            if label not in seen_sections or set(mark["requirements"]) - required or not (
-                    mark["claim"].strip() and mark["rationale"].strip()):
+            requirements = set(mark["requirements"])
+            if requirements - required or not (mark["claim"].strip() and mark["rationale"].strip()):
+                problems.append(label)
+                continue
+            if label not in seen_sections:
+                saved = evidence_ids.get(label.replace(".", "-"))
+                if saved and requirements <= set(saved["requirements"]):
+                    continue
                 problems.append(label)
                 continue
             doc_id, start, end, quote = seen_sections[label]
@@ -370,6 +377,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                                   "context": page["text"][max(0, start-180):end+180][:3000],
                                   "start": start, "end": end, "requirements": list(mark["requirements"])}
             evidence.append(retained[identity])
+            evidence_ids[retained[identity]["id"]] = retained[identity]
             support.append(mark)
         if problems and plan["action"] == "finish_and_write":
             observation = {"error": "keep must name a viewed section, a known requirement and the claim rationale",
