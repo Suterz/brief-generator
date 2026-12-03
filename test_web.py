@@ -8,6 +8,7 @@ from unittest.mock import patch
 from briefgen import browser, web
 from briefgen.arithmetic import calculate
 from briefgen.contracts import check_equation, verify_snapshots
+from briefgen.workflow import Stop
 
 
 class PublicWebTests(unittest.TestCase):
@@ -21,6 +22,29 @@ class PublicWebTests(unittest.TestCase):
             check_equation("30^2", "901", allow_powers=True)
         with self.assertRaisesRegex(ValueError, "bounded integer exponent"):
             check_equation("30^100", "1", allow_powers=True)
+
+    def test_same_rejected_read_checkpoints_without_a_new_inference(self):
+        request = {"question": "What happens?", "objective": "Explain the rule",
+                   "audience": "Beginners", "scope": [], "material": []}
+        assignment = {"searches": ["public rule"], "requirements": []}
+        command = {"action": "read", "value": "Read the source", "keep": [], "open_gaps": []}
+        search = {"provider": "test", "admitted": []}
+        with TemporaryDirectory() as directory, patch.object(browser, "search", return_value=search), \
+                patch.object(browser, "open_page") as open_page:
+            calls = []
+
+            def call(name, _skill, _packet, _schema, _tokens):
+                calls.append(name)
+                return command
+
+            with self.assertRaises(Stop) as stopped:
+                browser.research(Path(directory), call, request, assignment, 1, [])
+            self.assertEqual(stopped.exception.status, "interrupted")
+            self.assertEqual(len(calls), 2)
+            open_page.assert_not_called()
+            receipt = json.loads((Path(directory) / "research-interruption-01.json").read_text())
+            self.assertEqual(receipt["action"], command)
+            self.assertEqual(receipt["observation"]["available_document_ids"], [])
     def test_disallowed_url_and_rebinding_addresses(self):
         for url in ("http://example.org/", "file:///etc/passwd", "https://user@example.org/",
                     "https://example.org:8000/", "https://example.org\\@localhost/"):

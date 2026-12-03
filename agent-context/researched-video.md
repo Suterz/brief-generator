@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-03 — Recover document reads without guessing a target
+
+The saved 04, 06 and 11 commands put valid opened document or section
+IDs inside prose. The old reader parsed the prose as an ID. 05
+supplied no ID at all. Exact replays rejected all four on the old
+pin; the fixed bridge returns the intended text for the first three
+and a precise issued ID for 05 to choose. A repeated rejected command
+in the same state now checkpoints instead of spending another model
+call. These were source-snapshot replays, not new live runs.
+
 ## 2026-12-03 — Recover a general method and exact power notation
 
 Topic 09 asked for a booklet page count despite the original request

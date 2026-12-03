@@ -138,14 +138,27 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
             offset = int(value) if value.isdecimal() and len(value) <= 5 else 0
             return {"hits": list(hits.values())[offset:offset+8], "next_offset": offset+8
                     if offset+8 < len(hits) else None}
-        doc_id, _, query = value.partition("." if action == "read" else ":")
+        if action == "read":
+            labels = set(re.findall(r"(?<![\w.-])d[0-9]+-[0-9]+(?:\.[0-9]+)?(?![\w.-])", value))
+            if len(labels) != 1:
+                return {"error": "read needs exactly one opened document ID or section ID",
+                        "received_ids": sorted(labels), "available_document_ids": list(docs),
+                        "example": f"{next(iter(docs))}.1" if docs else None}
+            label = labels.pop()
+            doc_id, _, section = label.partition(".")
+            if doc_id not in docs:
+                return {"error": "unknown document ID", "received_id": doc_id,
+                        "available_document_ids": list(docs)}
+            if not section:
+                ordinal = re.search(r"\b" + re.escape(doc_id) + r"\s+section\s+([0-9]+)\b", value, re.I)
+                section = ordinal[1] if ordinal else "1"
+            if len(section) > 6:
+                return {"error": "section number is out of range", "document": doc_id}
+            return view(doc_id, int(section))
+        doc_id, _, query = value.partition(":")
         if doc_id not in docs:
             return {"error": "use an opened document ID"}
         page, spans = docs[doc_id]
-        if action == "read" and not query:
-            return view(doc_id, 1)
-        if action == "read" and query.isdecimal() and len(query) <= 6:
-            return view(doc_id, int(query))
         if action == "index":
             return document_index(doc_id, int(query) if query.isdecimal() and len(query) <= 5 else 0)
         if action == "find" and query.strip():
@@ -166,6 +179,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
     observation = find_hits(assignment["searches"][0])
     history = []
     sent_packets = set()
+    rejected_commands = set()
     observations = {("search", assignment["searches"][0], None): observation}
     plan = {"open_gaps": []}
     step = 0
@@ -236,7 +250,20 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
             observation = {**observations[key], "already_observed": True}
         else:
             observation = choose(plan["action"], plan["value"])
-            observations[key] = observation.copy()
+            if "error" not in observation:
+                observations[key] = observation.copy()
+        if "error" in observation:
+            state = digest({"hits": list(hits), "documents": list(docs), "attempted": sorted(attempted),
+                            "evidence": evidence, "support": support, "error": observation})
+            rejected = key, state
+            if rejected in rejected_commands:
+                reason = "same rejected browser command against unchanged state"
+                save(out / f"research-interruption-{revision:02}.json", {
+                    "status": "interrupted", "resumable": True, "reason": reason,
+                    "model_call": f"browse-{revision:02}-{step:02}", "action": plan, "observation": observation,
+                })
+                raise Stop("interrupted", reason)
+            rejected_commands.add(rejected)
         if problems:
             observation["rejected_keeps"] = problems
             observation["keep_error"] = "Only previously displayed sections can be retained; retry after reading."

@@ -16,8 +16,10 @@ result offset; `next` takes a search ID to load the next provider page;
 as d1-1. `index` takes d1-1:offset, `find` d1-1:literal words, `read`
 d1-1.3, and `links` d1-1:keyword or d1-1:offset. With any action `keep`
 records viewed section IDs, the requirement IDs each section supports,
-one specific claim and why the section supports it. `open_gaps` lists
-unresolved evidence questions. Do not treat proof of one requirement as
+one specific claim and why the section supports it. Use exact IDs in
+tool arguments; when a tool rejects a missing ID, choose from its
+returned IDs. Use `open_gaps` for what you still need to learn.
+Do not treat proof of one requirement as
 proof of another. Keep the necessary
 conditions, exceptions, units and results together. A heading or snippet
 is not evidence.
