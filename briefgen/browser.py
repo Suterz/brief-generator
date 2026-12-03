@@ -245,6 +245,11 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                 return {"error": "section number is out of range", "document": doc_id}
             return view(doc_id, int(section))
         doc_id, _, query = value.partition(":")
+        if action == "find" and doc_id not in docs:
+            labels = set(re.findall(r"(?<![\w.-])d[0-9]+-[0-9]+(?![\w.-])", value))
+            literals = {literal for _, literal in re.findall(r"""\bfor\s+(["'])([^"']+)\1""", value, re.I)}
+            if len(labels) == len(literals) == 1:
+                doc_id, query = next(iter(labels)), next(iter(literals))
         if doc_id not in docs:
             first = next(iter(docs), None)
             example = {"find": f"{first}:literal text", "index": f"{first}:0", "links": f"{first}:keyword"}
