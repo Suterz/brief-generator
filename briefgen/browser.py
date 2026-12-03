@@ -206,6 +206,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                     if offset+8 < len(hits) else None}
         if action == "read":
             labels = set(re.findall(r"(?<![\w.-])d[0-9]+-[0-9]+(?:\.[0-9]+)?(?![\w.-])", value))
+            labels -= {label.partition(".")[0] for label in labels if "." in label}
             if not labels and len(docs) == 1 and re.search(r"\bthe opened\b", value, re.I):
                 labels = set(docs)
             if len(labels) != 1:
