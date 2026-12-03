@@ -185,14 +185,16 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             except ValueError as error:
                 feedback = [{"kind": "mechanical", "observation": str(error)}]
             else:
-                review_packet = {**packet, **(inspection if attempt == 1 else {})}
-                review_key = digest({"brief": brief, "packet": review_packet})
-                if review_key not in reviewed:
-                    reviewed[review_key] = review(out, call, review_packet, brief, label)
-                feedback = reviewed[review_key]
-                if not feedback:
-                    passed = True
-                    break
+                if inspection and attempt == 1:
+                    feedback = inspection["independent_inspection"]
+                else:
+                    review_key = digest({"brief": brief, "packet": packet})
+                    if review_key not in reviewed:
+                        reviewed[review_key] = review(out, call, packet, brief, label)
+                    feedback = reviewed[review_key]
+                    if not feedback:
+                        passed = True
+                        break
         intake_rejection = (rejection if attempt == 1 else None)
         plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
                      {**planning_packet(packet, feedback, intake_rejection, history), **inspection,
@@ -227,7 +229,8 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             reconsidered.add(dispute_key)
             dispute = {"bundle_sha256": digest(bundle_for(request, assignment, pack, brief)),
                        "findings": feedback, **plan}
-            feedback = review(out, call, {**packet, "reconsideration": dispute}, brief, f"{label}-reconsidered")
+            feedback = review(out, call, {**packet, **inspection, "reconsideration": dispute}, brief,
+                              f"{label}-reconsidered")
             if not feedback:
                 save(out / "reconsideration.json", dispute)
                 passed = True
