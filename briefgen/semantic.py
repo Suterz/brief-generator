@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import shutil
 
-from .browser import research
+from .browser import passage_preview, research
 from .contracts import ID, WEB_BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
 from .repair_budget import claim
 from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
@@ -52,7 +52,19 @@ def packet_for(out, request, assignment, pack, *, research_revision=1):
             "passages": [prompt_passage(row) for row in pack["passages"]], "sources": pack["sources"],
             "support_notes": notes, "research_open_gaps": open_gaps,
             "unmapped": sorted({r["id"] for r in assignment["requirements"]} -
-                               {key for row in pack["passages"] for key in row["requirements"]})}
+                                {key for row in pack["passages"] for key in row["requirements"]})}
+
+
+def planning_packet(packet, findings, rejection, history):
+    references = {key for finding in (rejection["findings"] if rejection else findings)
+                  for key in finding.get("evidence_ids", [])}
+    summary = {key: packet[key] for key in ("request", "requirements", "research_open_gaps", "unmapped")}
+    return {**summary,
+            "passages": [{**passage_preview(row), "source_id": row["source_id"],
+                          **({"quote": row["quote"]} if row["id"] in references else {})}
+                         for row in packet["passages"]],
+            "sources": [{"id": row["id"], "url": row["url"]} for row in packet["sources"]],
+            "prior_repairs": [{key: value for key, value in item.items() if key != "reason"} for item in history]}
 
 
 def make_brief(request, pack, content, revision):
@@ -174,9 +186,9 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                     break
         intake_rejection = (rejection if attempt == 1 else None)
         plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
-                     {**packet, **inspection, "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
-                      "intake_rejection": intake_rejection,
-                      "prior_repairs": history}, repair_plan_schema(brief["content"]), 850)
+                     {**planning_packet(packet, feedback, intake_rejection, history), **inspection,
+                      "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
+                      "intake_rejection": intake_rejection}, repair_plan_schema(brief["content"]), 850)
         action = plan["action"]
         history.append({"brief_sha256": digest(brief), "action": action,
                         "fields": plan["fields"], "reason": plan["reason"]})
