@@ -87,7 +87,7 @@ class PublicWebTests(unittest.TestCase):
                 "retrieved": "2026-12-01", "links": {}, "sha256": sha256(raw).hexdigest()}
         plans = iter(({"action": "search", "value": "a different query", "keep": [], "open_gaps": []},
                       {"action": "open", "value": "Open the chosen source (h1).", "keep": [], "open_gaps": []},
-                      {"action": "read", "value": "d1-1", "open_gaps": [], "keep": [{
+                      {"action": "read", "value": "Read the opened document.", "open_gaps": [], "keep": [{
                           "section": "d1-1", "requirements": ["rule"], "claim": "Premature keep.",
                           "rationale": "Not a viewed section ID."}]},
                       {"action": "finish_and_write", "value": "The source states the applicable rule.",

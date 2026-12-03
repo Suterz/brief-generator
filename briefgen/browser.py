@@ -140,6 +140,8 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
                     if offset+8 < len(hits) else None}
         if action == "read":
             labels = set(re.findall(r"(?<![\w.-])d[0-9]+-[0-9]+(?:\.[0-9]+)?(?![\w.-])", value))
+            if not labels and len(docs) == 1 and re.search(r"\bthe opened\b", value, re.I):
+                labels = set(docs)
             if len(labels) != 1:
                 return {"error": "read needs exactly one opened document ID or section ID",
                         "received_ids": sorted(labels), "available_document_ids": list(docs),

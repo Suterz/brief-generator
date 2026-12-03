@@ -1,5 +1,14 @@
 # Researched video
 
+## 2026-12-03 — Resolve an explicitly singular opened-document reference
+
+The live 06 run had one opened paper and repeated “Read the opened
+original paper ...” without its ID. The protocol checkpointed after
+the second rejection instead of looping. A read of “the opened”
+document now resolves only when exactly one document exists; multiple
+documents still require a selected ID. Replaying the exact saved
+command returned sections d1-1.1 and d1-1.2. No live rerun is claimed.
+
 ## 2026-12-03 — Diagnose the exact arithmetic return
 
 The live 05 rerun recovered from a missing read ID using the returned
