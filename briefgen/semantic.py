@@ -154,10 +154,16 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
         if action == "no_progress":
             raise Stop("repeated_failure_without_progress", plan["reason"])
         if action == "reconsider":
-            if not plan["witnesses"] or any(
-                    not witness["quote"].strip() or witness["quote"] not in
-                    field_text(brief["content"], witness["path"]) for witness in plan["witnesses"]):
-                raise Stop("infrastructure_error", "reconsideration did not bind an exact brief span")
+            try:
+                check_brief(request, pack, brief, mechanical_only=True)
+                if not plan["witnesses"] or any(
+                        not witness["quote"].strip() or witness["quote"] not in
+                        field_text(brief["content"], witness["path"]) for witness in plan["witnesses"]):
+                    raise ValueError("reconsideration needs a valid textual field and a literal quote from that field")
+            except ValueError as error:
+                history[-1]["protocol_error"] = str(error)
+                save(out / f"reconsideration-rejected-{label}.json", history[-1])
+                continue
             dispute = {"bundle_sha256": digest(bundle_for(request, assignment, pack, brief)),
                        "findings": feedback, **plan}
             feedback = review(out, call, {**packet, "reconsideration": dispute}, brief, f"{label}-reconsidered")
@@ -183,6 +189,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
         brief = make_brief(request, pack, content, revision)
     if not passed:
         raise Stop("resource_limit_reached", "review attempt limit before acceptance")
+    check_brief(request, pack, brief, mechanical_only=True)
     verify_snapshots(pack, out / "retrieval")
     readable_brief(out, request, pack, brief["content"])
     return bundle_for(request, assignment, pack, brief)

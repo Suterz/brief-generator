@@ -1,8 +1,14 @@
 from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
+from briefgen import semantic
+from briefgen.contracts import read
 from briefgen.protocol import assignment_with_ids
 from briefgen.semantic import patch_content, prompt_passage
+from briefgen.workflow import Stop
 
 
 class SemanticHandoffTests(unittest.TestCase):
@@ -34,3 +40,26 @@ class SemanticHandoffTests(unittest.TestCase):
         self.assertEqual(revised["derivations"], before["derivations"])
         self.assertEqual(revised["example"], before["example"])
         self.assertEqual(revised["steps"][0]["explanation"], "Corrected")
+
+    def test_reconsider_cannot_bypass_an_exact_check_even_with_a_literal_witness(self):
+        brief = {"revision": 1, "content": {"derivations": [{"result": "90"}]}}
+        evidence = {"passages": [], "sources": []}
+        plan = {"action": "reconsider", "reason": "The number is rounded.", "fields": [],
+                "witnesses": [{"path": "/derivations/0/result", "quote": "90"}]}
+
+        def call(name, _skill, packet, _schema, _tokens):
+            if name.endswith("-01"):
+                return plan
+            self.assertIn("2960/33", packet["prior_repairs"][-1]["protocol_error"])
+            return {**plan, "action": "no_progress"}
+
+        with TemporaryDirectory() as folder, patch.object(semantic, "check_brief",
+                side_effect=ValueError("reported result disagrees; exact value is 2960/33")), \
+                patch.object(semantic, "review") as reviewer:
+            with self.assertRaises(Stop) as stopped:
+                semantic.run(Path(folder), call, {}, {"requirements": []}, [],
+                             previous={"brief": brief, "evidence": evidence})
+            self.assertEqual(stopped.exception.status, "repeated_failure_without_progress")
+            reviewer.assert_not_called()
+            rendered = read(Path(folder) / "reconsideration-rejected-01.json")
+            self.assertIn("2960/33", rendered["protocol_error"])
