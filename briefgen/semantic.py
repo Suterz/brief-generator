@@ -110,7 +110,8 @@ def bundle_for(request, assignment, pack, brief):
             "assignment": assignment, "evidence": pack, "brief": brief}
 
 
-def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None):
+def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None,
+        source_checkpoint=None):
     ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
     inspection = {"independent_inspection": feedback} if previous and not rejection and feedback else {}
     if previous:
@@ -192,7 +193,8 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             research_feedback = [*feedback, {"model_research_gap": plan["reason"]}]
             if inspection:
                 research_feedback.append(inspection)
-            pack = research(out, call, request, assignment, research_revision, research_feedback, prior=pack)
+            pack = research(out, call, request, assignment, research_revision, research_feedback, prior=pack,
+                            source_checkpoint=source_checkpoint)
             packet = packet_for(out, request, assignment, pack, research_revision=research_revision)
         if plan["fields"]:
             content = patch_content(call, brief["content"], packet, plan, feedback, attempt)
@@ -252,7 +254,8 @@ def resume_draft(args, call, request):
     revision = max(revisions, default=1)
     save(args.out / f"evidence-{revision:02}.json", previous["evidence"])
     return run(args.out, call, request, previous["assignment"], inspection["findings"] if inspection else [],
-               previous=previous, research_revision=revision)
+               previous=previous, research_revision=revision,
+               source_checkpoint=inspection.get("source_checkpoint") if inspection else None)
 
 
 def respond_to_intake(args, call, incoming):

@@ -34,7 +34,7 @@ def saved_documents(store, revision):
     return pages.values()
 
 
-def research(out, call, request, assignment, revision, feedback, prior=None):
+def research(out, call, request, assignment, revision, feedback, prior=None, source_checkpoint=None):
     from .workflow import Stop
 
     store = out / "retrieval"
@@ -221,6 +221,20 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
     if restored:
         observation = {"saved_documents": [{"id": label, "url": page["page"]}
                                            for label, (page, _) in docs.items()]}
+        if source_checkpoint:
+            start, end = source_checkpoint["start"], source_checkpoint["end"]
+            for label, (page, spans) in docs.items():
+                if (page["page"], page["sha256"]) != (source_checkpoint["url"], source_checkpoint["raw_sha256"]):
+                    continue
+                if not 0 <= start < end <= len(page["text"]) or page["text"][start:end] != source_checkpoint["quote"]:
+                    break
+                number = next((i for i, (a, b) in enumerate(spans, 1) if a <= start < end <= b), None)
+                if number is not None:
+                    observation.update(view(label, number))
+                    observation["checkpoint_section"] = f"{label}.{number}"
+                break
+            if "checkpoint_section" not in observation:
+                observation["checkpoint_error"] = "The audit pointer did not bind to one section of the saved text."
         observations = {}
     else:
         query = assignment["searches"][0]

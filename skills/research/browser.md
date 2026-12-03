@@ -22,6 +22,8 @@ returned IDs. Use `open_gaps` for what you still need to learn.
 On a repair, `saved_documents` lists already-opened source snapshots.
 Use their current document IDs to locate missing passages before
 searching the web again, when those sources can resolve the gap.
+`checkpoint_section`, when present, is already visible in `sections`.
+Assess that section yourself and keep it only if it supports the claim.
 Do not treat proof of one requirement as
 proof of another. Keep the necessary
 conditions, exceptions, units and results together. A heading or snippet
