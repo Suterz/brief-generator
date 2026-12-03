@@ -133,6 +133,12 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
     if previous:
         pack, brief = previous["evidence"], previous["brief"]
         revision = brief["revision"]
+        if source_checkpoint:
+            research_revision += 1
+            pack = research(out, call, request, assignment, research_revision, feedback,
+                            prior=pack, source_checkpoint=source_checkpoint)
+            revision += 1
+            brief = make_brief(request, pack, brief["content"], revision)
     else:
         research_revision = revision = 1
         pack = research(out, call, request, assignment, research_revision, feedback)
