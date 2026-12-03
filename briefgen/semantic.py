@@ -355,10 +355,22 @@ def resume_draft(args, call, request):
     shutil.copytree(source / "retrieval", args.out / "retrieval", dirs_exist_ok=True)
     for path in source.glob("support-*.json"):
         shutil.copyfile(path, args.out / path.name)
-    save(args.out / "resumed-draft.json", {"source": str(source), **previous})
+    resume = {"source": str(source), **previous}
     save(args.out / "topic-request.json", request)
     save(args.out / "research-assignment.json", previous["assignment"])
     revision = latest_research_revision(source)
+    if inspection and (expected := inspection.get("partial_evidence_sha256")):
+        pack = next((candidate for path in source.glob("partial-evidence-*.json")
+                     if digest(candidate := read(path)) == expected), None)
+        if not pack or (pack["request_sha256"] != digest(request) or
+                        pack["assignment_sha256"] != digest(previous["assignment"])):
+            raise ValueError("saved partial evidence does not bind to the draft repair")
+        verify_snapshots(pack, args.out / "retrieval")
+        resume["partial_evidence_sha256"] = expected
+        saved = previous["brief"]
+        previous = {**previous, "evidence": pack,
+                    "brief": make_brief(request, pack, saved["content"], saved["revision"] + 1)}
+    save(args.out / "resumed-draft.json", resume)
     save(args.out / f"evidence-{revision:02}.json", previous["evidence"])
     return run(args.out, call, request, previous["assignment"], inspection["findings"] if inspection else [],
                previous=previous, research_revision=revision,
