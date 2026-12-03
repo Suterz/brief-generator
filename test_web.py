@@ -44,6 +44,27 @@ class PublicWebTests(unittest.TestCase):
             self.assertTrue(seen[-1]["already_observed"])
             self.assertIsNone(seen[-1]["error"])
 
+    def test_missing_open_id_returns_ranked_ids_and_titles(self):
+        request = {"question": "What happens?", "objective": "Explain the rule",
+                   "audience": "Beginners", "scope": [], "material": []}
+        assignment = {"searches": ["public rule"], "requirements": []}
+        result = {"provider": "test", "admitted": [
+            {"url": f"https://example.org/{n}", "title": f"Rule {n}", "snippet": ""}
+            for n in range(10)]}
+        requests = iter(("open", "finish_and_write"))
+        seen = []
+
+        def choose(_name, _skill, packet, _schema, _tokens):
+            seen.append(packet["recent_observation"])
+            return {"action": next(requests), "value": "Open the report.", "keep": [], "open_gaps": []}
+
+        with TemporaryDirectory() as folder, patch.object(browser, "search", return_value=result), \
+                patch.object(browser, "open_page") as open_page:
+            browser.research(Path(folder), choose, request, assignment, 1, [])
+            open_page.assert_not_called()
+            self.assertEqual(seen[-1]["available_hits"][1],
+                             {"id": "h2", "title": "Rule 1", "url": "https://example.org/1"})
+
     def test_same_rejected_read_checkpoints_without_a_new_inference(self):
         request = {"question": "What happens?", "objective": "Explain the rule",
                    "audience": "Beginners", "scope": [], "material": []}

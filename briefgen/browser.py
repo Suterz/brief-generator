@@ -104,13 +104,20 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
     def open_hit(value):
         lookup = {row["id"]: row for row in hits.values()}
         labels = {value} if value in lookup else set(re.findall(r"(?<![\w.-])h[0-9]+(?![\w.-])", value))
+        rejection = None
         if len(labels) != 1:
-            return {"error": "open needs exactly one hit ID", "received_ids": sorted(labels),
-                    "available_hit_ids": [key for key in lookup if key not in attempted]}
-        value = labels.pop()
-        if value not in lookup or value in attempted:
-            return {"error": "hit already opened" if value in attempted else "unknown hit ID", "received_id": value,
-                    "available_hit_ids": [key for key in lookup if key not in attempted]}
+            rejection = {"error": "open needs exactly one hit ID", "received_ids": sorted(labels)}
+        else:
+            value = labels.pop()
+            if value not in lookup or value in attempted:
+                rejection = {"error": "hit already opened" if value in attempted else "unknown hit ID",
+                             "received_id": value}
+        if rejection:
+            unused = [row for key, row in lookup.items() if key not in attempted]
+            return {**rejection,
+                    "available_hit_ids": [row["id"] for row in unused],
+                    "available_hits": [{key: row[key] for key in ("id", "title", "url")} for row in unused[:8]],
+                    "more_hits": "use results with an offset to inspect further hits" if len(unused) > 8 else None}
         hit = lookup[value]
         attempted.add(value)
         page = transaction("document", hit["url"], lambda: open_page(hit["url"], store))
