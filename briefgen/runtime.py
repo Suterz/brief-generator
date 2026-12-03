@@ -49,8 +49,15 @@ def generation_schema(value):
     return value
 
 
+def tandem_context():
+    context = int(os.getenv("BRIEFGEN_TANDEM_CONTEXT", "8192"))
+    if context not in (8192, 12288):
+        raise ValueError("DeepSeek context must be 8192 or 12288 tokens")
+    return context
+
+
 @contextmanager
-def model_server(runtime, weights, lease, log, flags=(), environment=None, owner_file=None):
+def model_server(runtime, weights, lease, log, flags=(), environment=None, owner_file=None, context=8192):
     with lease.open("a") as lock, log.open("a") as stream:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if owner_file and owner_file.exists():
@@ -63,7 +70,7 @@ def model_server(runtime, weights, lease, log, flags=(), environment=None, owner
             port = probe.getsockname()[1]
         base = f"http://127.0.0.1:{port}"
         command = [str(runtime), "-m", str(weights), "--host", "127.0.0.1", "--port", str(port),
-                   "-c", "8192", "-ngl", "99", "-np", "1", "--jinja", *flags]
+                    "-c", str(context), "-ngl", "99", "-np", "1", "--jinja", *flags]
         process = None
         previous_handler = None
 
@@ -142,6 +149,7 @@ class Calls:
     @contextmanager
     def tandem(self, root):
         flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "off"]
+        context = tandem_context()
         environment = {**os.environ, "LLAMA_MOE_SHARE_TUNE": "0", "LLAMA_MOE_ARENA_RESERVE_MIB": "8192",
                        "LD_LIBRARY_PATH": os.pathsep.join((str(self.runtime.parent),
                            str(root / "runtime/toolchain/lib"), os.getenv("LD_LIBRARY_PATH", "")))}
@@ -153,9 +161,10 @@ class Calls:
             raise ValueError("DeepSeek first shard differs from the verified manifest")
         self.identity = {"model": "DeepSeek V4.1 Flash/tandem",
                          "runtime_sha256": sha(self.runtime), "weights_sha256": manifest[self.weights.name],
-                         "weights_revision": pin["revision"], "shards": manifest, "tandem_flags": flags}
+                          "weights_revision": pin["revision"], "shards": manifest, "tandem_flags": flags,
+                          "context_tokens": context}
         with model_server(self.runtime, self.weights, self.lease, self.out / "model.log", flags,
-                          environment, root / "runtime/tandem/gpu-runtime-owner.json") as endpoint:
+                          environment, root / "runtime/tandem/gpu-runtime-owner.json", context=context) as endpoint:
             self.endpoint = endpoint
             try:
                 yield self

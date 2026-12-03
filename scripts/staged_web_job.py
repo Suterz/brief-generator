@@ -10,7 +10,7 @@ import sys
 import time
 
 from briefgen.contracts import digest, read, request_input, save
-from briefgen.runtime import sha
+from briefgen.runtime import sha, tandem_context
 from briefgen.semantic import saved_research
 
 
@@ -78,6 +78,7 @@ def candidate_configuration(lab):
     if subprocess.check_output(["git", "-C", repo, "status", "--porcelain"], text=True).strip():
         raise SystemExit(f"staging requires a clean checkout: {repo}")
     config = {"repair_limit": int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3")),
+              "context_tokens": tandem_context(),
               "brief_model_manifest_sha256": sha(lab / "models/deepseek/pinned-files.json"),
               "brief_runtime_sha256": sha(lab / "runtime/tandem/bin/llama-server"),
               "intake_model": "DeepSeek V4.1 Flash/tandem",

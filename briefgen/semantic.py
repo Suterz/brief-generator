@@ -143,7 +143,7 @@ def bundle_for(request, assignment, pack, brief):
 
 
 def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None,
-        source_checkpoint=None, partial_evidence=None):
+        source_checkpoint=None, partial_evidence=None, completed_evidence=None):
     ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
     inspection = {"independent_inspection": feedback} if previous and not rejection and feedback else {}
     if previous:
@@ -157,7 +157,9 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             brief = make_brief(request, pack, brief["content"], revision)
     else:
         revision = 1
-        pack = research(out, call, request, assignment, research_revision, feedback, prior=partial_evidence)
+        pack = completed_evidence
+        if pack is None:
+            pack = research(out, call, request, assignment, research_revision, feedback, prior=partial_evidence)
         packet = packet_for(out, request, assignment, pack)
         content = call("synthesize-01", SYNTH / "web.md", packet, numbered_content_schema(packet, web=True), 3100)
         brief = make_brief(request, pack, numbered_content(content, mechanical_only=True), 1)
@@ -281,13 +283,27 @@ def saved_draft(source, request_hash):
 
 def saved_research(source, request_hash):
     request = read(source / "topic-request.json")
-    status = read(source / "job-outcome.json")["status"]
+    outcome = read(source / "job-outcome.json")
+    status = outcome["status"]
     assignment = read(source / "research-assignment.json")
+    if digest(request) != request_hash:
+        raise ValueError("saved research does not bind to the original request")
+    if status == "resource_limit_reached" and outcome.get("reason", "").startswith("synthesize-01:"):
+        revision = latest_research_revision(source)
+        support = read(source / f"support-{revision:02}.json")
+        pack = read(source / f"evidence-{revision:02}.json")
+        attempt = read(source / "synthesize-01.input.json")
+        response = read(source / "synthesize-01.response.json")
+        if (support["disposition"] != "finish_and_write" or response["choices"][0]["finish_reason"] != "length" or
+                pack["request_sha256"] != request_hash or pack["assignment_sha256"] != digest(assignment) or
+                attempt["packet"]["passages"] != [prompt_passage(row) for row in pack["passages"]]):
+            raise ValueError("completed research does not bind to the failed drafting attempt")
+        verify_snapshots(pack, source / "retrieval")
+        return {"assignment": assignment, "completed_evidence": pack, "drafting_attempt_sha256": digest(attempt)}
     path = max(source.glob("research-interruption-*.json"))
     interruption = read(path)
     expected = interruption.get("partial_evidence_sha256")
-    if digest(request) != request_hash or not (
-            status == "interrupted" or (status == "resource_limit_reached" and expected)):
+    if not (status == "interrupted" or (status == "resource_limit_reached" and expected)):
         raise ValueError("saved research does not bind to an interrupted run of the original request")
     checkpoint = {"assignment": assignment, "interruption": interruption}
     if expected:
@@ -316,9 +332,16 @@ def resume_research(args, call, request):
     save(args.out / "resumed-research.json", {"source": str(source), **checkpoint})
     save(args.out / "topic-request.json", request)
     save(args.out / "research-assignment.json", checkpoint["assignment"])
+    revision = latest_research_revision(source)
+    if "completed_evidence" in checkpoint:
+        for path in source.glob("support-*.json"):
+            shutil.copyfile(path, args.out / path.name)
+        save(args.out / f"evidence-{revision:02}.json", checkpoint["completed_evidence"])
+        return run(args.out, call, request, checkpoint["assignment"], [], research_revision=revision,
+                   completed_evidence=checkpoint["completed_evidence"])
     feedback = [{"prior_research_interruption": checkpoint["interruption"]}]
     return run(args.out, call, request, checkpoint["assignment"], feedback,
-               research_revision=latest_research_revision(source) + 1,
+               research_revision=revision + 1,
                partial_evidence=checkpoint.get("partial_evidence"))
 
 
