@@ -1,5 +1,14 @@
 # Researched video
 
+## 2026-12-03 — Diagnose the exact arithmetic return
+
+The live 05 rerun recovered from a missing read ID using the returned
+choices and reached synthesis. Its `444 / 495 * 100` derivation used a
+rounded decimal. The old numeric-size diagnostic prompted a plan to
+store 90 as exact. The verifier now returns the exact expected value
+(`2960/33` in this saved case); repair distinguishes exact derivations
+from approximate prose. The running `6f114b5` cohort remains pinned.
+
 ## 2026-12-03 — Real GPU restart and browser replay verified
 
 On `6f114b5`, verified DeepSeek cancellation preserved the checkpoint

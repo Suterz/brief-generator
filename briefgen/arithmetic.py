@@ -37,7 +37,7 @@ def calculate(expression, *, allow_powers=False):
         else:
             raise ValueError("only arithmetic with numbers is supported")
         if max(abs(exact.numerator), exact.denominator) > 10**12:
-            raise ValueError("arithmetic exceeds the lesson magnitude limit")
+            raise ValueError("arithmetic numerator or denominator exceeds the exact numeric size limit")
         return exact
 
     return value(tree.body)

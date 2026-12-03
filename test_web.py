@@ -45,6 +45,13 @@ class PublicWebTests(unittest.TestCase):
             receipt = json.loads((Path(directory) / "research-interruption-01.json").read_text())
             self.assertEqual(receipt["action"], command)
             self.assertEqual(receipt["observation"]["available_document_ids"], [])
+
+    def test_arithmetic_return_names_exact_value_for_a_rounded_decimal(self):
+        expression = "444 / 495 * 100"
+        self.assertEqual(check_equation(expression, "2960/33"), expression)
+        for value in ("89.6969696969697", "90"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "exact value is 2960/33"):
+                check_equation(expression, value)
     def test_disallowed_url_and_rebinding_addresses(self):
         for url in ("http://example.org/", "file:///etc/passwd", "https://user@example.org/",
                     "https://example.org:8000/", "https://example.org\\@localhost/"):

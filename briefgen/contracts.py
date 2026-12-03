@@ -236,9 +236,13 @@ def check_equation(expression, result, *, allow_powers=False):
         return f"({value.numerator}/{value.denominator})"
 
     value = calculate(re.sub(MEASURED_RATIO, cancel_units, lhs).strip(), allow_powers=allow_powers)
-    if ((separator and value != calculate(rhs.strip(), allow_powers=allow_powers))
-            or value != calculate(result.strip().removesuffix("%").strip(), allow_powers=allow_powers)):
-        raise ValueError("arithmetic expression, equality and reported result disagree")
+    try:
+        equality = calculate(rhs.strip(), allow_powers=allow_powers) if separator else value
+        reported = calculate(result.strip().removesuffix("%").strip(), allow_powers=allow_powers)
+    except ValueError as error:
+        raise ValueError(f"reported arithmetic is not exact: {error}; exact value is {value}") from error
+    if equality != value or reported != value:
+        raise ValueError(f"arithmetic expression, equality and reported result disagree; exact value is {value}")
     return lhs
 
 
