@@ -219,8 +219,15 @@ def verify_teaching_order(ordered, facts):
 
 
 def check_equation(expression, result, *, allow_powers=False):
-    from .arithmetic import calculate
+    from .arithmetic import calculate, check_rounded_power
     from fractions import Fraction
+
+    if allow_powers and ("≈" in expression or result.strip().startswith("≈")) and "=" not in expression:
+        lhs, approximate, rhs = expression.partition("≈")
+        if approximate:
+            check_rounded_power(lhs, rhs)
+        check_rounded_power(lhs, result)
+        return lhs
 
     lhs, separator, rhs = expression.partition("=")
     def cancel_units(match):

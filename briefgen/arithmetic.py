@@ -1,7 +1,9 @@
 """Check narrator arithmetic independently of the local model's prose."""
 import ast
+from decimal import Decimal, localcontext
 from fractions import Fraction
 import operator
+import re
 
 
 OPERATIONS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
@@ -41,6 +43,34 @@ def calculate(expression, *, allow_powers=False):
         return exact
 
     return value(tree.body)
+
+
+def check_rounded_power(expression, reported):
+    """Check an explicitly rounded decimal power against its exact rounding interval."""
+    power = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:\^|\*\*)\s*(.+?)\s*", expression)
+    text = reported.strip().removeprefix("≈").strip()
+    if not power or len(text) > 24 or not re.fullmatch(r"\d+(?:\.\d+)?(?:[eE][+-]?\d{1,2})?", text):
+        raise ValueError("use a positive numeric base and an explicitly rounded decimal result")
+    base = calculate(power[1])
+    exponent = calculate(power[2].replace("×", "*"))
+    if not 0 < base <= 10**6 or abs(exponent) > 12 or exponent.denominator > 100:
+        raise ValueError("rounded power exceeds the bounded base or exponent range")
+    decimal = Decimal(text)
+    places = decimal.as_tuple().exponent
+    if abs(places) > 18:
+        raise ValueError("rounded power exceeds the supported decimal precision")
+    half_unit = Fraction(10) ** places / 2
+    rounded = Fraction(decimal)
+    # Raising both sides to the positive denominator preserves order.
+    exact = base ** exponent.numerator
+    lower = max(0, rounded - half_unit) ** exponent.denominator
+    upper = (rounded + half_unit) ** exponent.denominator
+    if not lower <= exact <= upper:
+        with localcontext() as ctx:
+            ctx.prec = 50
+            estimate = (Decimal(base.numerator) / base.denominator) ** (
+                Decimal(exponent.numerator) / exponent.denominator)
+        raise ValueError(f"reported rounding does not agree with the power; value is about {estimate:.12g}")
 
 
 def checked_comparisons(entries):

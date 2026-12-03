@@ -31,6 +31,8 @@ exact passage IDs for each fact. Introduction step is 0; numbered
 explanation steps are 1 onward. Use integers for earlier step
 dependencies. For any arithmetic include a derivation with a pure
 executable numeric expression and result, and cite the operands.
+An estimated power can use an explicit rounded result such as `≈ 7.6e2`.
+The last written decimal place sets the rounding precision.
 Do not put units or variable names in the expression. Qualitative
 explanations can leave derivations empty. Include only visual relationships
 necessary for understanding. Fix concrete feedback without adding
