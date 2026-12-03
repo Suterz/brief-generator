@@ -269,13 +269,16 @@ def saved_draft(source, request_hash):
 
 def saved_research(source, request_hash):
     request = read(source / "topic-request.json")
-    if digest(request) != request_hash or read(source / "job-outcome.json")["status"] != "interrupted":
-        raise ValueError("saved research does not bind to an interrupted run of the original request")
+    status = read(source / "job-outcome.json")["status"]
     assignment = read(source / "research-assignment.json")
     path = max(source.glob("research-interruption-*.json"))
     interruption = read(path)
+    expected = interruption.get("partial_evidence_sha256")
+    if digest(request) != request_hash or not (
+            status == "interrupted" or (status == "resource_limit_reached" and expected)):
+        raise ValueError("saved research does not bind to an interrupted run of the original request")
     checkpoint = {"assignment": assignment, "interruption": interruption}
-    if expected := interruption.get("partial_evidence_sha256"):
+    if expected:
         partial = read(path.with_name(path.name.replace("research-interruption-", "partial-evidence-")))
         if (digest(partial) != expected or partial["request_sha256"] != request_hash or
                 partial["assignment_sha256"] != digest(assignment)):

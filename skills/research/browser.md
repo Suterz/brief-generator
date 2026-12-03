@@ -25,6 +25,8 @@ searching the web again, when those sources can resolve the gap.
 `saved_hits`, if present, can be opened without repeating the old search.
 `checkpoint_section`, when present, is already visible in `sections`.
 Assess that section yourself and keep it only if it supports the claim.
+`kept_sections` shows previews for navigation; the full saved excerpts
+remain in the evidence pack and can be read again with the document tools.
 Do not treat proof of one requirement as
 proof of another. Keep the necessary
 conditions, exceptions, units and results together. A heading or snippet

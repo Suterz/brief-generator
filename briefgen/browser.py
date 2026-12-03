@@ -38,6 +38,10 @@ def saved_documents(store, transactions):
     return pages.values()
 
 
+def passage_preview(passage):
+    return {"id": passage["id"], "requirements": passage["requirements"], "preview": passage["quote"][:220]}
+
+
 def research(out, call, request, assignment, revision, feedback, prior=None, source_checkpoint=None):
     from .workflow import Stop
 
@@ -63,6 +67,15 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
         validate(WEB_EVIDENCE, pack)
         verify_snapshots(pack, store)
         return pack
+
+    def checkpoint(reason, **details):
+        partial = evidence_pack()
+        save(out / f"partial-evidence-{revision:02}.json", partial)
+        save(out / f"research-interruption-{revision:02}.json", {
+            "status": "interrupted", "resumable": True, "reason": reason,
+            "partial_evidence_sha256": digest(partial), **details,
+        })
+        raise Stop("interrupted", reason)
 
     def transaction(action, value, run):
         nonlocal events
@@ -281,18 +294,21 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                   "unused_hits": [row for row in hits.values() if row["id"] not in attempted][-8:],
                   "opened": {key: page["page"] for key, (page, _) in docs.items()},
                   "provider_pages_available": [key for key, (_, _, cursor) in pages.items() if cursor],
-                  "kept_sections": [{"id": row["id"], "quote": row["quote"]} for row in evidence],
+                  "kept_sections": [passage_preview(row) for row in evidence],
                   "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
-                  "support_notes": support}
+                  "support_notes": support[-12:]}
         packet_hash = digest(packet)
+        label = f"browse-{revision:02}-{step:02}"
         if packet_hash in sent_packets:
-            save(out / f"research-interruption-{revision:02}.json", {
-                "status": "interrupted", "resumable": True, "next_call": f"browse-{revision:02}-{step:02}",
-                "input_sha256": packet_hash, "reason": "identical research input would repeat a cached model call",
-            })
-            raise Stop("interrupted", "identical research input would repeat a cached model call")
+            checkpoint("identical research input would repeat a cached model call", next_call=label,
+                       input_sha256=packet_hash)
         sent_packets.add(packet_hash)
-        plan = call(f"browse-{revision:02}-{step:02}", SKILL, packet, ACTION, 700)
+        try:
+            plan = call(label, SKILL, packet, ACTION, 700)
+        except RuntimeError as error:
+            if "exceeds the available context size" in str(error):
+                checkpoint(str(error), next_call=label, input_sha256=packet_hash)
+            raise
         if plan["action"] in {"clarify", "unsupported", "no_progress"} and plan["value"].strip():
             disposition = {"clarify": "caller_input_required", "unsupported": "unsupported_after_research",
                            "no_progress": "repeated_failure_without_progress"}[plan["action"]]
@@ -352,14 +368,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
             if stalled in stalled_commands:
                 reason = ("same rejected browser command against unchanged state" if observation.get("error")
                           else "same browser observation with no new evidence or support")
-                partial = evidence_pack()
-                save(out / f"partial-evidence-{revision:02}.json", partial)
-                save(out / f"research-interruption-{revision:02}.json", {
-                    "status": "interrupted", "resumable": True, "reason": reason,
-                    "model_call": f"browse-{revision:02}-{step:02}", "action": plan, "observation": observation,
-                    "partial_evidence_sha256": digest(partial),
-                })
-                raise Stop("interrupted", reason)
+                checkpoint(reason, model_call=label, action=plan, observation=observation)
             stalled_commands.add(stalled)
         if problems:
             observation["rejected_keeps"] = problems
