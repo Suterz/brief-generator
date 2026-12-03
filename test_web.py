@@ -23,6 +23,27 @@ class PublicWebTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bounded integer exponent"):
             check_equation("30^100", "1", allow_powers=True)
 
+    def test_search_accepts_public_query_within_declared_argument_limit(self):
+        query = "tree ring " * 19
+        request = {"question": "What happens?", "objective": "Explain the rule",
+                   "audience": "Beginners", "scope": [], "material": []}
+        assignment = {"searches": ["public rule"], "requirements": []}
+        result = {"provider": "test", "admitted": [{"url": "https://example.org/rule", "title": "Rule", "snippet": ""}]}
+        search_again = {"action": "search", "value": query, "keep": [], "open_gaps": []}
+        finish = {"action": "finish_and_write", "value": "End replay.", "keep": [], "open_gaps": []}
+        plans = iter((search_again, search_again, finish))
+        seen = []
+
+        def choose(_name, _skill, packet, _schema, _tokens):
+            seen.append(packet["recent_observation"])
+            return next(plans)
+
+        with TemporaryDirectory() as folder, patch.object(browser, "search", return_value=result) as search:
+            browser.research(Path(folder), choose, request, assignment, 1, [])
+            self.assertEqual([item.args for item in search.call_args_list], [("public rule", "web"), (query, "web")])
+            self.assertTrue(seen[-1]["already_observed"])
+            self.assertIsNone(seen[-1]["error"])
+
     def test_same_rejected_read_checkpoints_without_a_new_inference(self):
         request = {"question": "What happens?", "objective": "Explain the rule",
                    "audience": "Beginners", "scope": [], "material": []}

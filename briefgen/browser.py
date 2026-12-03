@@ -56,8 +56,13 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
 
     def find_hits(query):
         key = " ".join(query.casefold().split())
-        if not key or ("query", key) in queries or len(query) > 180:
-            return {"error": "use a different short public query, or open an existing hit"}
+        if not key:
+            return {"error": "search needs a nonempty public query"}
+        limit = STRING["maxLength"]
+        if len(query) > limit:
+            return {"error": "query exceeds the browser argument limit", "characters": len(query), "limit": limit}
+        if ("query", key) in queries:
+            return {"error": "this search query already ran; use results or next, open a hit, or change the query"}
         queries.add(("query", key))
         result = transaction("web-search", query, lambda: search(query, "web"))
         primary = result["provider"]
@@ -252,9 +257,9 @@ def research(out, call, request, assignment, revision, feedback, prior=None):
             observation = {**observations[key], "already_observed": True}
         else:
             observation = choose(plan["action"], plan["value"])
-            if "error" not in observation:
+            if not observation.get("error"):
                 observations[key] = observation.copy()
-        if "error" in observation:
+        if observation.get("error"):
             state = digest({"hits": list(hits), "documents": list(docs), "attempted": sorted(attempted),
                             "evidence": evidence, "support": support, "error": observation})
             rejected = key, state

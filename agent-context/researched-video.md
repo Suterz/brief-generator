@@ -1,5 +1,14 @@
 # Researched video
 
+## 2026-12-03 — Use the declared search argument limit
+
+The live 13 request repeated a 192-character public query that was
+valid under the advertised 240-character action schema, but the
+bridge silently rejected it at 180. The search parser now follows
+the declared limit and distinguishes empty, over-limit, and already
+executed queries. Exact replay verified dispatch of the original
+query; no new model result or delivery is claimed.
+
 ## 2026-12-03 — Do not re-review an unchanged evidence dispute
 
 Topic 10 passed arithmetic on its saved draft, but the reviewer
