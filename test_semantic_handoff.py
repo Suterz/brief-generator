@@ -63,3 +63,23 @@ class SemanticHandoffTests(unittest.TestCase):
             reviewer.assert_not_called()
             rendered = read(Path(folder) / "reconsideration-rejected-01.json")
             self.assertIn("2960/33", rendered["protocol_error"])
+
+    def test_unchanged_brief_and_witness_do_not_repeat_the_same_review(self):
+        brief = {"revision": 1, "content": {"conclusion": {"explanation": "The evidence leaves a gap."}}}
+        evidence = {"passages": [], "sources": []}
+        plan = {"action": "reconsider", "reason": "The gap is acknowledged.", "fields": [],
+                "witnesses": [{"path": "/conclusion/explanation", "quote": "The evidence leaves a gap."}]}
+        findings = [{"kind": "missing_evidence", "observation": "The requested relationship is still unsupported."}]
+
+        def call(name, _skill, packet, _schema, _tokens):
+            if name.endswith(("-01", "-02")):
+                return plan
+            self.assertIn("already declined", packet["prior_repairs"][-1]["protocol_error"])
+            return {**plan, "action": "no_progress"}
+
+        with TemporaryDirectory() as folder, patch.object(semantic, "check_brief"), \
+                patch.object(semantic, "review", return_value=findings) as reviewer:
+            with self.assertRaises(Stop):
+                semantic.run(Path(folder), call, {}, {"requirements": []}, [],
+                             previous={"brief": brief, "evidence": evidence})
+            self.assertEqual(reviewer.call_count, 2)

@@ -123,6 +123,8 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
 
     passed = False
     history = []
+    reviewed = {}
+    reconsidered = set()
     for attempt in range(1, int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3")) + 3):
         packet = packet_for(out, request, assignment, pack, research_revision=research_revision)
         label = f"{attempt:02}"
@@ -134,7 +136,11 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                 feedback = [{"kind": "mechanical", "observation": str(error)}]
             else:
                 inspection = {"independent_inspection": feedback} if previous and attempt == 1 and feedback else {}
-                feedback = review(out, call, {**packet, **inspection}, brief, label)
+                review_packet = {**packet, **inspection}
+                review_key = digest({"brief": brief, "packet": review_packet})
+                if review_key not in reviewed:
+                    reviewed[review_key] = review(out, call, review_packet, brief, label)
+                feedback = reviewed[review_key]
                 if not feedback:
                     passed = True
                     break
@@ -160,10 +166,16 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                         not witness["quote"].strip() or witness["quote"] not in
                         field_text(brief["content"], witness["path"]) for witness in plan["witnesses"]):
                     raise ValueError("reconsideration needs a valid textual field and a literal quote from that field")
+                witnesses = sorted({(witness["path"], witness["quote"]) for witness in plan["witnesses"]})
+                dispute_key = digest({"brief": brief, "findings": feedback, "witnesses": witnesses})
+                if dispute_key in reconsidered:
+                    raise ValueError("the same witnesses on the unchanged brief were already declined; "
+                                     "choose research, revise the brief, or report the unresolved gap")
             except ValueError as error:
                 history[-1]["protocol_error"] = str(error)
                 save(out / f"reconsideration-rejected-{label}.json", history[-1])
                 continue
+            reconsidered.add(dispute_key)
             dispute = {"bundle_sha256": digest(bundle_for(request, assignment, pack, brief)),
                        "findings": feedback, **plan}
             feedback = review(out, call, {**packet, "reconsideration": dispute}, brief, f"{label}-reconsidered")

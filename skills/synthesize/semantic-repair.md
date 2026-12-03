@@ -8,6 +8,10 @@ the exact fraction in the derivation. A rounded result may be used in
 prose if it is clearly approximate; do not store it as the exact result.
 Reconsideration can dispute an interpretation, not a failed exact
 arithmetic, reference, or quotation check. Correct that exact defect.
+An acknowledged gap in evidence for the caller's actual question is
+still a gap. If the same witness has already been declined and no new
+support exists, research the specific missing fact, revise the answer,
+or report what remains unsupported.
 
 Read the objection in `intake_rejection.findings` when present, otherwise
 in `findings`. Check it against the exact cited brief.

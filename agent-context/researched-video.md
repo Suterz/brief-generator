@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-03 — Do not re-review an unchanged evidence dispute
+
+Topic 10 passed arithmetic on its saved draft, but the reviewer
+needed evidence for moment magnitude, not just a Richter example.
+Repeated reconsideration returned identical exact witnesses while
+the brief and sources stayed unchanged. The successor reuses exact
+unchanged reviews and tells the owner when the same witness set was
+already declined. The model still decides whether to research,
+revise or report the unresolved gap.
+
 ## 2026-12-03 — Resolve an explicitly singular opened-document reference
 
 The live 06 run had one opened paper and repeated “Read the opened
