@@ -10,10 +10,26 @@ from .contracts import ID, WEB_BODY, CONCISE_CRITIQUE, TEXT, check_brief, choice
 from .repair_budget import claim
 from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
 
-PLAN = obj(action=choices("research", "revise", "reconsider", "clarify", "unsupported", "no_progress"),
-           reason=TEXT, fields=seq(TEXT, 0, 8),
-           witnesses=seq(obj(path=TEXT, quote=TEXT), 0, 8))
 SYNTH = SKILLS / "synthesize"
+
+
+def patch_paths(node, prefix=""):
+    if isinstance(node, dict):
+        children = node.items()
+    elif isinstance(node, list):
+        children = enumerate(node)
+    else:
+        return
+    for key, value in children:
+        path = f"{prefix}/{key}"
+        yield path
+        yield from patch_paths(value, path)
+
+
+def repair_plan_schema(content):
+    return obj(action=choices("research", "revise", "reconsider", "clarify", "unsupported", "no_progress"),
+               reason=TEXT, fields=seq(choices(*patch_paths(content)), 0, 8),
+               witnesses=seq(obj(path=TEXT, quote=TEXT), 0, 8))
 
 
 def prompt_passage(row):
@@ -149,8 +165,8 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
         intake_rejection = (rejection if attempt == 1 else None)
         plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
                      {**packet, **inspection, "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
-                     "intake_rejection": intake_rejection,
-                     "prior_repairs": history}, PLAN, 850)
+                      "intake_rejection": intake_rejection,
+                      "prior_repairs": history}, repair_plan_schema(brief["content"]), 850)
         action = plan["action"]
         history.append({"brief_sha256": digest(brief), "action": action,
                         "fields": plan["fields"], "reason": plan["reason"]})
