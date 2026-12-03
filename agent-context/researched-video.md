@@ -1,5 +1,16 @@
 # Researched video
 
+## 2026-12-03 — Real GPU restart and browser replay verified
+
+On `6f114b5`, verified DeepSeek cancellation preserved the checkpoint
+and the successor acquired the same GPU. Normal inference returned 12
+for 7 + 5; normal shutdown and a controlled loaded-worker exception
+each reaped their specific model PID, then a separate CUDA computation
+returned memory to the 1 MiB idle baseline. The saved malformed open
+returned the LibreTexts page; the live next action read `d1-1.10`.
+The browser loop and the earlier NVIDIA UVM/RCU shutdown fault were
+distinct. No kernel-driver fix or kernel-hang reproduction is claimed.
+
 ## 2026-12-03 — Recover document reads without guessing a target
 
 The saved 04, 06 and 11 commands put valid opened document or section
