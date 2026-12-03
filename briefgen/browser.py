@@ -83,6 +83,14 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
         })
         raise Stop("interrupted", reason)
 
+    def restored_id(label):
+        if label in docs or label not in sources:
+            return label
+        saved = sources[label]
+        matches = [key for key, (page, _) in docs.items()
+                   if (page["page"], page["sha256"]) == (saved["url"], saved["raw_sha256"])]
+        return matches[0] if len(matches) == 1 else label
+
     def transaction(action, value, run):
         nonlocal events
         if (action, value) in cached:
@@ -215,12 +223,13 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                         "received_ids": sorted(labels), "available_document_ids": list(docs),
                         "example": f"{next(iter(docs))}.1" if docs else None}
             label = labels.pop()
-            doc_id, _, section = label.partition(".")
+            requested, _, section = label.partition(".")
+            doc_id = restored_id(requested)
             if doc_id not in docs:
                 return {"error": "unknown document ID", "received_id": doc_id,
                         "available_document_ids": list(docs)}
             if not section:
-                ordinal = re.search(r"\b" + re.escape(doc_id) + r"\s+section\s+([0-9]+)\b", value, re.I)
+                ordinal = re.search(r"\b" + re.escape(requested) + r"\s+section\s+([0-9]+)\b", value, re.I)
                 if ordinal:
                     section = ordinal[1]
                 elif NEXT_SECTION.search(value):
@@ -256,6 +265,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
             literals = {literal for _, literal in re.findall(r"""\bfor\s+(["'])([^"']+)\1""", value, re.I)}
             if len(labels) == len(literals) == 1:
                 doc_id, query = next(iter(labels)), next(iter(literals))
+        doc_id = restored_id(doc_id)
         if doc_id not in docs:
             first = next(iter(docs), None)
             example = {"find": f"{first}:literal text", "index": f"{first}:0", "links": f"{first}:keyword"}
