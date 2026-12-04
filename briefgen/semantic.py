@@ -67,9 +67,34 @@ def planning_packet(packet, findings, rejection, history):
             "prior_repairs": [{key: value for key, value in item.items() if key != "reason"} for item in history]}
 
 
+def collapse_identical_facts(content):
+    by_id = {}
+    repeated = set()
+    for fact in content.get("facts", []):
+        key = fact["id"]
+        if key in by_id:
+            if fact != by_id[key]:
+                return content
+            repeated.add(key)
+        else:
+            by_id[key] = fact
+    if not repeated:
+        return content
+    result = deepcopy(content)
+    result["facts"] = list(by_id.values())
+    sections = [result["introduction"], *result["steps"], *result["terms"],
+                *result["visible_relationships"], result["conclusion"]]
+    if result["transfer"]:
+        sections.append(result["transfer"])
+    for section in sections:
+        ids = section["fact_ids"]
+        section["fact_ids"] = [key for i, key in enumerate(ids) if key not in repeated or key not in ids[:i]]
+    return result
+
+
 def make_brief(request, pack, content, revision):
     return {"schema_version": "ContentBrief/1", "request_sha256": digest(request),
-            "evidence_sha256": digest(pack), "revision": revision, "content": content}
+            "evidence_sha256": digest(pack), "revision": revision, "content": collapse_identical_facts(content)}
 
 
 def review(out, call, packet, brief, label):
@@ -155,6 +180,10 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
     if previous:
         pack, brief = previous["evidence"], previous["brief"]
         revision = brief["revision"]
+        normalized = collapse_identical_facts(brief["content"])
+        if normalized is not brief["content"]:
+            revision += 1
+            brief = make_brief(request, pack, normalized, revision)
         if source_checkpoint:
             research_revision += 1
             pack = research(out, call, request, assignment, research_revision, feedback,
@@ -255,10 +284,11 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             content = patch_content(call, brief["content"], packet, plan, feedback, attempt)
         else:
             content = brief["content"]
-        history[-1]["exact_content_and_evidence_repeat"] = (
-            content == brief["content"] and digest(pack) == brief["evidence_sha256"])
         revision += 1
-        brief = make_brief(request, pack, content, revision)
+        next_brief = make_brief(request, pack, content, revision)
+        history[-1]["exact_content_and_evidence_repeat"] = (
+            next_brief["content"] == brief["content"] and next_brief["evidence_sha256"] == brief["evidence_sha256"])
+        brief = next_brief
     if not passed:
         raise Stop("resource_limit_reached", "review attempt limit before acceptance")
     check_brief(request, pack, brief, mechanical_only=True)
