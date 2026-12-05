@@ -1,6 +1,7 @@
 import unittest
 
-from briefgen.reviewer_v8 import _verify_derivation, check_facts, check_prose
+from briefgen.reviewer_v8 import (_span_texts, _verify_derivation, check_facts,
+                                  check_prose, uncovered_terms)
 
 
 PACKET = {
@@ -130,6 +131,27 @@ class ReviewerV8Tests(unittest.TestCase):
         findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
         self.assertFalse(findings)
         self.assertTrue(any("no cited fact or span" in item["observation"] for item in errors))
+
+    def test_cited_span_is_the_quote_not_the_context(self):
+        packet = {"passages": [{"id": "d1", "quote": "Cited words.",
+                                "before_quote": "before ", "after_quote": " uncited tail"}],
+                  "material": []}
+        self.assertEqual(_span_texts(packet), {"d1": "Cited words."})
+
+    def test_prompt_passage_omits_adjacent_context(self):
+        from briefgen.reviewer_v8 import _review_passage
+        row = {"id": "d1", "source_id": "s1", "quote": "Cited.",
+               "before_quote": "before ", "after_quote": " after"}
+        self.assertEqual(_review_passage(row), {"id": "d1", "source_id": "s1", "quote": "Cited."})
+
+    def test_uncovered_terms_names_what_the_quote_lacks(self):
+        fact = {"proposition": "Planes retain true size and shape while curved planes look foreshortened.",
+                "evidence_ids": ["d1"]}
+        texts = {"d1": "Planes parallel to the picture plane are shown."}
+        terms = uncovered_terms(fact, texts)
+        self.assertIn("retain", terms)
+        self.assertIn("foreshortened", terms)
+        self.assertNotIn("plane", terms)
 
     def test_qualitative_derivation_needs_cited_premises(self):
         ok, _ = _verify_derivation(

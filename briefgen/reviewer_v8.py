@@ -38,19 +38,13 @@ FINDING_V8 = obj(
 )
 
 
-CONTEXT_CHARS = 600
-
-
 def _prompt_passage(row):
-    before, _, after = row["context"].partition(row["quote"])
-    return {**{key: value for key, value in row.items() if key != "context"},
-            "before_quote": before[-CONTEXT_CHARS:], "after_quote": after[:CONTEXT_CHARS]}
+    return {**{key: value for key, value in row.items() if key != "context"}}
 
 
 def _review_passage(row):
-    return {key: row[key] for key in
-            ("id", "source_id", "quote", "before_quote", "after_quote")
-            if key in row}
+    """Only the quoted span is sent; adjacent context is not evidence."""
+    return {key: row[key] for key in ("id", "source_id", "quote") if key in row}
 
 
 def _quote_key(text):
@@ -61,13 +55,51 @@ def _quote_key(text):
 
 
 def _span_texts(packet):
+    """The cited unit is `quote`; surrounding context is orientation only."""
     texts = {}
     for row in packet["passages"]:
-        texts[row["id"]] = row.get("before_quote", "") + row.get("quote", "") + row.get("after_quote", "")
+        texts[row["id"]] = row.get("quote", "")
     for row in packet.get("material", []):
         if row.get("status") in {"approved", "hypothetical"}:
             texts[row["id"]] = row["text"]
     return texts
+
+
+STOPWORDS = set("""a an the and or but nor so of to in on at by for with from into onto over under
+about as is are was were be been being it its this that these those their there they them
+we our you your he she his her i not no than then when while which who whom whose what
+can could may might must shall should will would do does did have has had also such very
+more most less least other another same each any all both either neither only just even
+because if unless until since although though whereas therefore thus hence""".split())
+
+
+def _content_tokens(text):
+    tokens = re.findall(r"[a-z0-9']+", (text or "").lower())
+    result = []
+    for token in tokens:
+        if len(token) < 4 or token in STOPWORDS:
+            continue
+        if token.endswith("'s"):
+            token = token[:-2]
+        elif len(token) > 4 and token.endswith("ies"):
+            token = token[:-3] + "y"
+        elif len(token) > 3 and token.endswith("s") and not token.endswith("ss"):
+            token = token[:-1]
+        result.append(token)
+    return result
+
+
+def uncovered_terms(fact, texts):
+    """Proposition terms absent from the fact's own cited spans.
+
+    This is a prompt to check, not a verdict: a paraphrase or a shown
+    derivation may legitimately establish a term that is not quoted.
+    """
+    own = set()
+    for key in fact["evidence_ids"]:
+        own.update(_content_tokens(texts.get(key, "")))
+    terms = list(dict.fromkeys(_content_tokens(fact["proposition"])))
+    return [term for term in terms if term not in own][:12]
 
 
 def _split_sentences(text):
@@ -118,7 +150,7 @@ def sections_for(brief):
     return [field for field in fields if field]
 
 
-def group_sections(sections, texts, fact_rows, budget=12000, max_sentences=14):
+def group_sections(sections, texts, fact_rows, budget=18000, max_sentences=20):
     groups = []
     current = []
     seen = set()
@@ -168,7 +200,9 @@ def _group_packet(packet, group, texts):
     return {
         "request": packet["request"],
         "sources": packet["sources"],
-        "facts": [packet["facts_by_id"][fid] for fid in fact_ids],
+        "facts": [dict(packet["facts_by_id"][fid],
+                       uncovered_terms=uncovered_terms(packet["facts_by_id"][fid], texts))
+                  for fid in fact_ids],
         "passages": [_review_passage(row) for row in packet["passages"] if row["id"] in evidence_ids],
         "material": [row for row in packet.get("material", []) if row["id"] in origin_ids],
         "evidence_index": _evidence_index(packet, evidence_ids),
@@ -216,7 +250,8 @@ def _fact_packet(packet, group, brief, cited_only=False):
     return {
         "request": packet["request"],
         "sources": packet["sources"],
-        "facts": group,
+        "facts": [dict(fact, uncovered_terms=uncovered_terms(fact, packet["texts"]))
+                  for fact in group],
         "passages": [_review_passage(row) for row in passages],
         "material": material,
         "derivations": brief["content"].get("derivations", []),
@@ -262,7 +297,7 @@ def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, t
     return merged
 
 
-def _review_prose(out, call, packet, group, index, label, tokens=3000):
+def _review_prose(out, call, packet, group, index, label, tokens=3400):
     suffix = f"{index:02}" if isinstance(index, int) else str(index)
     group_packet = _group_packet(packet, group, packet["texts"])
     fact_ids = group_packet["fact_ids"]
@@ -475,7 +510,7 @@ def build_packet(request, pack, brief):
     return packet
 
 
-def review_bundle(out, call, request, assignment, pack, brief, label, budget=12000):
+def review_bundle(out, call, request, assignment, pack, brief, label, budget=18000):
     """Run the v8 fact and prose audits. Returns a durable review record."""
     packet = build_packet(request, pack, brief)
 
