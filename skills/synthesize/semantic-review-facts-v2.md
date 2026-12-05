@@ -25,6 +25,7 @@ and any derivations. For every fact:
 7. Do not list correct facts as defects. Return `findings: []` only when
    every fact is supported by its own citations or validly derived.
 
+Quote only the words the proposition depends on, not the whole span.
 Return only JSON matching the schema. Keep findings specific: the exact
 location, the observed error or omission, the correction, and the evidence
 IDs that matter. Do not require optional enrichment.

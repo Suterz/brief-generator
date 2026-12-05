@@ -47,6 +47,9 @@ Rules:
 7. Do not list correct prose as a defect. Return `findings: []` only if every
    material proposition is supported or validly derived.
 
+Keep each `quote` and support quotation to the words the claim depends on,
+not the whole sentence or paragraph, and keep `reasoning` to one or two
+specific sentences.
 Return only JSON matching the schema. Keep findings specific: the exact
 location, the observed error or omission, the correction, and the evidence
 IDs that matter. Do not require optional enrichment, repetition or a

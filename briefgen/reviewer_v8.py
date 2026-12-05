@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from .arithmetic import calculate
-from .contracts import ID, choices, digest, obj, read, save, seq
+from .contracts import ID, choices, digest, obj, save, seq
 
 
 SKILL_FACTS = "skills/synthesize/semantic-review-facts-v2.md"
@@ -38,10 +38,13 @@ FINDING_V8 = obj(
 )
 
 
+CONTEXT_CHARS = 600
+
+
 def _prompt_passage(row):
     before, _, after = row["context"].partition(row["quote"])
     return {**{key: value for key, value in row.items() if key != "context"},
-            "before_quote": before, "after_quote": after}
+            "before_quote": before[-CONTEXT_CHARS:], "after_quote": after[:CONTEXT_CHARS]}
 
 
 def _review_passage(row):
@@ -115,21 +118,24 @@ def sections_for(brief):
     return [field for field in fields if field]
 
 
-def group_sections(sections, texts, fact_rows, budget=6500, max_sentences=6):
+def group_sections(sections, texts, fact_rows, budget=12000, max_sentences=14):
     groups = []
     current = []
+    seen = set()
     current_cost = 0
     current_sentences = 0
     for section in sections:
-        evidence = set()
+        evidence = set(section["origin_ids"])
         for fact_id in section["fact_ids"]:
             evidence.update(fact_rows[fact_id]["evidence_ids"])
-        evidence.update(section["origin_ids"])
-        cost = len(" ".join(section["sentences"])) + sum(len(texts.get(key, "")) for key in evidence)
+        added = sum(len(texts.get(key, "")) for key in evidence - seen)
+        cost = len(" ".join(section["sentences"])) + added
         if current and (current_cost + cost > budget or current_sentences + len(section["sentences"]) > max_sentences):
             groups.append(current)
-            current, current_cost, current_sentences = [], 0, 0
+            current, seen, current_cost, current_sentences = [], set(), 0, 0
+            cost = len(" ".join(section["sentences"])) + sum(len(texts.get(key, "")) for key in evidence)
         current.append(section)
+        seen |= evidence
         current_cost += cost
         current_sentences += len(section["sentences"])
     if current:
@@ -160,22 +166,38 @@ def _group_packet(packet, group, texts):
     }
 
 
-def _fact_groups(facts, texts, budget=4500):
+def _fact_groups(facts, texts, budget=9000):
     groups = []
-    current, cost = [], 0
+    current, cost, seen = [], 0, set()
     for fact in facts:
-        own = len(fact["proposition"]) + sum(len(texts.get(key, "")) for key in fact["evidence_ids"])
+        evidence = set(fact["evidence_ids"])
+        added = sum(len(texts.get(key, "")) for key in evidence - seen)
+        own = len(fact["proposition"]) + added
         if current and cost + own > budget:
             groups.append(current)
-            current, cost = [], 0
+            current, cost, seen = [], 0, set()
+            own = len(fact["proposition"]) + sum(len(texts.get(key, "")) for key in evidence)
         current.append(fact)
+        seen |= evidence
         cost += own
     if current:
         groups.append(current)
     return groups
 
 
-def _review_facts(out, call, packet, brief, label, tokens=2600):
+def _fact_packet(packet, group, brief):
+    evidence = sorted({key for fact in group for key in fact["evidence_ids"]})
+    return {
+        "request": packet["request"],
+        "sources": packet["sources"],
+        "facts": group,
+        "passages": [_review_passage(row) for row in packet["passages"] if row["id"] in evidence],
+        "material": [row for row in packet.get("material", []) if row["id"] in evidence],
+        "derivations": brief["content"].get("derivations", []),
+    }
+
+
+def _review_facts(out, call, packet, brief, label, tokens=3000):
     facts = brief["content"]["facts"]
     merged = {"assessments": {}, "findings": []}
     for index, group in enumerate(_fact_groups(facts, packet["texts"])):
@@ -185,22 +207,14 @@ def _review_facts(out, call, packet, brief, label, tokens=2600):
             spans = seq(choices(*allowed), 0, 6) if allowed else seq(ID, 0, 0)
             assessments[fact["id"]] = obj(
                 spans=spans,
-                support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 1200}),
-                                   0, 6),
+                support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 500}),
+                                   0, 4),
                 verdict=choices("supported", "derived", "unsupported"),
-                derivation={"type": ["string", "null"]},
-                reasoning={"type": "string", "minLength": 1, "maxLength": 1200},
+                derivation={"type": ["string", "null"], "maxLength": 400},
+                reasoning={"type": "string", "minLength": 1, "maxLength": 400},
             )
         schema = obj(assessments=obj(**assessments), findings=seq(FINDING_V8, 0, 8))
-        evidence = sorted({key for fact in group for key in fact["evidence_ids"]})
-        packet_facts = {
-            "request": packet["request"],
-            "sources": packet["sources"],
-            "facts": group,
-            "passages": [_review_passage(row) for row in packet["passages"] if row["id"] in evidence],
-            "material": [row for row in packet.get("material", []) if row["id"] in evidence],
-            "derivations": brief["content"].get("derivations", []),
-        }
+        packet_facts = _fact_packet(packet, group, brief)
         result = call(f"web-facts-{label}-{index:02}", _synth() / "semantic-review-facts-v2.md",
                       packet_facts, schema, tokens)
         save(out / f"facts-{label}-{index:02}.json", result)
@@ -209,7 +223,7 @@ def _review_facts(out, call, packet, brief, label, tokens=2600):
     return merged
 
 
-def _review_prose(out, call, packet, group, index, label, tokens=2400):
+def _review_prose(out, call, packet, group, index, label, tokens=3000):
     group_packet = _group_packet(packet, group, packet["texts"])
     fact_ids = group_packet["fact_ids"]
     evidence_ids = group_packet["evidence_ids"]
@@ -217,15 +231,15 @@ def _review_prose(out, call, packet, group, index, label, tokens=2400):
     claim = obj(
         location=choices(*[section["location"] for section in group]),
         sentence_index={"type": "integer", "minimum": 0},
-        quote={"type": "string", "minLength": 1, "maxLength": 1600},
+        quote={"type": "string", "minLength": 1, "maxLength": 500},
         material={"type": "boolean"},
         fact_ids=seq(choices(*fact_ids), 0, 8) if fact_ids else seq(ID, 0, 0),
         spans=seq(choices(*evidence_ids), 0, 8) if evidence_ids else seq(ID, 0, 0),
-        support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 1200}),
-                           0, 8),
+        support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 500}),
+                           0, 4),
         verdict=choices("supported", "derived", "unsupported"),
-        derivation={"type": ["string", "null"]},
-        reasoning={"type": "string", "minLength": 1, "maxLength": 1200},
+        derivation={"type": ["string", "null"], "maxLength": 400},
+        reasoning={"type": "string", "minLength": 1, "maxLength": 400},
     )
     schema = obj(claims=seq(claim, 1, max(8, min(80, total * 3))), findings=seq(FINDING_V8, 0, 8))
     result = call(f"web-prose-{label}-{index:02}", _synth() / "semantic-review-prose-v2.md",
@@ -407,8 +421,7 @@ def check_prose(packet, brief, group, result):
     return findings, errors
 
 
-def review_bundle(out, call, request, assignment, pack, brief, label, budget=6500):
-    """Run the v8 fact and prose audits. Returns a durable review record."""
+def build_packet(request, pack, brief):
     packet = {
         "request": request,
         "sources": [{"id": row["id"], "url": row["url"], "publisher": row["publisher"]}
@@ -419,6 +432,12 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=650
         "facts_by_id": {row["id"]: row for row in brief["content"]["facts"]},
     }
     packet["texts"] = _span_texts(packet)
+    return packet
+
+
+def review_bundle(out, call, request, assignment, pack, brief, label, budget=12000):
+    """Run the v8 fact and prose audits. Returns a durable review record."""
+    packet = build_packet(request, pack, brief)
 
     facts_result = _review_facts(out, call, packet, brief, label)
     findings, errors = check_facts(packet, brief, facts_result)
