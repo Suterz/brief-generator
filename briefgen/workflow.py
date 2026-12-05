@@ -82,7 +82,7 @@ def confirm_live(out):
 
 
 def repair_prose(args, handoff, request_sha):
-    """Repair the rejected brief by replacing only the cited explanations."""
+    """Repair cited prose without modifying supporting evidence or unrelated fields."""
     prior = Path(handoff["research_directory"])
     terminal = read(prior / "terminal.json")
     bundle = read(prior / "bundle.json")
@@ -92,23 +92,30 @@ def repair_prose(args, handoff, request_sha):
     request, evidence, brief = bundle["request"], bundle["evidence"], bundle["brief"]
     verify_snapshots(evidence, prior / "retrieval")
     content = brief["content"]
-    steps = index([content["introduction"], *content["steps"], content["conclusion"]])
+    fields = {step["id"]: (step, "explanation")
+              for step in [content["introduction"], *content["steps"], content["conclusion"]]}
+    fields.update({
+        "example/result": (content["example"], "result"),
+        "transfer/answer": (content["transfer"], "answer"),
+        "transfer/reasoning": (content["transfer"], "reasoning"),
+    })
     targets = list(dict.fromkeys(item["location"] for item in handoff["findings"]))
-    if (not targets or set(targets) - steps.keys()
+    if (not targets or set(targets) - fields.keys()
             or any(item["kind"] != "missing_step" for item in handoff["findings"])):
         raise Stop("withheld", "This repair requires a confirmed missing step with an exact prose location.")
     call = Calls(args.out, args.runtime, args.weights, args.lease)
     repair = call("owner-prose-repair", SKILLS / "synthesize/owner-prose-repair.md",
                   {"request": request, "content": content, "passages": evidence["passages"],
-                   "findings": handoff["findings"], "editable_step_ids": targets},
+                   "findings": handoff["findings"], "editable_fields": targets},
                   obj(replacements=seq(obj(id=choices(*targets), explanation=TEXT), len(targets), len(targets))),
                   1200)
     if set(targets) != {row["id"] for row in repair["replacements"]}:
         raise ValueError("owner did not replace each cited explanation exactly once")
-    if any(row["explanation"] == steps[row["id"]]["explanation"] for row in repair["replacements"]):
-        raise ValueError("owner repeated an unchanged explanation")
     for row in repair["replacements"]:
-        steps[row["id"]]["explanation"] = row["explanation"]
+        record, field = fields[row["id"]]
+        if row["explanation"] == record[field]:
+            raise ValueError("owner repeated an unchanged field")
+        record[field] = row["explanation"]
     role_check = os.getenv("BRIEFGEN_SYNTHESIS_SKILL") in {"v17", "v18", "v19", "v20"}
     brief["revision"] += 1
     check_brief(request, evidence, brief, role_check=role_check)
@@ -122,7 +129,7 @@ def repair_prose(args, handoff, request_sha):
                   CONCISE_CRITIQUE if reviewer in {"v3", "v4"} else CRITIQUE, 1500)
     save(args.out / "owner-repair-decision.json",
          {"rejected_bundle_sha256": handoff["bundle_sha256"], "candidate_bundle_sha256": digest(bundle),
-          "evidence_sha256": digest(evidence), "changed_explanations": targets, "findings": review["findings"]})
+          "evidence_sha256": digest(evidence), "changed_fields": targets, "findings": review["findings"]})
     if review["findings"]:
         raise Stop("withheld", "The repaired brief did not pass independent verification.")
     return bundle
