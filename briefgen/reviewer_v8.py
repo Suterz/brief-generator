@@ -225,9 +225,20 @@ def _fact_packet(packet, group, brief, cited_only=False):
 
 def _review_facts(out, call, packet, brief, label, tokens=3000):
     facts = brief["content"]["facts"]
-    merged = {"assessments": {}, "findings": []}
     full = _fact_packet(packet, facts, brief)
     chunks = [facts] if len(canonical(full)) <= 26000 else _fact_groups(facts, packet["texts"])
+    try:
+        return _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, "")
+    except (ValueError, RuntimeError):
+        if len(chunks) > 1:
+            raise
+        # A single oversized call is retried as cited-only fact groups.
+        return _review_fact_chunks(out, call, packet, brief, label,
+                                   _fact_groups(facts, packet["texts"]), full, tokens, "-retry")
+
+
+def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, tag):
+    merged = {"assessments": {}, "findings": []}
     for index, group in enumerate(chunks):
         assessments = {}
         for fact in group:
@@ -243,15 +254,16 @@ def _review_facts(out, call, packet, brief, label, tokens=3000):
             )
         schema = obj(assessments=obj(**assessments), findings=seq(FINDING_V8, 0, 8))
         packet_facts = full if len(chunks) == 1 else _fact_packet(packet, group, brief, cited_only=True)
-        result = call(f"web-facts-{label}-{index:02}", _synth() / "semantic-review-facts-v2.md",
+        result = call(f"web-facts-{label}{tag}-{index:02}", _synth() / "semantic-review-facts-v2.md",
                       packet_facts, schema, tokens)
-        save(out / f"facts-{label}-{index:02}.json", result)
+        save(out / f"facts-{label}{tag}-{index:02}.json", result)
         merged["assessments"].update(result["assessments"])
         merged["findings"].extend(result["findings"])
     return merged
 
 
 def _review_prose(out, call, packet, group, index, label, tokens=3000):
+    suffix = f"{index:02}" if isinstance(index, int) else str(index)
     group_packet = _group_packet(packet, group, packet["texts"])
     fact_ids = group_packet["fact_ids"]
     evidence_ids = group_packet["evidence_ids"]
@@ -270,9 +282,9 @@ def _review_prose(out, call, packet, group, index, label, tokens=3000):
         reasoning={"type": "string", "minLength": 1, "maxLength": 400},
     )
     schema = obj(claims=seq(claim, 1, max(8, min(80, total * 3))), findings=seq(FINDING_V8, 0, 8))
-    result = call(f"web-prose-{label}-{index:02}", _synth() / "semantic-review-prose-v2.md",
+    result = call(f"web-prose-{label}-{suffix}", _synth() / "semantic-review-prose-v2.md",
                   group_packet, schema, tokens)
-    save(out / f"prose-{label}-{index:02}.json", result)
+    save(out / f"prose-{label}-{suffix}.json", result)
     return result
 
 
@@ -475,15 +487,16 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=120
         try:
             result = _review_prose(out, call, packet, group, index, label)
         except (ValueError, RuntimeError) as error:
-            # A group that exceeds the context is split into its fields and
+            # A group that exceeds the context is split into its sections and
             # retried. The failed raw response remains in the receipt store.
-            errors.append({"kind": "reviewer_contract", "location": f"group-{index}",
-                           "observation": f"group review failed: {error}"})
+            recovered = True
             if len(group) > 1:
                 for sub_index, section in enumerate(group):
+                    suffix = f"{index:02}s{sub_index:02}"
                     try:
-                        sub = _review_prose(out, call, packet, [section], index * 100 + sub_index, label)
+                        sub = _review_prose(out, call, packet, [section], suffix, label)
                     except (ValueError, RuntimeError) as sub_error:
+                        recovered = False
                         errors.append({"kind": "reviewer_contract", "location": section["location"],
                                        "observation": f"section review failed: {sub_error}"})
                         continue
@@ -491,6 +504,11 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=120
                     sub_findings, sub_errors = check_prose(packet, brief, [section], sub)
                     findings.extend(sub_findings)
                     errors.extend(sub_errors)
+            else:
+                recovered = False
+            if not recovered:
+                errors.append({"kind": "reviewer_contract", "location": f"group-{index}",
+                               "observation": f"group review failed: {error}"})
             continue
         prose_results.append((group, result))
         sub_findings, sub_errors = check_prose(packet, brief, group, result)
