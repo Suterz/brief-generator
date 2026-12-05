@@ -150,7 +150,7 @@ def sections_for(brief):
     return [field for field in fields if field]
 
 
-def group_sections(sections, texts, fact_rows, budget=18000, max_sentences=20):
+def group_sections(sections, texts, fact_rows, budget=18000, max_sentences=12):
     groups = []
     current = []
     seen = set()
@@ -281,11 +281,11 @@ def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, t
             spans = seq(choices(*allowed), 0, 6) if allowed else seq(ID, 0, 0)
             assessments[fact["id"]] = obj(
                 spans=spans,
-                support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 500}),
-                                   0, 4),
+                support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 300}),
+                                   0, 3),
                 verdict=choices("supported", "derived", "unsupported"),
                 derivation={"type": ["string", "null"], "maxLength": 400},
-                reasoning={"type": "string", "minLength": 1, "maxLength": 400},
+                reasoning={"type": "string", "minLength": 1, "maxLength": 240},
             )
         schema = obj(assessments=obj(**assessments), findings=seq(FINDING_V8, 0, 8))
         packet_facts = full if len(chunks) == 1 else _fact_packet(packet, group, brief, cited_only=True)
@@ -297,7 +297,7 @@ def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, t
     return merged
 
 
-def _review_prose(out, call, packet, group, index, label, tokens=3400):
+def _review_prose(out, call, packet, group, index, label, tokens=3000):
     suffix = f"{index:02}" if isinstance(index, int) else str(index)
     group_packet = _group_packet(packet, group, packet["texts"])
     fact_ids = group_packet["fact_ids"]
@@ -306,15 +306,15 @@ def _review_prose(out, call, packet, group, index, label, tokens=3400):
     claim = obj(
         location=choices(*[section["location"] for section in group]),
         sentence_index={"type": "integer", "minimum": 0},
-        quote={"type": "string", "minLength": 1, "maxLength": 500},
+        quote={"type": "string", "minLength": 1, "maxLength": 260},
         material={"type": "boolean"},
         fact_ids=seq(choices(*fact_ids), 0, 8) if fact_ids else seq(ID, 0, 0),
         spans=seq(choices(*evidence_ids), 0, 8) if evidence_ids else seq(ID, 0, 0),
-        support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 500}),
-                           0, 4),
+        support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 260}),
+                           0, 2),
         verdict=choices("supported", "derived", "unsupported"),
         derivation={"type": ["string", "null"], "maxLength": 400},
-        reasoning={"type": "string", "minLength": 1, "maxLength": 400},
+        reasoning={"type": "string", "minLength": 1, "maxLength": 200},
     )
     schema = obj(claims=seq(claim, 1, max(8, min(80, total * 3))), findings=seq(FINDING_V8, 0, 8))
     result = call(f"web-prose-{label}-{suffix}", _synth() / "semantic-review-prose-v2.md",

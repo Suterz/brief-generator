@@ -28,7 +28,10 @@ For every fact:
    a citation gap.
 5. Check the exact meaning, quantities, units, variables, conditions, scope,
    attribution, edition, and whether the source discusses the same case. A
-   general rule does not validate its application.
+   direct restatement or a plain synonym is supported. A clause that adds a
+   property, ordering, condition, quantity, comparison or attribution that
+   the span does not state is not. A general rule does not validate its
+   application.
 6. For every `supported` fact, use at least one of its own spans and return
    an exact support quotation copied from that span's `quote`. A quotation
    that repeats the same words does not prove a broader proposition.

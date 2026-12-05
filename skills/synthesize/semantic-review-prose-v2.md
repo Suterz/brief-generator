@@ -37,11 +37,17 @@ Rules:
 3. If a quantity can change, a rule that includes it does not justify
    dropping it or assuming it stays fixed. Check that the same object,
    baseline and conditions are preserved.
-4. Specific operational details are material: which operation happened first,
-   who or what performed it, a rate, a threshold, a direction, or a stated
-   condition. Accept them only if the cited span states them. Do not accept a
-   detail because the surrounding topic is correct or because another span
-   merely sounds related.
+4. A fair paraphrase or a short, direct inference from a supported fact is
+   supported. Do not reject a sentence merely because the source uses
+   different words: "vertical view" may restate "projected onto a vertical
+   picture plane", and reading an opening's height from a view that shows its
+   dimensions is a plain inference.
+   By contrast, these additions change what is established and need wording
+   that states them: which operation happened first, who or what performed it,
+   a rate, a threshold, a direction, an amplitude, a stated condition, or a
+   comparison of magnitudes. Reject those when the cited span does not state
+   them, even if the surrounding topic is correct or another span merely
+   sounds related.
 5. Check examples, assumptions, limits and transfer reasoning as rigorously
    as the main explanation. A hypothetical example must not silently assume
    an unstated amplitude, magnitude, direction, rate or condition.
@@ -49,17 +55,18 @@ Rules:
    derivation must be checkable; merely saying that a derivation exists is
    not enough. A fact may carry `uncovered_terms`; use it as a prompt to check
    whether the prose's wording is actually established, not as a verdict.
-7. Support every non-`unsupported` claim that uses a span with at least one
-   exact quotation from that span's `quote`. Cover every sentence in the group
-   with at least one claim. Do not skip a sentence. If a sentence has no
+7. Support every non-`unsupported` claim that uses a span with one exact
+   quotation from that span's `quote`; use a second only when it is needed.
+   Cover every sentence in the group with one claim unless it contains clearly
+   independent propositions. Do not skip a sentence. If a sentence has no
    material proposition, say so explicitly with a claim whose verdict is
    `supported` and whose reasoning explains why.
 8. Do not list correct prose as a defect. Return `findings: []` only if every
    material proposition is supported or validly derived.
 
 Keep each `quote` and support quotation to the words the claim depends on,
-not the whole sentence or paragraph, and keep `reasoning` to one or two
-specific sentences. Return only JSON matching the schema. Keep findings
+not the whole sentence or paragraph. Keep `reasoning` to one short sentence
+that names the link or the defect. Return only JSON matching the schema. Keep findings
 specific: the exact location, the observed error or omission, the correction,
 and the evidence IDs that matter. Do not require optional enrichment,
 repetition or a preferred style.
