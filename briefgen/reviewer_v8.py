@@ -1,0 +1,487 @@
+"""Independent brief review v8: fact/citation audit and prose/reasoning audit.
+
+The model owns semantic judgments. This module enforces the objective contract:
+own-citation subsets, exact support quotations, sentence coverage, valid
+structured output, and checkable arithmetic.
+"""
+from fractions import Fraction
+import hashlib
+import re
+from pathlib import Path
+
+from .arithmetic import calculate
+from .contracts import ID, choices, digest, obj, read, save, seq
+
+
+SKILL_FACTS = "skills/synthesize/semantic-review-facts-v2.md"
+SKILL_PROSE = "skills/synthesize/semantic-review-prose-v2.md"
+SYNTH = None  # resolved lazily from the installed package path
+
+
+def _synth():
+    global SYNTH
+    if SYNTH is None:
+        SYNTH = Path(__file__).resolve().parent.parent / "skills/synthesize"
+    return SYNTH
+
+
+def _skill_sha(relative):
+    return hashlib.sha256((Path(__file__).resolve().parent.parent / relative).read_bytes()).hexdigest()
+
+
+FINDING_V8 = obj(
+    kind=choices("missing_evidence", "missing_step", "fidelity", "clarity", "capability", "editorial"),
+    location={"type": "string", "minLength": 1, "maxLength": 160},
+    observation={"type": "string", "minLength": 1, "maxLength": 800},
+    correction={"type": "string", "minLength": 1, "maxLength": 500},
+    evidence_ids=seq(ID, 0, 8),
+)
+
+
+def _prompt_passage(row):
+    before, _, after = row["context"].partition(row["quote"])
+    return {**{key: value for key, value in row.items() if key != "context"},
+            "before_quote": before, "after_quote": after}
+
+
+def _review_passage(row):
+    return {key: row[key] for key in
+            ("id", "source_id", "quote", "before_quote", "after_quote")
+            if key in row}
+
+
+def _quote_key(text):
+    text = text.replace("\u2019", "'").replace("\u2018", "'")
+    text = text.replace("\u201c", '"').replace("\u201d", '"')
+    text = text.replace("\u2014", "-").replace("\u2013", "-")
+    return " ".join(text.split())
+
+
+def _span_texts(packet):
+    texts = {}
+    for row in packet["passages"]:
+        texts[row["id"]] = row.get("before_quote", "") + row.get("quote", "") + row.get("after_quote", "")
+    for row in packet.get("material", []):
+        if row.get("status") in {"approved", "hypothetical"}:
+            texts[row["id"]] = row["text"]
+    return texts
+
+
+def _split_sentences(text):
+    text = (text or "").strip()
+    if not text:
+        return []
+    return [part.strip() for part in
+            re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"“(\[])', text) if part.strip()]
+
+
+def _field(location, text, fact_ids, origin_ids=()):
+    sentences = _split_sentences(text)
+    if not sentences:
+        return None
+    return {"location": location, "sentences": sentences,
+            "fact_ids": list(dict.fromkeys(fact_ids)), "origin_ids": list(dict.fromkeys(origin_ids))}
+
+
+def sections_for(brief):
+    content = brief["content"]
+    steps = content.get("steps") or []
+    fields = [
+        _field("introduction", content["introduction"]["explanation"], content["introduction"]["fact_ids"]),
+        *(_field(f"steps/{index}", step["explanation"], step["fact_ids"])
+          for index, step in enumerate(steps)),
+        _field("conclusion", content["conclusion"]["explanation"], content["conclusion"]["fact_ids"]),
+    ]
+    terms = content.get("terms") or []
+    fields.extend(_field(f"terms/{index}", term["definition"], term["fact_ids"])
+                  for index, term in enumerate(terms))
+    visible = content.get("visible_relationships") or []
+    fields.extend(_field(f"visible_relationships/{index}", row["description"], row["fact_ids"])
+                  for index, row in enumerate(visible))
+    example = content.get("example")
+    if example:
+        example_facts = []
+        for step_id in example.get("steps", []):
+            suffix = step_id.rsplit("-", 1)[-1]
+            if suffix.isdigit() and 1 <= int(suffix) <= len(steps):
+                example_facts.extend(steps[int(suffix) - 1]["fact_ids"])
+        origin = example.get("origin", [])
+        for name in ("scenario", "assumptions", "result", "limits"):
+            fields.append(_field(f"example/{name}", example[name], example_facts, origin))
+    transfer = content.get("transfer")
+    if transfer:
+        for name in ("question", "answer", "reasoning"):
+            fields.append(_field(f"transfer/{name}", transfer[name], transfer["fact_ids"]))
+    return [field for field in fields if field]
+
+
+def group_sections(sections, texts, fact_rows, budget=6500, max_sentences=6):
+    groups = []
+    current = []
+    current_cost = 0
+    current_sentences = 0
+    for section in sections:
+        evidence = set()
+        for fact_id in section["fact_ids"]:
+            evidence.update(fact_rows[fact_id]["evidence_ids"])
+        evidence.update(section["origin_ids"])
+        cost = len(" ".join(section["sentences"])) + sum(len(texts.get(key, "")) for key in evidence)
+        if current and (current_cost + cost > budget or current_sentences + len(section["sentences"]) > max_sentences):
+            groups.append(current)
+            current, current_cost, current_sentences = [], 0, 0
+        current.append(section)
+        current_cost += cost
+        current_sentences += len(section["sentences"])
+    if current:
+        groups.append(current)
+    return groups
+
+
+def _group_packet(packet, group, texts):
+    fact_ids = sorted({fid for section in group for fid in section["fact_ids"]})
+    origin_ids = sorted({oid for section in group for oid in section["origin_ids"]})
+    evidence_ids = set(origin_ids)
+    for fid in fact_ids:
+        evidence_ids.update(packet["facts_by_id"][fid]["evidence_ids"])
+    return {
+        "request": packet["request"],
+        "sources": packet["sources"],
+        "facts": [packet["facts_by_id"][fid] for fid in fact_ids],
+        "passages": [_review_passage(row) for row in packet["passages"] if row["id"] in evidence_ids],
+        "material": [row for row in packet.get("material", []) if row["id"] in origin_ids],
+        "sections": [{"location": section["location"],
+                      "fact_ids": section["fact_ids"],
+                      "sentences": [{"index": i, "text": sentence}
+                                    for i, sentence in enumerate(section["sentences"])]}
+                     for section in group],
+        "derivations": packet["brief"]["content"].get("derivations", []),
+        "fact_ids": fact_ids,
+        "evidence_ids": sorted(evidence_ids),
+    }
+
+
+def _fact_groups(facts, texts, budget=4500):
+    groups = []
+    current, cost = [], 0
+    for fact in facts:
+        own = len(fact["proposition"]) + sum(len(texts.get(key, "")) for key in fact["evidence_ids"])
+        if current and cost + own > budget:
+            groups.append(current)
+            current, cost = [], 0
+        current.append(fact)
+        cost += own
+    if current:
+        groups.append(current)
+    return groups
+
+
+def _review_facts(out, call, packet, brief, label, tokens=2600):
+    facts = brief["content"]["facts"]
+    merged = {"assessments": {}, "findings": []}
+    for index, group in enumerate(_fact_groups(facts, packet["texts"])):
+        assessments = {}
+        for fact in group:
+            allowed = fact["evidence_ids"]
+            spans = seq(choices(*allowed), 0, 6) if allowed else seq(ID, 0, 0)
+            assessments[fact["id"]] = obj(
+                spans=spans,
+                support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 1200}),
+                                   0, 6),
+                verdict=choices("supported", "derived", "unsupported"),
+                derivation={"type": ["string", "null"]},
+                reasoning={"type": "string", "minLength": 1, "maxLength": 1200},
+            )
+        schema = obj(assessments=obj(**assessments), findings=seq(FINDING_V8, 0, 8))
+        evidence = sorted({key for fact in group for key in fact["evidence_ids"]})
+        packet_facts = {
+            "request": packet["request"],
+            "sources": packet["sources"],
+            "facts": group,
+            "passages": [_review_passage(row) for row in packet["passages"] if row["id"] in evidence],
+            "material": [row for row in packet.get("material", []) if row["id"] in evidence],
+            "derivations": brief["content"].get("derivations", []),
+        }
+        result = call(f"web-facts-{label}-{index:02}", _synth() / "semantic-review-facts-v2.md",
+                      packet_facts, schema, tokens)
+        save(out / f"facts-{label}-{index:02}.json", result)
+        merged["assessments"].update(result["assessments"])
+        merged["findings"].extend(result["findings"])
+    return merged
+
+
+def _review_prose(out, call, packet, group, index, label, tokens=2400):
+    group_packet = _group_packet(packet, group, packet["texts"])
+    fact_ids = group_packet["fact_ids"]
+    evidence_ids = group_packet["evidence_ids"]
+    total = sum(len(section["sentences"]) for section in group)
+    claim = obj(
+        location=choices(*[section["location"] for section in group]),
+        sentence_index={"type": "integer", "minimum": 0},
+        quote={"type": "string", "minLength": 1, "maxLength": 1600},
+        material={"type": "boolean"},
+        fact_ids=seq(choices(*fact_ids), 0, 8) if fact_ids else seq(ID, 0, 0),
+        spans=seq(choices(*evidence_ids), 0, 8) if evidence_ids else seq(ID, 0, 0),
+        support_quotes=seq(obj(span=ID, quote={"type": "string", "minLength": 1, "maxLength": 1200}),
+                           0, 8),
+        verdict=choices("supported", "derived", "unsupported"),
+        derivation={"type": ["string", "null"]},
+        reasoning={"type": "string", "minLength": 1, "maxLength": 1200},
+    )
+    schema = obj(claims=seq(claim, 1, max(8, min(80, total * 3))), findings=seq(FINDING_V8, 0, 8))
+    result = call(f"web-prose-{label}-{index:02}", _synth() / "semantic-review-prose-v2.md",
+                  group_packet, schema, tokens)
+    save(out / f"prose-{label}-{index:02}.json", result)
+    return result
+
+
+def _add(findings, kind, location, observation, correction, evidence_ids=()):
+    candidate = {"kind": kind, "location": location, "observation": observation,
+                 "correction": correction, "evidence_ids": list(dict.fromkeys(evidence_ids))}
+    if candidate not in findings:
+        findings.append(candidate)
+
+
+def _verify_derivation(text, derivations, spans=()):
+    if not text:
+        return False, "derived claim has no derivation"
+    normalized = text.replace("×", "*").replace("÷", "/").replace("−", "-")
+    normalized = normalized.replace("–", "-").replace("—", "-").replace("≈", "=").replace("~", "=")
+    normalized = re.sub(r"(?<=\d),(?=\d{3}\b)", "", normalized)
+    for row in derivations:
+        if _quote_key(normalized) in {_quote_key(row.get("expression", "")), _quote_key(row.get("result", ""))}:
+            return True, "matches the brief's derivation"
+    match = re.match(r"^\s*(.+?)\s*=\s*(.+?)\s*$", normalized)
+    numeric = bool(match and re.search(r"\d", normalized))
+    if not numeric:
+        # A qualitative inference is the model's semantic judgment. Require it
+        # to be substantive and anchored in cited premises, and leave the
+        # logical link to the reviewer's reasoning field.
+        if spans and len(normalized.strip()) >= 20:
+            return True, "qualitative derivation rests on cited spans"
+        return False, "derived claim has no substantive derivation"
+    right = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)(?:…|\.\.\.)?\s*(%?)\s*$", match.group(2))
+    if not right:
+        return False, "derivation result is not a checkable number"
+    try:
+        left_value = calculate(match.group(1))
+        right_value = calculate(right.group(1))
+        if right.group(2) == "%":
+            right_value = right_value / 100
+    except (ValueError, ArithmeticError) as error:
+        return False, f"derivation arithmetic is not checkable: {error}"
+    decimals = len(right.group(1).split(".")[1]) if "." in right.group(1) else 0
+    truncated = "…" in match.group(2) or "..." in match.group(2)
+    tolerance = Fraction(1, 10 ** decimals) if truncated else (
+        Fraction(1, 2 * 10 ** decimals) if decimals else Fraction(0))
+    if right.group(2) == "%":
+        tolerance = tolerance / 100
+    if abs(left_value - right_value) <= tolerance:
+        return True, "arithmetic verified"
+    return False, f"arithmetic mismatch: {left_value} versus {right_value}"
+
+
+def check_facts(packet, brief, result):
+    texts = _span_texts(packet)
+    facts = {row["id"]: row for row in brief["content"]["facts"]}
+    findings = list(result["findings"])
+    errors = []
+    for fact_id, assessment in result["assessments"].items():
+        fact = facts[fact_id]
+        allowed = set(fact["evidence_ids"])
+        used = set(assessment["spans"])
+        if not used <= allowed:
+            _add(findings, "missing_evidence", f"facts/{fact_id}",
+                 f"The fact cites only {sorted(allowed)} but the assessment used "
+                 f"{sorted(used - allowed)}.",
+                 "Cite the additional evidence explicitly or remove the unsupported words.",
+                 used - allowed)
+        for quote in assessment["support_quotes"]:
+            span = quote["span"]
+            if span not in used or span not in texts:
+                errors.append({"kind": "reviewer_contract", "location": f"facts/{fact_id}",
+                               "observation": f"support quote names an unavailable span {span}"})
+            elif _quote_key(quote["quote"]) not in _quote_key(texts[span]):
+                errors.append({"kind": "reviewer_contract", "location": f"facts/{fact_id}",
+                               "observation": f"support quote is not an exact substring of {span}"})
+        if assessment["verdict"] == "unsupported":
+            if not any(item["location"].startswith(f"facts/{fact_id}") for item in findings):
+                _add(findings, "fidelity", f"facts/{fact_id}",
+                     "The cited evidence does not support this proposition.",
+                     "Remove the proposition or identify and cite evidence that supports it.")
+        elif assessment["verdict"] == "supported" and not fact["evidence_ids"]:
+            _add(findings, "missing_evidence", f"facts/{fact_id}",
+                 "The fact has no cited evidence but is marked supported.",
+                 "Cite evidence that establishes the proposition or remove it.")
+        elif assessment["verdict"] == "supported":
+            if not used:
+                _add(findings, "missing_evidence", f"facts/{fact_id}",
+                     "The fact is marked supported but no cited span was used.",
+                     "Use the cited span that establishes the proposition or remove it.")
+            elif not assessment["support_quotes"]:
+                errors.append({"kind": "reviewer_contract", "location": f"facts/{fact_id}",
+                               "observation": "supported fact returns no exact support quotation"})
+        elif assessment["verdict"] == "derived":
+            ok, reason = _verify_derivation(assessment.get("derivation"),
+                                            brief["content"].get("derivations", []), used)
+            if not ok:
+                _add(findings, "missing_step", f"facts/{fact_id}", reason,
+                     "Show a checkable derivation or cite evidence that establishes the proposition.")
+    missing = sorted(set(facts) - set(result["assessments"]))
+    if missing:
+        errors.append({"kind": "reviewer_contract", "location": "facts",
+                       "observation": f"facts were not assessed: {missing}"})
+    return findings, errors
+
+
+def check_prose(packet, brief, group, result):
+    texts = _span_texts(packet)
+    facts = {row["id"]: row for row in brief["content"]["facts"]}
+    section_by_location = {row["location"]: row for row in group}
+    findings = list(result["findings"])
+    errors = []
+    covered = set()
+    for claim in result["claims"]:
+        location = claim["location"]
+        section = section_by_location.get(location)
+        if section is None:
+            errors.append({"kind": "reviewer_contract", "location": location,
+                           "observation": "claim names an unknown section"})
+            continue
+        index = claim["sentence_index"]
+        if not 0 <= index < len(section["sentences"]):
+            errors.append({"kind": "reviewer_contract", "location": location,
+                           "observation": f"claim names sentence {index}, which does not exist"})
+            continue
+        sentence = section["sentences"][index]
+        if _quote_key(claim["quote"]) not in _quote_key(sentence):
+            errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
+                           "observation": "claim quote is not an exact substring of the sentence"})
+        covered.add((location, index))
+        allowed = set(section["origin_ids"])
+        unknown = []
+        for fact_id in claim["fact_ids"]:
+            if fact_id not in section["fact_ids"]:
+                unknown.append(fact_id)
+            else:
+                allowed.update(facts[fact_id]["evidence_ids"])
+        if unknown:
+            errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
+                           "observation": f"claim names fact IDs not declared for this section: {unknown}"})
+        used = set(claim["spans"])
+        if not used <= allowed:
+            _add(findings, "missing_evidence", f"{location}[{index}]",
+                 f"The prose uses {sorted(used - allowed)} but its cited facts do not include "
+                 f"that evidence.",
+                 "Add the missing citation or remove the unsupported detail.",
+                 used - allowed)
+        if used and not claim["support_quotes"] and claim["verdict"] != "unsupported":
+            errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
+                           "observation": "claim uses spans but returns no exact support quotation"})
+        for quote in claim["support_quotes"]:
+            span = quote["span"]
+            if span not in used or span not in texts:
+                errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
+                               "observation": f"support quote names an unavailable span {span}"})
+            elif _quote_key(quote["quote"]) not in _quote_key(texts[span]):
+                errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
+                               "observation": f"support quote is not an exact substring of {span}"})
+        if claim.get("material", False) and claim["verdict"] == "supported" and not claim["fact_ids"] and not claim["spans"]:
+            errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
+                           "observation": "material claim is marked supported with no cited fact or span"})
+        if claim["verdict"] == "unsupported":
+            if not any(item["location"].startswith(f"{location}[{index}]") for item in findings):
+                _add(findings, "fidelity", f"{location}[{index}]",
+                     "No cited evidence or valid derivation supports this claim.",
+                     "Remove the claim or supply the evidence that establishes it.")
+        elif claim["verdict"] == "derived":
+            ok, reason = _verify_derivation(claim.get("derivation"),
+                                            brief["content"].get("derivations", []), used)
+            if not ok:
+                _add(findings, "missing_step", f"{location}[{index}]", reason,
+                     "Show a checkable derivation or cite evidence that establishes the claim.")
+    for section in group:
+        for index in range(len(section["sentences"])):
+            if (section["location"], index) not in covered:
+                errors.append({"kind": "reviewer_contract", "location": f"{section['location']}[{index}]",
+                               "observation": "sentence was not audited"})
+    return findings, errors
+
+
+def review_bundle(out, call, request, assignment, pack, brief, label, budget=6500):
+    """Run the v8 fact and prose audits. Returns a durable review record."""
+    packet = {
+        "request": request,
+        "sources": [{"id": row["id"], "url": row["url"], "publisher": row["publisher"]}
+                    for row in pack["sources"]],
+        "passages": [_prompt_passage(row) for row in pack["passages"]],
+        "material": pack.get("material", []),
+        "brief": brief,
+        "facts_by_id": {row["id"]: row for row in brief["content"]["facts"]},
+    }
+    packet["texts"] = _span_texts(packet)
+
+    facts_result = _review_facts(out, call, packet, brief, label)
+    findings, errors = check_facts(packet, brief, facts_result)
+    prose_results = []
+    groups = group_sections(sections_for(brief), packet["texts"], packet["facts_by_id"], budget=budget)
+    for index, group in enumerate(groups):
+        try:
+            result = _review_prose(out, call, packet, group, index, label)
+        except (ValueError, RuntimeError) as error:
+            # A group that exceeds the context is split into its fields and
+            # retried. The failed raw response remains in the receipt store.
+            errors.append({"kind": "reviewer_contract", "location": f"group-{index}",
+                           "observation": f"group review failed: {error}"})
+            if len(group) > 1:
+                for sub_index, section in enumerate(group):
+                    try:
+                        sub = _review_prose(out, call, packet, [section], index * 100 + sub_index, label)
+                    except (ValueError, RuntimeError) as sub_error:
+                        errors.append({"kind": "reviewer_contract", "location": section["location"],
+                                       "observation": f"section review failed: {sub_error}"})
+                        continue
+                    prose_results.append((section, sub))
+                    sub_findings, sub_errors = check_prose(packet, brief, [section], sub)
+                    findings.extend(sub_findings)
+                    errors.extend(sub_errors)
+            continue
+        prose_results.append((group, result))
+        sub_findings, sub_errors = check_prose(packet, brief, group, result)
+        findings.extend(sub_findings)
+        errors.extend(sub_errors)
+
+    seen = set()
+    deduped = []
+    for finding in findings:
+        key = digest(finding)
+        if key not in seen:
+            seen.add(key)
+            deduped.append(finding)
+    seen = set()
+    deduped_errors = []
+    for error in errors:
+        key = digest(error)
+        if key not in seen:
+            seen.add(key)
+            deduped_errors.append(error)
+    status = "reviewer_error" if deduped_errors else ("reject" if deduped else "accept")
+    record = {
+        "schema_version": "ReviewerV8/1",
+        "brief_sha256": digest(brief),
+        "facts_sha256": digest(facts_result),
+        "prose_sha256": digest([result for _, result in prose_results]),
+        "status": status,
+        "decision": "accept" if status == "accept" else "reject" if status == "reject" else "reviewer_error",
+        "findings": deduped,
+        "errors": deduped_errors,
+        "facts": facts_result,
+        "prose": [{"sections": [section["location"] for section in group], "result": result}
+                  for group, result in prose_results],
+        "model": getattr(call, "identity", None),
+        "skills": {
+            "facts": {"path": SKILL_FACTS, "sha256": _skill_sha(SKILL_FACTS)},
+            "prose": {"path": SKILL_PROSE, "sha256": _skill_sha(SKILL_PROSE)},
+        },
+    }
+    save(out / f"review-v8-{label}.json", record)
+    return record

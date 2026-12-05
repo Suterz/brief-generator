@@ -1,0 +1,153 @@
+import unittest
+
+from briefgen.reviewer_v8 import _verify_derivation, check_facts, check_prose
+
+
+PACKET = {
+    "passages": [
+        {"id": "d1", "quote": "A larger second moment of area reduces deflection at a fixed moment.",
+         "before_quote": "", "after_quote": ""},
+        {"id": "d2", "quote": "Bending stress is M y / I.", "before_quote": "", "after_quote": ""},
+    ],
+    "material": [],
+}
+BRIEF = {
+    "content": {
+        "facts": [
+            {"id": "f1", "proposition": "A larger second moment of area reduces deflection.",
+             "evidence_ids": ["d1"]},
+        ],
+        "derivations": [],
+    }
+}
+
+
+def prose_group():
+    return [{"location": "steps/0", "sentences": ["A larger second moment of area reduces deflection."],
+             "fact_ids": ["f1"], "origin_ids": []}]
+
+
+class ReviewerV8Tests(unittest.TestCase):
+    def test_fact_citation_widening_is_flagged(self):
+        result = {
+            "assessments": {"f1": {"spans": ["d2"],
+                                   "support_quotes": [{"span": "d2", "quote": "Bending stress is M y / I."}],
+                                   "verdict": "supported", "derivation": None, "reasoning": "ok"}},
+            "findings": [],
+        }
+        findings, errors = check_facts(PACKET, BRIEF, result)
+        self.assertTrue(any(item["kind"] == "missing_evidence" and "d2" in item["observation"]
+                            for item in findings))
+        self.assertFalse(errors)
+
+    def test_supported_fact_without_a_span_is_a_gap(self):
+        result = {
+            "assessments": {"f1": {"spans": [], "support_quotes": [],
+                                   "verdict": "supported", "derivation": None, "reasoning": "ok"}},
+            "findings": [],
+        }
+        findings, errors = check_facts(PACKET, BRIEF, result)
+        self.assertTrue(any(item["kind"] == "missing_evidence" for item in findings))
+        self.assertFalse(errors)
+
+    def test_supported_fact_needs_an_exact_quote(self):
+        result = {
+            "assessments": {"f1": {"spans": ["d1"], "support_quotes": [],
+                                   "verdict": "supported", "derivation": None, "reasoning": "ok"}},
+            "findings": [],
+        }
+        findings, errors = check_facts(PACKET, BRIEF, result)
+        self.assertFalse(findings)
+        self.assertTrue(any("no exact support quotation" in item["observation"] for item in errors))
+
+    def test_prose_citation_gap_is_flagged(self):
+        result = {
+            "claims": [{"location": "steps/0", "sentence_index": 0,
+                        "quote": "A larger second moment of area reduces deflection.",
+                        "fact_ids": ["f1"], "spans": ["d2"], "support_quotes": [],
+                        "verdict": "supported", "derivation": None, "reasoning": "ok"}],
+            "findings": [],
+        }
+        findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
+        self.assertTrue(any(item["kind"] == "missing_evidence" for item in findings))
+        self.assertTrue(any("no exact support quotation" in item["observation"] for item in errors))
+
+    def test_claim_cannot_use_a_fact_outside_its_section(self):
+        group = [{"location": "steps/0", "sentences": ["A larger second moment of area reduces deflection."],
+                  "fact_ids": [], "origin_ids": []}]
+        result = {
+            "claims": [{"location": "steps/0", "sentence_index": 0,
+                        "quote": "A larger second moment of area reduces deflection.",
+                        "material": True, "fact_ids": ["f1"], "spans": ["d1"],
+                        "support_quotes": [{"span": "d1", "quote": "A larger second moment of area"}],
+                        "verdict": "supported", "derivation": None, "reasoning": "ok"}],
+            "findings": [],
+        }
+        findings, errors = check_prose(PACKET, BRIEF, group, result)
+        self.assertTrue(any(item["kind"] == "missing_evidence" for item in findings))
+        self.assertTrue(any("not declared for this section" in item["observation"] for item in errors))
+
+    def test_unreviewed_sentence_is_a_contract_error(self):
+        result = {"claims": [], "findings": []}
+        findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
+        self.assertFalse(findings)
+        self.assertTrue(any("not audited" in item["observation"] for item in errors))
+
+    def test_quote_must_be_exact(self):
+        result = {
+            "claims": [{"location": "steps/0", "sentence_index": 0,
+                        "quote": "larger second moment reduces deflection",
+                        "fact_ids": ["f1"], "spans": ["d1"], "support_quotes": [],
+                        "verdict": "supported", "derivation": None, "reasoning": "ok"}],
+            "findings": [],
+        }
+        findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
+        self.assertTrue(any("not an exact substring" in item["observation"] for item in errors))
+
+    def test_correct_claim_passes(self):
+        result = {
+            "claims": [{"location": "steps/0", "sentence_index": 0,
+                        "quote": "A larger second moment of area reduces deflection.",
+                        "material": True,
+                        "fact_ids": ["f1"], "spans": ["d1"],
+                        "support_quotes": [{"span": "d1",
+                                            "quote": "A larger second moment of area reduces deflection"}],
+                        "verdict": "supported", "derivation": None, "reasoning": "ok"}],
+            "findings": [],
+        }
+        findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
+        self.assertFalse(findings)
+        self.assertFalse(errors)
+
+    def test_material_claim_needs_a_citation(self):
+        result = {
+            "claims": [{"location": "steps/0", "sentence_index": 0,
+                        "quote": "A larger second moment of area reduces deflection.",
+                        "material": True, "fact_ids": [], "spans": [], "support_quotes": [],
+                        "verdict": "supported", "derivation": None, "reasoning": "ok"}],
+            "findings": [],
+        }
+        findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
+        self.assertFalse(findings)
+        self.assertTrue(any("no cited fact or span" in item["observation"] for item in errors))
+
+    def test_qualitative_derivation_needs_cited_premises(self):
+        ok, _ = _verify_derivation(
+            "The corrugation raises material away from the neutral axis, so I increases.", [], ["d1"])
+        self.assertTrue(ok)
+        ok, _ = _verify_derivation("The corrugation raises material away from the neutral axis.", [], [])
+        self.assertFalse(ok)
+
+    def test_arithmetic_verified(self):
+        ok, _ = _verify_derivation("444/495 = 89.696...%", [])
+        self.assertTrue(ok)
+        ok, _ = _verify_derivation("444/495 = 89.7%", [])
+        self.assertTrue(ok)
+        ok, _ = _verify_derivation("2 + 2 = 5", [])
+        self.assertFalse(ok)
+        ok, _ = _verify_derivation("larger I therefore lowers stress", [])
+        self.assertFalse(ok)
+
+
+if __name__ == "__main__":
+    unittest.main()
