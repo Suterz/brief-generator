@@ -1,7 +1,7 @@
 import unittest
 
-from briefgen.reviewer_v8 import (_span_texts, _verify_derivation, check_facts,
-                                  check_prose, uncovered_terms)
+from briefgen.reviewer_v8 import (_quote_key, _span_texts, _verify_derivation,
+                                  check_facts, check_prose, uncovered_terms)
 
 
 PACKET = {
@@ -73,7 +73,7 @@ class ReviewerV8Tests(unittest.TestCase):
         self.assertTrue(any(item["kind"] == "missing_evidence" for item in findings))
         self.assertTrue(any("no exact support quotation" in item["observation"] for item in errors))
 
-    def test_claim_cannot_use_a_fact_outside_its_section(self):
+    def test_claim_may_reuse_a_fact_from_an_earlier_section(self):
         group = [{"location": "steps/0", "sentences": ["A larger second moment of area reduces deflection."],
                   "fact_ids": [], "origin_ids": []}]
         result = {
@@ -85,8 +85,24 @@ class ReviewerV8Tests(unittest.TestCase):
             "findings": [],
         }
         findings, errors = check_prose(PACKET, BRIEF, group, result)
-        self.assertTrue(any(item["kind"] == "missing_evidence" for item in findings))
+        self.assertFalse(findings)
+        self.assertFalse(errors)
+
+    def test_unknown_fact_id_is_a_contract_error(self):
+        result = {
+            "claims": [{"location": "steps/0", "sentence_index": 0,
+                        "quote": "A larger second moment of area reduces deflection.",
+                        "material": True, "fact_ids": ["f9"], "spans": ["d1"],
+                        "support_quotes": [{"span": "d1", "quote": "A larger second moment of area"}],
+                        "verdict": "supported", "derivation": None, "reasoning": "ok"}],
+            "findings": [],
+        }
+        findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
         self.assertTrue(any("not declared for this section" in item["observation"] for item in errors))
+
+    def test_ocr_single_letter_noise_does_not_break_exactness(self):
+        self.assertEqual(_quote_key("we can \u25a0g efficiently transfer"),
+                         _quote_key("we can efficiently transfer"))
 
     def test_unreviewed_sentence_is_a_contract_error(self):
         result = {"claims": [], "findings": []}
@@ -104,6 +120,20 @@ class ReviewerV8Tests(unittest.TestCase):
         }
         findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
         self.assertTrue(any("not an exact substring" in item["observation"] for item in errors))
+
+    def test_case_and_punctuation_do_not_break_exactness(self):
+        result = {
+            "claims": [{"location": "steps/0", "sentence_index": 0,
+                        "quote": "a larger second moment of area reduces deflection",
+                        "material": True, "fact_ids": ["f1"], "spans": ["d1"],
+                        "support_quotes": [{"span": "d1",
+                                            "quote": "a larger second moment of area reduces deflection"}],
+                        "verdict": "supported", "derivation": None, "reasoning": "ok"}],
+            "findings": [],
+        }
+        findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
+        self.assertFalse(findings)
+        self.assertFalse(errors)
 
     def test_correct_claim_passes(self):
         result = {

@@ -48,10 +48,16 @@ def _review_passage(row):
 
 
 def _quote_key(text):
+    """Word-level exactness, tolerant of case, punctuation and OCR noise."""
+    text = (text or "").lower()
     text = text.replace("\u2019", "'").replace("\u2018", "'")
     text = text.replace("\u201c", '"').replace("\u201d", '"')
     text = text.replace("\u2014", "-").replace("\u2013", "-")
-    return " ".join(text.split())
+    tokens = re.sub(r"[^a-z0-9%]+", " ", text).split()
+    # OCR often leaves a stray single letter where a scan artifact sat.
+    # Keep the only legitimate English one-letter words.
+    tokens = [token for token in tokens if len(token) > 1 or token in {"a", "i"}]
+    return " ".join(tokens)
 
 
 def _span_texts(packet):
@@ -449,9 +455,11 @@ def check_prose(packet, brief, group, result):
         allowed = set(section["origin_ids"])
         unknown = []
         for fact_id in claim["fact_ids"]:
-            if fact_id not in section["fact_ids"]:
+            if fact_id not in facts:
                 unknown.append(fact_id)
             else:
+                # A sentence may reuse an earlier fact; it still may not widen
+                # that fact's citations.
                 allowed.update(facts[fact_id]["evidence_ids"])
         if unknown:
             errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",

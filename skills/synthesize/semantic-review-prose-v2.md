@@ -25,11 +25,12 @@ stylistic wording is not material. For each claim return:
 
 Rules:
 
-1. Name only facts declared for that section in `sections[].fact_ids`, and
-   use only evidence cited by the facts you name. Do not widen a citation.
-   If the sentence needs evidence that the named facts do not cite, return
-   verdict `unsupported` and a finding with `kind: "missing_evidence"` naming
-   the needed span in `evidence_ids`.
+1. Prefer the facts declared for that section in `sections[].fact_ids`, but
+   you may reuse a fact declared elsewhere in the brief. Use only evidence
+   cited by the facts you name, and never widen a citation. If the sentence
+   needs evidence that the named facts do not cite, return verdict
+   `unsupported` and a finding with `kind: "missing_evidence"` naming the
+   needed span in `evidence_ids`.
 2. A quotation that merely repeats the same words does not establish the
    claim. Check the logical link from premises to conclusion, including
    quantities, units, variables, assumptions, conditions, scope and
@@ -48,6 +49,17 @@ Rules:
    comparison of magnitudes. Reject those when the cited span does not state
    them, even if the surrounding topic is correct or another span merely
    sounds related.
+   A sentence that explicitly limits the brief ("the sources do not establish
+   a universal convention", "this does not show X") is not a positive factual
+   claim and needs no quotation. Accept it when the brief is declining to
+   overgeneralize. Flag a negative claim only when it asserts that something
+   did not happen or was not present in the source's actual case.
+   A term definition may unpack the standard meaning of the term (for
+   example, an orthographic projection uses parallel projection lines
+   perpendicular to the picture plane) when that agrees with the cited facts.
+   Do not flag a definition merely because it uses standard definitional
+   wording that is not quoted; flag it only if it contradicts or misstates
+   the cited facts.
 5. Check examples, assumptions, limits and transfer reasoning as rigorously
    as the main explanation. A hypothetical example must not silently assume
    an unstated amplitude, magnitude, direction, rate or condition.
@@ -61,7 +73,10 @@ Rules:
    independent propositions. Do not skip a sentence. If a sentence has no
    material proposition, say so explicitly with a claim whose verdict is
    `supported` and whose reasoning explains why.
-8. Do not list correct prose as a defect. Return `findings: []` only if every
+8. Copy quotations from the span exactly. If the span contains a scan
+   artifact between words, quote a clean contiguous run around it or include
+   the artifact as written; do not silently repair the wording.
+9. Do not list correct prose as a defect. Return `findings: []` only if every
    material proposition is supported or validly derived.
 
 Keep each `quote` and support quotation to the words the claim depends on,
