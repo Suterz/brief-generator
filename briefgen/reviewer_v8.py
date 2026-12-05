@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from .arithmetic import calculate
-from .contracts import ID, choices, digest, obj, save, seq
+from .contracts import ID, canonical, choices, digest, obj, save, seq
 
 
 SKILL_FACTS = "skills/synthesize/semantic-review-facts-v2.md"
@@ -143,6 +143,22 @@ def group_sections(sections, texts, fact_rows, budget=12000, max_sentences=14):
     return groups
 
 
+def _evidence_index(packet, evidence_ids):
+    index = []
+    for row in packet["passages"]:
+        if row["id"] in evidence_ids:
+            continue
+        quote = " ".join(row.get("quote", "").split())
+        index.append({"id": row["id"], "source_id": row.get("source_id"),
+                      "preview": quote[:200]})
+    for row in packet.get("material", []):
+        if row["id"] in evidence_ids:
+            continue
+        index.append({"id": row["id"], "source_id": row.get("source_id"),
+                      "preview": " ".join(row.get("text", "").split())[:200]})
+    return index
+
+
 def _group_packet(packet, group, texts):
     fact_ids = sorted({fid for section in group for fid in section["fact_ids"]})
     origin_ids = sorted({oid for section in group for oid in section["origin_ids"]})
@@ -155,6 +171,7 @@ def _group_packet(packet, group, texts):
         "facts": [packet["facts_by_id"][fid] for fid in fact_ids],
         "passages": [_review_passage(row) for row in packet["passages"] if row["id"] in evidence_ids],
         "material": [row for row in packet.get("material", []) if row["id"] in origin_ids],
+        "evidence_index": _evidence_index(packet, evidence_ids),
         "sections": [{"location": section["location"],
                       "fact_ids": section["fact_ids"],
                       "sentences": [{"index": i, "text": sentence}
@@ -185,14 +202,23 @@ def _fact_groups(facts, texts, budget=9000):
     return groups
 
 
-def _fact_packet(packet, group, brief):
-    evidence = sorted({key for fact in group for key in fact["evidence_ids"]})
+def _fact_packet(packet, group, brief, cited_only=False):
+    """Expose every retrieved span so a gap can be named precisely.
+
+    The generation schema still restricts each fact's support spans to that
+    fact's own citations, so seeing another span cannot silently widen it.
+    """
+    cited = {key for fact in group for key in fact["evidence_ids"]}
+    passages = packet["passages"] if not cited_only else [
+        row for row in packet["passages"] if row["id"] in cited]
+    material = packet.get("material", []) if not cited_only else [
+        row for row in packet.get("material", []) if row["id"] in cited]
     return {
         "request": packet["request"],
         "sources": packet["sources"],
         "facts": group,
-        "passages": [_review_passage(row) for row in packet["passages"] if row["id"] in evidence],
-        "material": [row for row in packet.get("material", []) if row["id"] in evidence],
+        "passages": [_review_passage(row) for row in passages],
+        "material": material,
         "derivations": brief["content"].get("derivations", []),
     }
 
@@ -200,7 +226,9 @@ def _fact_packet(packet, group, brief):
 def _review_facts(out, call, packet, brief, label, tokens=3000):
     facts = brief["content"]["facts"]
     merged = {"assessments": {}, "findings": []}
-    for index, group in enumerate(_fact_groups(facts, packet["texts"])):
+    full = _fact_packet(packet, facts, brief)
+    chunks = [facts] if len(canonical(full)) <= 26000 else _fact_groups(facts, packet["texts"])
+    for index, group in enumerate(chunks):
         assessments = {}
         for fact in group:
             allowed = fact["evidence_ids"]
@@ -214,7 +242,7 @@ def _review_facts(out, call, packet, brief, label, tokens=3000):
                 reasoning={"type": "string", "minLength": 1, "maxLength": 400},
             )
         schema = obj(assessments=obj(**assessments), findings=seq(FINDING_V8, 0, 8))
-        packet_facts = _fact_packet(packet, group, brief)
+        packet_facts = full if len(chunks) == 1 else _fact_packet(packet, group, brief, cited_only=True)
         result = call(f"web-facts-{label}-{index:02}", _synth() / "semantic-review-facts-v2.md",
                       packet_facts, schema, tokens)
         save(out / f"facts-{label}-{index:02}.json", result)
