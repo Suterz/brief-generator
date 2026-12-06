@@ -5,6 +5,7 @@ import unittest
 from briefgen.contracts import save
 from briefgen.runtime import ModelResponseError
 from scripts.probe_focused_review import checked_call
+from scripts.probe_premise_boundary import combine
 from scripts.probe_scope_review import assess
 
 
@@ -50,3 +51,14 @@ class FocusedRetryTests(unittest.TestCase):
         self.assertEqual(assess(receipt, {"s1"}), "reviewer_error")
         receipt["parsed"].update(evidence_ids=["s2"], missing_premise=None)
         self.assertEqual(assess(receipt, {"s1"}), "reviewer_error")
+
+    def test_counterexample_requires_admission_and_a_different_result(self):
+        premise = {"status": "complete", "response_contract": "pass",
+                   "parsed": {"disposition": "admitted", "setup_field": None}}
+        effect = {"status": "complete", "response_contract": "pass",
+                  "parsed": {"disposition": "defeats"}}
+        self.assertEqual(combine(premise, effect, {"setup/1"}), "counterexample_confirmed")
+        effect["parsed"]["disposition"] = "does_not_defeat"
+        self.assertEqual(combine(premise, effect, {"setup/1"}), "counterexample_not_confirmed")
+        premise["parsed"].update(disposition="excluded", setup_field="missing")
+        self.assertEqual(combine(premise, effect, {"setup/1"}), "reviewer_error")
