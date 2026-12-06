@@ -203,6 +203,12 @@ def _group_packet(packet, group, texts):
     evidence_ids = set(origin_ids)
     for fid in fact_ids:
         evidence_ids.update(packet["facts_by_id"][fid]["evidence_ids"])
+    # The grouping budget can split a case across calls. Show the whole case
+    # so a result can be checked against what its setup actually specifies.
+    content = packet["brief"]["content"]
+    case_context = {key: content[key] for key in ("example", "transfer")
+                    if content.get(key) and any(
+                        section["location"].startswith(f"{key}/") for section in group)}
     return {
         "request": packet["request"],
         "sources": packet["sources"],
@@ -217,7 +223,8 @@ def _group_packet(packet, group, texts):
                       "sentences": [{"index": i, "text": sentence}
                                     for i, sentence in enumerate(section["sentences"])]}
                      for section in group],
-        "derivations": packet["brief"]["content"].get("derivations", []),
+        "case_context": case_context,
+        "derivations": content.get("derivations", []),
         "fact_ids": fact_ids,
         "evidence_ids": sorted(evidence_ids),
     }
@@ -291,10 +298,11 @@ def _review_facts(out, call, packet, brief, label, tokens=3000, corrections=None
         # A single oversized call is retried as cited-only fact groups.
         return _review_fact_chunks(out, call, packet, brief, label,
                                    _fact_groups(facts, packet["texts"]), full, tokens,
-                                   tag + "-retry", corrections)
+                                   tag + "-retry", corrections, cited_only=True)
 
 
-def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, tag, corrections):
+def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, tag, corrections,
+                        *, cited_only=False):
     merged = {"assessments": {}, "findings": []}
     for index, group in enumerate(chunks):
         assessments = {}
@@ -310,7 +318,8 @@ def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, t
                 reasoning={"type": "string", "minLength": 1, "maxLength": 240},
             )
         schema = obj(assessments=obj(**assessments), findings=seq(FINDING_V8, 0, 8))
-        packet_facts = full if len(chunks) == 1 else _fact_packet(packet, group, brief, cited_only=True)
+        packet_facts = (_fact_packet(packet, group, brief, cited_only=True)
+                        if cited_only or len(chunks) > 1 else full)
         if corrections:
             packet_facts = {**packet_facts, "contract_corrections": corrections}
         result = call(f"web-facts-{label}{tag}-{index:02}", _synth() / "semantic-review-facts-v2.md",
@@ -605,7 +614,7 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=180
                         errors.append({"kind": "reviewer_contract", "location": section["location"],
                                        "observation": f"section review failed: {sub_error}"})
                         continue
-                    prose_results.append((section, sub))
+                    prose_results.append(([section], sub))
                     findings.extend(sub_findings)
                     errors.extend(sub_errors)
             else:

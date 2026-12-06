@@ -61,8 +61,20 @@ Rules:
    wording that is not quoted; flag it only if it contradicts or misstates
    the cited facts.
 5. Check examples, assumptions, limits and transfer reasoning as rigorously
-   as the main explanation. A hypothetical example must not silently assume
-   an unstated amplitude, magnitude, direction, rate or condition.
+   as the main explanation. `case_context` supplies the candidate's full case
+   when these fields are split across calls. It describes the setup and
+   claims to examine; it is not source evidence. Review only the sentences
+   listed in `sections`.
+   An explicitly stipulated hypothetical control is a premise of the case,
+   not a claim that a source measured it. For a quote that only stipulates a
+   control, mark `material: false` and explain that distinction. Keep any
+   factual or predictive assertions in separate claims.
+   For each result, ask whether changing a quantity or condition not fixed
+   by the setup could change the result. If so, the result is unsupported
+   unless it states a condition that makes the inference valid. Name the
+   missing quantity or condition and the inference it affects. A source
+   about a similar case does not establish the result unless the decisive
+   conditions of that case also hold in the example being reviewed.
 6. A derived claim must show the actual calculation or inference. A numerical
    derivation must be checkable; merely saying that a derivation exists is
    not enough. A fact may carry `uncovered_terms`; use it as a prompt to check
@@ -89,7 +101,8 @@ listed item.
   sentence. Every support quotation must be an exact, contiguous substring of
   its span. Do not use ellipses, paraphrase, or join fragments. Use
   `exact_text` when it is supplied.
-- Cover every listed sentence exactly once.
+- Cover every listed sentence. Keep separate rows for independently
+  verifiable propositions in the same sentence.
 - Do not change a semantic verdict merely to clear a correction. If the
   evidence genuinely does not support the claim, keep `unsupported` and return
   a finding.

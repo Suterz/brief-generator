@@ -1,5 +1,16 @@
 # Researched video
 
+## 2026-12-06 — Check a hypothetical result against its own setup
+
+The saved flawed-case smoke rejected for other reasons while accepting
+a prediction from a source with a decisive parameter missing from the
+candidate's setup. The prose packet now carries the complete case even
+when its fields are reviewed in separate calls. The rubric distinguishes
+stipulated controls from claims about source observations and requires
+checking whether an unspecified variable could change the outcome.
+Offline tests verify the packet and its separate citation boundary;
+the live replay must establish whether the reviewer now names the defect.
+
 ## 2026-12-03 — Use the declared search argument limit
 
 The live 13 request repeated a 192-character public query that was

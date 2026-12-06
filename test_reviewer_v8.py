@@ -363,6 +363,41 @@ class ReviewerV8Tests(unittest.TestCase):
                                       corrections=corrections)
         self.assertEqual(seen["contract_corrections"], corrections)
 
+    def test_split_result_sees_case_setup_without_treating_it_as_evidence(self):
+        brief, pack, request, _, _ = review_fixture()
+        brief["content"]["example"] = {
+            "scenario": "Two containers let water out.",
+            "assumptions": "Both start full.",
+            "result": "The wider container empties sooner.",
+            "limits": "The outlet dimensions are unspecified.",
+            "steps": [], "origin": [],
+        }
+        packet = reviewer_v8.build_packet(request, pack, brief)
+        group = [section for section in reviewer_v8.sections_for(brief)
+                 if section["location"] == "example/result"]
+        sent = reviewer_v8._group_packet(packet, group, packet["texts"])
+        self.assertEqual(sent["case_context"]["example"], brief["content"]["example"])
+        self.assertEqual([row["location"] for row in sent["sections"]], ["example/result"])
+        self.assertEqual(sent["evidence_ids"], [])
+
+    def test_prose_split_fallback_records_the_sections(self):
+        brief, pack, request, good_facts, good_prose = review_fixture()
+
+        def review(out, call, packet, group, index, label):
+            if len(group) > 1:
+                raise RuntimeError("context exceeded")
+            location = group[0]["location"]
+            return {"claims": [row for row in good_prose["claims"]
+                               if row["location"] == location], "findings": []}
+
+        with TemporaryDirectory() as directory, \
+                mock.patch.object(reviewer_v8, "_review_facts", return_value=good_facts), \
+                mock.patch.object(reviewer_v8, "_review_prose", side_effect=review):
+            record = reviewer_v8.review_bundle(Path(directory), FakeCall(), request, {}, pack, brief, "test")
+        self.assertEqual(record["decision"], "accept")
+        self.assertEqual([row["sections"] for row in record["prose"]],
+                         [["introduction"], ["conclusion"]])
+
 
 if __name__ == "__main__":
     unittest.main()
