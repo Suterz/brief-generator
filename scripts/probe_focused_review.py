@@ -3,7 +3,8 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from briefgen.contracts import ID, TEXT, choices, digest, obj, read, save, seq
-from briefgen.evidence_refs import resolve_quote
+from briefgen.evidence_refs import quote_key, resolve_quote
+from briefgen.proof_refs import validate_dependencies
 from briefgen.reviewer_v8 import _group_packet, _synth, build_packet, sections_for
 from briefgen.runtime import Calls, ModelResponseError
 
@@ -48,14 +49,15 @@ def check_witnesses(packet, witnesses):
 
 
 def case_premises(packet):
-    groups = [packet["field"], packet["preceding_field"]]
-    for name, case in packet["case"].items():
-        fields = ("scenario", "assumptions") if name == "example" else ("question", "reasoning")
-        groups.append([case[key] for key in fields if case.get(key)])
-    # Use actual brief strings; the model selects a reference instead of
-    # retyping and possibly substituting text from a source.
-    return {f"p{i}": text for i, text in enumerate(dict.fromkeys(
-        text for group in groups for text in group if text.strip()), 1)}
+    # Narrative fields and other conclusions are visible context, not premises.
+    # This probe has no independent review receipts for intermediate claims.
+    target = {"role": "target", "text": packet["claim"]}
+    assumptions = packet["case"].get("example", {}).get("assumptions", "")
+    nodes = {"target": target}
+    if assumptions.strip() and f" {quote_key(target['text'])} " not in f" {quote_key(assumptions)} ":
+        nodes["p1"] = {"role": "stipulated_assumption", "text": assumptions}
+        validate_dependencies("target", nodes, ["p1"])
+    return {key: node for key, node in nodes.items() if key != "target"}
 
 
 def check_proof(packet, proof):
@@ -68,6 +70,9 @@ def check_proof(packet, proof):
         if (row["status"] == "stated" and premise not in packet["premises"]) or (
                 row["status"] != "stated" and premise is not None):
             raise ValueError(f"{key}: choose a supplied premise only for a stated condition")
+        if premise is not None:
+            nodes = {"target": {"role": "target", "text": packet["claim"]}, **packet["premises"]}
+            validate_dependencies("target", nodes, [premise])
     if (proof["alternative_status"] == "none") != (proof["alternative"] is None):
         raise ValueError("use none with a null alternative, or classify the stated alternative")
     if proof["verdict"] == "supported" and (

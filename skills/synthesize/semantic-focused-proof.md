@@ -27,6 +27,10 @@ other variable in the rule before assuming it is held fixed.
 The source rule describes the dependency; it does not establish which
 value holds in this case. Do not cite a premise merely because it mentions
 a related quantity. Use `witnesses` for exact source quotes.
+Only use a stipulated assumption within the hypothetical to which it
+belongs. The target, neighboring unverified claims and source quotations
+are distinct. Use the target's conditional language to set its scope;
+it does not establish that the condition actually occurred.
 
 An analogy to a cited case works only when the determinant is established
 in the new case. A conditional statement need not establish that its
