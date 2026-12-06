@@ -54,11 +54,13 @@ class FocusedRetryTests(unittest.TestCase):
 
     def test_counterexample_requires_admission_and_a_different_result(self):
         premise = {"status": "complete", "response_contract": "pass",
-                   "parsed": {"disposition": "admitted", "setup_field": None}}
+                   "parsed": {"disposition": "admitted", "setup_field": "setup/1"}}
         effect = {"status": "complete", "response_contract": "pass",
-                  "parsed": {"disposition": "defeats"}}
+                  "parsed": {"source_rule": "obeys", "claim_scope": "within", "claim_outcome": "conflicts"}}
         self.assertEqual(combine(premise, effect, {"setup/1"}), "counterexample_confirmed")
-        effect["parsed"]["disposition"] = "does_not_defeat"
-        self.assertEqual(combine(premise, effect, {"setup/1"}), "counterexample_not_confirmed")
+        for key, value in (("source_rule", "violates"), ("claim_scope", "outside"),
+                           ("claim_outcome", "agrees")):
+            invalid = {**effect, "parsed": {**effect["parsed"], key: value}}
+            self.assertEqual(combine(premise, invalid, {"setup/1"}), "counterexample_not_confirmed")
         premise["parsed"].update(disposition="excluded", setup_field="missing")
         self.assertEqual(combine(premise, effect, {"setup/1"}), "reviewer_error")

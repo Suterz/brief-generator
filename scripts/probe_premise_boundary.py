@@ -19,15 +19,22 @@ PREMISE_PROMPT = (
     "the changed value, use admitted; use uncertain if the wording is genuinely ambiguous."
 )
 OUTCOME_PROMPT = (
-    "Decide only whether the proposed alternative obeys the authorized source rule and would "
-    "defeat the target claim if that alternative occurred. Do not decide whether the alternative "
-    "occurred or whether a surrounding hypothetical stipulates it. Compare to the actual target, "
-    "including its own conditional scope. Cases outside the target's scope do not defeat it. "
-    "If the changed parameter leads to an actually different result under the rule, choose defeats; "
-    "if it repeats the outcome or is outside scope, choose does_not_defeat; "
-    "if the evidence cannot establish its effect, choose uncertain."
+    "Check three separate properties of the proposed alternative. For source_rule, decide whether "
+    "its proposed outcome obeys or violates the authorized source rule. For claim_scope, decide "
+    "whether the alternative lies within the target's own conditional wording and ordinary "
+    "domain. For claim_outcome, state what the target would predict for these inputs and whether "
+    "the alternative result agrees with or conflicts with that prediction. A change in a result "
+    "can be exactly what the target predicts. Do not decide whether the alternative occurred or "
+    "whether a surrounding hypothetical stipulates it; that is checked separately. Use uncertain "
+    "for any property the packet does not let you decide."
 )
-CLAIM_EFFECT = obj(disposition=choices("defeats", "does_not_defeat", "uncertain"), reason=TEXT)
+CLAIM_EFFECT = obj(
+    source_rule=choices("obeys", "violates", "uncertain"),
+    claim_scope=choices("within", "outside", "uncertain"),
+    claim_outcome=choices("agrees", "conflicts", "uncertain"),
+    target_prediction=TEXT,
+    reason=TEXT,
+)
 
 
 def admitted_case(proposal):
@@ -41,15 +48,15 @@ def combine(premise, effect, premise_fields):
            for row in (premise, effect)):
         return "reviewer_error"
     p, e = premise["parsed"], effect["parsed"]
-    if p["disposition"] == "excluded":
-        if p["setup_field"] not in premise_fields:
-            return "reviewer_error"
-    elif p["setup_field"] is not None:
+    field = p["setup_field"]
+    if (field is not None and field not in premise_fields) or (
+            p["disposition"] == "excluded" and field is None):
         return "reviewer_error"
-    if p["disposition"] == "admitted" and e["disposition"] == "defeats":
-        return "counterexample_confirmed"
-    if "uncertain" in (p["disposition"], e["disposition"]):
+    checks = (p["disposition"], e["source_rule"], e["claim_scope"], e["claim_outcome"])
+    if "uncertain" in checks:
         return "withhold"
+    if checks == ("admitted", "obeys", "within", "conflicts"):
+        return "counterexample_confirmed"
     return "counterexample_not_confirmed"
 
 
