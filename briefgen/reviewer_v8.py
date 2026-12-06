@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from .arithmetic import calculate
-from .contracts import ID, canonical, choices, digest, obj, save, seq
+from .contracts import ID, canonical, check_equation, choices, digest, obj, save, seq
 from .evidence_refs import quote_key as _quote_key, resolve_quote
 
 
@@ -371,34 +371,34 @@ def _add(findings, kind, location, observation, correction, evidence_ids=()):
         findings.append(candidate)
 
 
-def _verify_derivation(text, derivations, spans=()):
-    if not text:
-        return False, "derived claim has no derivation"
+def _derivation_check(text, derivations, spans=()):
+    if not text or not text.strip():
+        return "invalid", "derived claim has no derivation"
+    for row in derivations:
+        if text.strip() == row["expression"].strip():
+            try:
+                check_equation(row["expression"], row["result"], allow_powers=True)
+            except (ValueError, ArithmeticError) as error:
+                return "invalid", f"stored derivation arithmetic is not checkable: {error}"
+            return "arithmetic_verified", "recomputed the referenced stored expression"
     normalized = text.replace("×", "*").replace("÷", "/").replace("−", "-")
     normalized = normalized.replace("–", "-").replace("—", "-").replace("≈", "=").replace("~", "=")
     normalized = re.sub(r"(?<=\d),(?=\d{3}\b)", "", normalized)
-    for row in derivations:
-        if _quote_key(normalized) in {_quote_key(row.get("expression", "")), _quote_key(row.get("result", ""))}:
-            return True, "matches the brief's derivation"
     match = re.match(r"^\s*(.+?)\s*=\s*(.+?)\s*$", normalized)
-    numeric = bool(match and re.search(r"\d", normalized))
-    if not numeric:
-        # A qualitative inference is the model's semantic judgment. Require it
-        # to be substantive and anchored in cited premises, and leave the
-        # logical link to the reviewer's reasoning field.
-        if spans and len(normalized.strip()) >= 20:
-            return True, "qualitative derivation rests on cited spans"
-        return False, "derived claim has no substantive derivation"
-    right = re.match(r"^\s*([0-9]+(?:\.[0-9]+)?)(?:…|\.\.\.)?\s*(%?)\s*$", match.group(2))
+    if not match:
+        if spans and len(normalized.strip()) >= 20 and re.search(r"[^\W\d_]{2,}", normalized):
+            return "semantic_only", "cited qualitative rationale recorded; logic was assessed by the model"
+        return "invalid", "derived claim has no substantive rationale or checkable calculation"
+    right = re.match(r"^\s*([+-]?[0-9]+(?:\.[0-9]+)?)(?:…|\.\.\.)?\s*(%?)\s*$", match.group(2))
     if not right:
-        return False, "derivation result is not a checkable number"
+        return "equation_unverified", "equation result is not an independently checkable number"
     try:
-        left_value = calculate(match.group(1))
+        left_value = calculate(match.group(1).strip(), allow_powers=True)
         right_value = calculate(right.group(1))
         if right.group(2) == "%":
             right_value = right_value / 100
     except (ValueError, ArithmeticError) as error:
-        return False, f"derivation arithmetic is not checkable: {error}"
+        return "equation_unverified", f"derivation arithmetic is not checkable: {error}"
     decimals = len(right.group(1).split(".")[1]) if "." in right.group(1) else 0
     truncated = "…" in match.group(2) or "..." in match.group(2)
     tolerance = Fraction(1, 10 ** decimals) if truncated else (
@@ -406,8 +406,13 @@ def _verify_derivation(text, derivations, spans=()):
     if right.group(2) == "%":
         tolerance = tolerance / 100
     if abs(left_value - right_value) <= tolerance:
-        return True, "arithmetic verified"
-    return False, f"arithmetic mismatch: {left_value} versus {right_value}"
+        return "arithmetic_verified", "numeric equality or reported rounding verified"
+    return "invalid", f"arithmetic mismatch: {left_value} versus {right_value}"
+
+
+def _verify_derivation(text, derivations, spans=()):
+    status, reason = _derivation_check(text, derivations, spans)
+    return status in {"arithmetic_verified", "semantic_only"}, reason
 
 
 def check_facts(packet, brief, result):
@@ -700,6 +705,12 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=180
         "errors": deduped_errors,
         "contract_retries": contract_retries,
         "resolved_witnesses": list(_resolved_witnesses(packet["texts"], assessments)),
+        "derivation_checks": [
+            {"location": location, "verification": status, "detail": detail}
+            for location, item in assessments if item["verdict"] == "derived"
+            for status, detail in [_derivation_check(
+                item.get("derivation"), brief["content"].get("derivations", []), item["spans"])]
+        ],
         "facts": facts_result,
         "prose": [{"sections": [section["location"] for section in group], "result": result}
                   for group, result in prose_results],

@@ -9,7 +9,7 @@ import re
 OPERATIONS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
 
 
-def calculate(expression, *, allow_powers=False):
+def calculate(expression, *, allow_powers=False, bindings=None):
     """Interpret bounded numeric notation without evaluating arbitrary code."""
     if not isinstance(expression, str) or len(expression) > 120:
         raise ValueError("arithmetic expression must be short text")
@@ -25,6 +25,13 @@ def calculate(expression, *, allow_powers=False):
     def value(node):
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
             exact = Fraction(ast.get_source_segment(expression, node))
+        elif isinstance(node, ast.Name) and bindings is not None and node.id in bindings:
+            raw = bindings[node.id]
+            if type(raw) not in (int, str, Fraction) or len(str(raw)) > 40:
+                raise ValueError("bindings must be bounded exact values")
+            if isinstance(raw, str) and not re.fullmatch(r"[+-]?\d{1,12}(?:[./]\d{1,12})?", raw):
+                raise ValueError("use an integer, decimal or fraction as a variable binding")
+            exact = Fraction(raw)
         elif isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
             exact = value(node.operand)
             if isinstance(node.op, ast.USub):
@@ -43,6 +50,24 @@ def calculate(expression, *, allow_powers=False):
         return exact
 
     return value(tree.body)
+
+
+COMPARISONS = {"=": operator.eq, "!=": operator.ne, "<": operator.lt,
+               "<=": operator.le, ">": operator.gt, ">=": operator.ge}
+
+
+def check_counterexample(claim, bindings, assumptions):
+    """Check a numerical witness under stated comparisons, not a universal claim."""
+    def holds(comparison):
+        left = calculate(comparison["left"], allow_powers=True, bindings=bindings)
+        right = calculate(comparison["right"], allow_powers=True, bindings=bindings)
+        if comparison["operator"] not in COMPARISONS:
+            raise ValueError("unsupported comparison operator")
+        return COMPARISONS[comparison["operator"]](left, right)
+
+    if not all(holds(assumption) for assumption in assumptions):
+        return "outside_assumptions"
+    return "satisfies_claim" if holds(claim) else "verified_counterexample"
 
 
 def check_rounded_power(expression, reported):
