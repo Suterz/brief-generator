@@ -1,7 +1,12 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import mock
 
-from briefgen.reviewer_v8 import (_quote_key, _span_texts, _verify_derivation,
-                                  check_facts, check_prose, uncovered_terms)
+from briefgen import reviewer_v8
+from briefgen.reviewer_v8 import (_contract_corrections, _quote_key, _span_texts,
+                                  _verify_derivation, check_facts, check_prose,
+                                  uncovered_terms)
 
 
 PACKET = {
@@ -21,6 +26,49 @@ BRIEF = {
         "derivations": [],
     }
 }
+
+
+def review_fixture():
+    brief = {"content": {
+        "facts": [{"id": "f1", "proposition": "A larger second moment of area reduces deflection.",
+                   "scope": "A beam at a fixed moment.", "evidence_ids": ["d1"],
+                   "requirements": []}],
+        "introduction": {"id": "intro",
+                         "explanation": "A larger second moment of area reduces deflection.",
+                         "fact_ids": ["f1"]},
+        "steps": [],
+        "conclusion": {"id": "end", "explanation": "So the beam deflects less.",
+                       "fact_ids": ["f1"]},
+        "derivations": [], "visible_relationships": [],
+    }}
+    pack = {"sources": [{"id": "s1", "publisher": "Test", "url": "https://example.test"}],
+            "passages": [{"id": "d1", "source_id": "s1",
+                          "quote": "A larger second moment of area reduces deflection."}],
+            "material": []}
+    good_facts = {"assessments": {"f1": {
+        "spans": ["d1"],
+        "support_quotes": [{"span": "d1",
+                             "quote": "A larger second moment of area reduces deflection."}],
+        "verdict": "supported", "derivation": None, "reasoning": "The span states it."}},
+        "findings": []}
+    good_prose = {"claims": [
+        {"location": "introduction", "sentence_index": 0,
+         "quote": "A larger second moment of area reduces deflection.", "material": True,
+         "fact_ids": ["f1"], "spans": ["d1"],
+         "support_quotes": [{"span": "d1", "quote": "A larger second moment of area"}],
+         "verdict": "supported", "derivation": None, "reasoning": "Directly stated."},
+        {"location": "conclusion", "sentence_index": 0,
+         "quote": "So the beam deflects less.", "material": True,
+         "fact_ids": ["f1"], "spans": ["d1"],
+         "support_quotes": [{"span": "d1", "quote": "reduces deflection"}],
+         "verdict": "supported", "derivation": None, "reasoning": "Follows the stated effect."},
+    ], "findings": []}
+    request = {"question": "Why does the beam deflect less?", "audience": "students"}
+    return brief, pack, request, good_facts, good_prose
+
+
+class FakeCall:
+    identity = {"model": "fake"}
 
 
 def prose_group():
@@ -199,6 +247,121 @@ class ReviewerV8Tests(unittest.TestCase):
         self.assertFalse(ok)
         ok, _ = _verify_derivation("larger I therefore lowers stress", [])
         self.assertFalse(ok)
+
+    def test_contract_corrections_name_the_exact_text(self):
+        errors = [{"kind": "reviewer_contract", "location": "facts/f1",
+                   "observation": "support quote is not an exact substring of d1",
+                   "span": "d1", "rejected_quote": "paraphrase",
+                   "exact_text": "The exact span text."}]
+        self.assertEqual(_contract_corrections(errors), [{
+            "location": "facts/f1",
+            "problem": "support quote is not an exact substring of d1",
+            "rejected_quote": "paraphrase",
+            "exact_text": "The exact span text.",
+            "span": "d1",
+        }])
+
+    def test_bad_fact_quote_earns_one_targeted_retry(self):
+        brief, pack, request, good_facts, good_prose = review_fixture()
+        bad_facts = {"assessments": {"f1": {
+            "spans": ["d1"],
+            "support_quotes": [{"span": "d1",
+                                 "quote": "larger second moment reduces deflection"}],
+            "verdict": "supported", "derivation": None, "reasoning": "Paraphrase."}},
+            "findings": []}
+        calls = []
+
+        def facts(*args, **kwargs):
+            calls.append(kwargs)
+            return bad_facts if len(calls) == 1 else good_facts
+
+        with TemporaryDirectory() as directory, \
+                mock.patch.object(reviewer_v8, "_review_facts", side_effect=facts), \
+                mock.patch.object(reviewer_v8, "_review_prose", return_value=good_prose):
+            record = reviewer_v8.review_bundle(Path(directory), FakeCall(), request, {}, pack, brief, "test")
+        self.assertEqual(record["status"], "accept")
+        self.assertEqual(record["contract_retries"], 1)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[1]["corrections"])
+        self.assertEqual(calls[1]["corrections"][0]["span"], "d1")
+        self.assertIn("exact_text", calls[1]["corrections"][0])
+
+    def test_bad_prose_quote_earns_one_targeted_retry(self):
+        brief, pack, request, good_facts, good_prose = review_fixture()
+        bad_prose = {"claims": [{
+            "location": "introduction", "sentence_index": 0,
+            "quote": "larger second moment reduces deflection", "material": True,
+            "fact_ids": ["f1"], "spans": ["d1"], "support_quotes": [],
+            "verdict": "supported", "derivation": None, "reasoning": "Paraphrase."}],
+            "findings": []}
+        calls = []
+
+        def prose(*args, **kwargs):
+            calls.append(kwargs)
+            return bad_prose if len(calls) == 1 else good_prose
+
+        with TemporaryDirectory() as directory, \
+                mock.patch.object(reviewer_v8, "_review_facts", return_value=good_facts), \
+                mock.patch.object(reviewer_v8, "_review_prose", side_effect=prose):
+            record = reviewer_v8.review_bundle(Path(directory), FakeCall(), request, {}, pack, brief, "test")
+        self.assertEqual(record["status"], "accept")
+        self.assertEqual(record["contract_retries"], 1)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(calls[1]["corrections"])
+        self.assertIn("exact_text", calls[1]["corrections"][0])
+
+    def test_contract_retry_is_bounded(self):
+        brief, pack, request, _, good_prose = review_fixture()
+        bad_facts = {"assessments": {"f1": {
+            "spans": ["d1"],
+            "support_quotes": [{"span": "d1", "quote": "paraphrase"}],
+            "verdict": "supported", "derivation": None, "reasoning": "Paraphrase."}},
+            "findings": []}
+        calls = []
+
+        def facts(*args, **kwargs):
+            calls.append(kwargs)
+            return bad_facts
+
+        with TemporaryDirectory() as directory, \
+                mock.patch.object(reviewer_v8, "_review_facts", side_effect=facts), \
+                mock.patch.object(reviewer_v8, "_review_prose", return_value=good_prose):
+            record = reviewer_v8.review_bundle(Path(directory), FakeCall(), request, {}, pack, brief, "test")
+        self.assertEqual(record["status"], "reviewer_error")
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(record["contract_retries"], 1)
+
+    def test_fact_corrections_reach_the_packet(self):
+        brief, pack, request, good_facts, _ = review_fixture()
+        packet = reviewer_v8.build_packet(request, pack, brief)
+        corrections = [{"location": "facts/f1", "problem": "bad quote", "exact_text": "Span text."}]
+        seen = {}
+
+        def call(name, skill, sent, schema, tokens):
+            seen.update(sent)
+            return good_facts
+
+        with TemporaryDirectory() as directory:
+            reviewer_v8._review_facts(Path(directory), call, packet, brief, "test",
+                                      corrections=corrections)
+        self.assertEqual(seen["contract_corrections"], corrections)
+
+    def test_prose_corrections_reach_the_packet(self):
+        brief, pack, request, _, good_prose = review_fixture()
+        packet = reviewer_v8.build_packet(request, pack, brief)
+        group = reviewer_v8.sections_for(brief)[:1]
+        corrections = [{"location": "introduction[0]", "problem": "bad quote",
+                        "exact_text": "Exact sentence."}]
+        seen = {}
+
+        def call(name, skill, sent, schema, tokens):
+            seen.update(sent)
+            return good_prose
+
+        with TemporaryDirectory() as directory:
+            reviewer_v8._review_prose(Path(directory), call, packet, group, 0, "test",
+                                      corrections=corrections)
+        self.assertEqual(seen["contract_corrections"], corrections)
 
 
 if __name__ == "__main__":

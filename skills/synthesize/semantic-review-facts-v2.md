@@ -42,6 +42,21 @@ For every fact:
 8. Do not list correct facts as defects. Return `findings: []` only when every
    fact is supported by its own citations or validly derived.
 
+## Contract corrections
+
+If the packet contains `contract_corrections`, the previous response failed a
+deterministic contract check. Return the complete audit again and fix every
+listed item.
+
+- Every `quote` and support quotation must be an exact, contiguous substring
+  of the named sentence, span or `exact_text`. Do not use ellipses, paraphrase,
+  or join fragments from different places. Copy the shortest run that carries
+  the claim.
+- Assess every listed fact exactly once.
+- Do not change a semantic verdict merely to clear a correction. If the
+  evidence genuinely does not support the proposition, keep `unsupported` and
+  return a finding.
+
 Quote only the words the proposition depends on, not the whole span.
 Return only JSON matching the schema. Keep findings specific: the exact
 location, the observed error or omission, the correction, and the evidence

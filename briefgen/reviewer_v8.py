@@ -264,21 +264,37 @@ def _fact_packet(packet, group, brief, cited_only=False):
     }
 
 
-def _review_facts(out, call, packet, brief, label, tokens=3000):
+def _contract_corrections(errors):
+    """Turn contract failures into targeted, actionable retry instructions."""
+    rows = []
+    for error in errors:
+        row = {"location": error["location"], "problem": error["observation"]}
+        for key in ("rejected_quote", "exact_text", "span", "spans",
+                    "missing_facts", "unknown_fact_ids"):
+            if error.get(key):
+                row[key] = error[key]
+        if row not in rows:
+            rows.append(row)
+    return rows
+
+
+def _review_facts(out, call, packet, brief, label, tokens=3000, corrections=None, tag=""):
     facts = brief["content"]["facts"]
     full = _fact_packet(packet, facts, brief)
     chunks = [facts] if len(canonical(full)) <= 26000 else _fact_groups(facts, packet["texts"])
     try:
-        return _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, "")
+        return _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, tag,
+                                   corrections)
     except (ValueError, RuntimeError):
         if len(chunks) > 1:
             raise
         # A single oversized call is retried as cited-only fact groups.
         return _review_fact_chunks(out, call, packet, brief, label,
-                                   _fact_groups(facts, packet["texts"]), full, tokens, "-retry")
+                                   _fact_groups(facts, packet["texts"]), full, tokens,
+                                   tag + "-retry", corrections)
 
 
-def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, tag):
+def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, tag, corrections):
     merged = {"assessments": {}, "findings": []}
     for index, group in enumerate(chunks):
         assessments = {}
@@ -295,6 +311,8 @@ def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, t
             )
         schema = obj(assessments=obj(**assessments), findings=seq(FINDING_V8, 0, 8))
         packet_facts = full if len(chunks) == 1 else _fact_packet(packet, group, brief, cited_only=True)
+        if corrections:
+            packet_facts = {**packet_facts, "contract_corrections": corrections}
         result = call(f"web-facts-{label}{tag}-{index:02}", _synth() / "semantic-review-facts-v2.md",
                       packet_facts, schema, tokens)
         save(out / f"facts-{label}{tag}-{index:02}.json", result)
@@ -303,9 +321,11 @@ def _review_fact_chunks(out, call, packet, brief, label, chunks, full, tokens, t
     return merged
 
 
-def _review_prose(out, call, packet, group, index, label, tokens=3000):
+def _review_prose(out, call, packet, group, index, label, tokens=3000, corrections=None):
     suffix = f"{index:02}" if isinstance(index, int) else str(index)
     group_packet = _group_packet(packet, group, packet["texts"])
+    if corrections:
+        group_packet = {**group_packet, "contract_corrections": corrections}
     fact_ids = group_packet["fact_ids"]
     evidence_ids = group_packet["evidence_ids"]
     total = sum(len(section["sentences"]) for section in group)
@@ -394,10 +414,13 @@ def check_facts(packet, brief, result):
             span = quote["span"]
             if span not in used or span not in texts:
                 errors.append({"kind": "reviewer_contract", "location": f"facts/{fact_id}",
-                               "observation": f"support quote names an unavailable span {span}"})
+                               "observation": f"support quote names an unavailable span {span}",
+                               "span": span, "rejected_quote": quote["quote"]})
             elif _quote_key(quote["quote"]) not in _quote_key(texts[span]):
                 errors.append({"kind": "reviewer_contract", "location": f"facts/{fact_id}",
-                               "observation": f"support quote is not an exact substring of {span}"})
+                               "observation": f"support quote is not an exact substring of {span}",
+                               "span": span, "rejected_quote": quote["quote"],
+                               "exact_text": texts[span]})
         if assessment["verdict"] == "unsupported":
             if not any(item["location"].startswith(f"facts/{fact_id}") for item in findings):
                 _add(findings, "fidelity", f"facts/{fact_id}",
@@ -414,7 +437,8 @@ def check_facts(packet, brief, result):
                      "Use the cited span that establishes the proposition or remove it.")
             elif not assessment["support_quotes"]:
                 errors.append({"kind": "reviewer_contract", "location": f"facts/{fact_id}",
-                               "observation": "supported fact returns no exact support quotation"})
+                               "observation": "supported fact returns no exact support quotation",
+                               "spans": sorted(used)})
         elif assessment["verdict"] == "derived":
             ok, reason = _verify_derivation(assessment.get("derivation"),
                                             brief["content"].get("derivations", []), used)
@@ -424,7 +448,8 @@ def check_facts(packet, brief, result):
     missing = sorted(set(facts) - set(result["assessments"]))
     if missing:
         errors.append({"kind": "reviewer_contract", "location": "facts",
-                       "observation": f"facts were not assessed: {missing}"})
+                       "observation": f"facts were not assessed: {missing}",
+                       "missing_facts": missing})
     return findings, errors
 
 
@@ -450,7 +475,8 @@ def check_prose(packet, brief, group, result):
         sentence = section["sentences"][index]
         if _quote_key(claim["quote"]) not in _quote_key(sentence):
             errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
-                           "observation": "claim quote is not an exact substring of the sentence"})
+                           "observation": "claim quote is not an exact substring of the sentence",
+                           "rejected_quote": claim["quote"], "exact_text": sentence})
         covered.add((location, index))
         allowed = set(section["origin_ids"])
         unknown = []
@@ -463,7 +489,8 @@ def check_prose(packet, brief, group, result):
                 allowed.update(facts[fact_id]["evidence_ids"])
         if unknown:
             errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
-                           "observation": f"claim names fact IDs not declared for this section: {unknown}"})
+                           "observation": f"claim names fact IDs not declared for this section: {unknown}",
+                           "unknown_fact_ids": unknown})
         used = set(claim["spans"])
         if not used <= allowed:
             _add(findings, "missing_evidence", f"{location}[{index}]",
@@ -473,15 +500,19 @@ def check_prose(packet, brief, group, result):
                  used - allowed)
         if used and not claim["support_quotes"] and claim["verdict"] != "unsupported":
             errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
-                           "observation": "claim uses spans but returns no exact support quotation"})
+                           "observation": "claim uses spans but returns no exact support quotation",
+                           "spans": sorted(used)})
         for quote in claim["support_quotes"]:
             span = quote["span"]
             if span not in used or span not in texts:
                 errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
-                               "observation": f"support quote names an unavailable span {span}"})
+                               "observation": f"support quote names an unavailable span {span}",
+                               "span": span, "rejected_quote": quote["quote"]})
             elif _quote_key(quote["quote"]) not in _quote_key(texts[span]):
                 errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
-                               "observation": f"support quote is not an exact substring of {span}"})
+                               "observation": f"support quote is not an exact substring of {span}",
+                               "span": span, "rejected_quote": quote["quote"],
+                               "exact_text": texts[span]})
         if claim.get("material", False) and claim["verdict"] == "supported" and not claim["fact_ids"] and not claim["spans"]:
             errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
                            "observation": "material claim is marked supported with no cited fact or span"})
@@ -499,8 +530,10 @@ def check_prose(packet, brief, group, result):
     for section in group:
         for index in range(len(section["sentences"])):
             if (section["location"], index) not in covered:
+                sentence = section["sentences"][index]
                 errors.append({"kind": "reviewer_contract", "location": f"{section['location']}[{index}]",
-                               "observation": "sentence was not audited"})
+                               "observation": "sentence was not audited",
+                               "exact_text": sentence})
     return findings, errors
 
 
@@ -524,11 +557,40 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=180
 
     facts_result = _review_facts(out, call, packet, brief, label)
     findings, errors = check_facts(packet, brief, facts_result)
+    contract_retries = 0
+    if errors:
+        try:
+            retry = _review_facts(out, call, packet, brief, label,
+                                  corrections=_contract_corrections(errors), tag="-contract")
+        except (ValueError, RuntimeError):
+            retry = None
+        if retry is not None:
+            retry_findings, retry_errors = check_facts(packet, brief, retry)
+            contract_retries += 1
+            facts_result, findings, errors = retry, retry_findings, retry_errors
     prose_results = []
     groups = group_sections(sections_for(brief), packet["texts"], packet["facts_by_id"], budget=budget)
+
+    def reviewed(group, index):
+        """Review one group; a contract failure earns one targeted retry."""
+        nonlocal contract_retries
+        result = _review_prose(out, call, packet, group, index, label)
+        sub_findings, sub_errors = check_prose(packet, brief, group, result)
+        if not sub_errors:
+            return result, sub_findings, sub_errors
+        suffix = f"{index:02}-contract" if isinstance(index, int) else f"{index}-contract"
+        try:
+            retry = _review_prose(out, call, packet, group, suffix, label,
+                                  corrections=_contract_corrections(sub_errors))
+        except (ValueError, RuntimeError):
+            return result, sub_findings, sub_errors
+        retry_findings, retry_errors = check_prose(packet, brief, group, retry)
+        contract_retries += 1
+        return retry, retry_findings, retry_errors
+
     for index, group in enumerate(groups):
         try:
-            result = _review_prose(out, call, packet, group, index, label)
+            result, sub_findings, sub_errors = reviewed(group, index)
         except (ValueError, RuntimeError) as error:
             # A group that exceeds the context is split into its sections and
             # retried. The failed raw response remains in the receipt store.
@@ -537,14 +599,13 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=180
                 for sub_index, section in enumerate(group):
                     suffix = f"{index:02}s{sub_index:02}"
                     try:
-                        sub = _review_prose(out, call, packet, [section], suffix, label)
+                        sub, sub_findings, sub_errors = reviewed([section], suffix)
                     except (ValueError, RuntimeError) as sub_error:
                         recovered = False
                         errors.append({"kind": "reviewer_contract", "location": section["location"],
                                        "observation": f"section review failed: {sub_error}"})
                         continue
                     prose_results.append((section, sub))
-                    sub_findings, sub_errors = check_prose(packet, brief, [section], sub)
                     findings.extend(sub_findings)
                     errors.extend(sub_errors)
             else:
@@ -554,7 +615,6 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=180
                                "observation": f"group review failed: {error}"})
             continue
         prose_results.append((group, result))
-        sub_findings, sub_errors = check_prose(packet, brief, group, result)
         findings.extend(sub_findings)
         errors.extend(sub_errors)
 
@@ -582,6 +642,7 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=180
         "decision": "accept" if status == "accept" else "reject" if status == "reject" else "reviewer_error",
         "findings": deduped,
         "errors": deduped_errors,
+        "contract_retries": contract_retries,
         "facts": facts_result,
         "prose": [{"sections": [section["location"] for section in group], "result": result}
                   for group, result in prose_results],

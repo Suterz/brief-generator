@@ -79,6 +79,21 @@ Rules:
 9. Do not list correct prose as a defect. Return `findings: []` only if every
    material proposition is supported or validly derived.
 
+## Contract corrections
+
+If the packet contains `contract_corrections`, the previous response failed a
+deterministic contract check. Return the complete audit again and fix every
+listed item.
+
+- Every claim `quote` must be an exact, contiguous substring of the named
+  sentence. Every support quotation must be an exact, contiguous substring of
+  its span. Do not use ellipses, paraphrase, or join fragments. Use
+  `exact_text` when it is supplied.
+- Cover every listed sentence exactly once.
+- Do not change a semantic verdict merely to clear a correction. If the
+  evidence genuinely does not support the claim, keep `unsupported` and return
+  a finding.
+
 Keep each `quote` and support quotation to the words the claim depends on,
 not the whole sentence or paragraph. Keep `reasoning` to one short sentence
 that names the link or the defect. Return only JSON matching the schema. Keep findings
