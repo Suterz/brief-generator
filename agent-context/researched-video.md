@@ -11,6 +11,12 @@ checking whether an unspecified variable could change the outcome.
 Offline tests verify the packet and its separate citation boundary;
 the live replay must establish whether the reviewer now names the defect.
 
+The qualification runners under `scripts/` consume the frozen manifest
+and write receipts outside the checkout. Use the original reviewer on
+`PYTHONPATH` for `review_bundle_baseline.py` and the v8 checkout for
+`review_v8_harness.py`. Score the 35 unique bundles and an independent
+core replay with `reviewer_v8_gate_report.py --repeat-out <directory>`.
+
 ## 2026-12-03 — Use the declared search argument limit
 
 The live 13 request repeated a 192-character public query that was
