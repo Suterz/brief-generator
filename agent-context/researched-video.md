@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-06 — Extract source conditions before reading the claim
+
+Focused run `fbad672` returned eight valid responses but did not
+reliably distinguish the flawed inference from its correction. In two
+responses it stated the real source dependency and then implicitly
+discarded it. Separate extraction from application: first transcribe
+the source rule and conditions without the candidate claim, then make
+the claim reviewer account for each selected condition explicitly.
+Validate the rule witness and any asserted case quotation separately.
+
 ## 2026-12-06 — Probe the cited determinant in a single-claim call
 
 `bf2c42f` had no unresolved response errors, but rejected all three

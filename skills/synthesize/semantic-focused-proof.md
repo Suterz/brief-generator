@@ -14,6 +14,16 @@ leave open. Would that change the claimed outcome? A possible alternative
 must be consistent with both the cited rule and the actual case. An
 alternative that contradicts a stipulated condition is not a counterexample.
 
+`source_rules` were extracted without seeing the claim. Select the relevant
+zero-based `rule_indices` and address every listed condition for each
+selected rule in `condition_checks`. Mark a determinant `stated` with a
+short exact case quotation, or `not_fixed` if the case leaves it open and
+the claimed outcome depends on it. Use `not_required` when the claim's
+actual scope does not require a fixed value: explain why. An observed or
+stipulated value for one variable does not fix another variable. When the
+claim applies a proportionality across cases, explicitly check every
+other variable in the rule before assuming it is held fixed.
+
 An analogy to a cited case works only when the determinant is established
 in the new case. A conditional statement need not establish that its
 condition occurred; a claim of actual occurrence does. Standard positional
@@ -24,6 +34,8 @@ reported result.
 Do not add exclusivity, universality, or guaranteed sufficiency unless the
 claim actually makes that assertion. An alternative must contradict this
 claim at its stated strength, on its stated objects, not a stronger one.
+Use the ordinary conditions implied by the question. An exceptional or
+irrelevant case outside that context does not defeat the claim.
 
 Return `rule`, `determinant`, an `alternative` you considered (or null),
 and `alternative_status`: `compatible` if the alternative respects the
