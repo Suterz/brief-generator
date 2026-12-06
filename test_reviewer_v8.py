@@ -169,19 +169,22 @@ class ReviewerV8Tests(unittest.TestCase):
         findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
         self.assertTrue(any("not an exact substring" in item["observation"] for item in errors))
 
-    def test_case_and_punctuation_do_not_break_exactness(self):
+    def test_preserves_case_and_allows_an_exact_fragment_without_the_final_period(self):
         result = {
             "claims": [{"location": "steps/0", "sentence_index": 0,
-                        "quote": "a larger second moment of area reduces deflection",
+                         "quote": "A larger second moment of area reduces deflection",
                         "material": True, "fact_ids": ["f1"], "spans": ["d1"],
                         "support_quotes": [{"span": "d1",
-                                            "quote": "a larger second moment of area reduces deflection"}],
+                                             "quote": "A larger second moment of area reduces deflection"}],
                         "verdict": "supported", "derivation": None, "reasoning": "ok"}],
             "findings": [],
         }
         findings, errors = check_prose(PACKET, BRIEF, prose_group(), result)
         self.assertFalse(findings)
         self.assertFalse(errors)
+        result["claims"][0]["quote"] = result["claims"][0]["quote"].lower()
+        _, errors = check_prose(PACKET, BRIEF, prose_group(), result)
+        self.assertTrue(errors)
 
     def test_correct_claim_passes(self):
         result = {

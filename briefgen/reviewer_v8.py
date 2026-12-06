@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .arithmetic import calculate
 from .contracts import ID, canonical, choices, digest, obj, save, seq
+from .evidence_refs import quote_key as _quote_key, resolve_quote
 
 
 SKILL_FACTS = "skills/synthesize/semantic-review-facts-v2.md"
@@ -45,19 +46,6 @@ def _prompt_passage(row):
 def _review_passage(row):
     """Only the quoted span is sent; adjacent context is not evidence."""
     return {key: row[key] for key in ("id", "source_id", "quote") if key in row}
-
-
-def _quote_key(text):
-    """Word-level exactness, tolerant of case, punctuation and OCR noise."""
-    text = (text or "").lower()
-    text = text.replace("\u2019", "'").replace("\u2018", "'")
-    text = text.replace("\u201c", '"').replace("\u201d", '"')
-    text = text.replace("\u2014", "-").replace("\u2013", "-")
-    tokens = re.sub(r"[^a-z0-9%]+", " ", text).split()
-    # OCR often leaves a stray single letter where a scan artifact sat.
-    # Keep the only legitimate English one-letter words.
-    tokens = [token for token in tokens if len(token) > 1 or token in {"a", "i"}]
-    return " ".join(tokens)
 
 
 def _span_texts(packet):
@@ -443,7 +431,7 @@ def check_facts(packet, brief, result):
                 errors.append({"kind": "reviewer_contract", "location": f"facts/{fact_id}",
                                "observation": f"support quote names an unavailable span {span}",
                                "span": span, "rejected_quote": quote["quote"]})
-            elif _quote_key(quote["quote"]) not in _quote_key(texts[span]):
+            elif resolve_quote(texts[span], quote["quote"]) is None:
                 errors.append({"kind": "reviewer_contract", "location": f"facts/{fact_id}",
                                "observation": f"support quote is not an exact substring of {span}",
                                "span": span, "rejected_quote": quote["quote"],
@@ -500,7 +488,7 @@ def check_prose(packet, brief, group, result):
                            "observation": f"claim names sentence {index}, which does not exist"})
             continue
         sentence = section["sentences"][index]
-        if _quote_key(claim["quote"]) not in _quote_key(sentence):
+        if resolve_quote(sentence, claim["quote"]) is None:
             errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
                            "observation": "claim quote is not an exact substring of the sentence",
                            "rejected_quote": claim["quote"], "exact_text": sentence})
@@ -535,7 +523,7 @@ def check_prose(packet, brief, group, result):
                 errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
                                "observation": f"support quote names an unavailable span {span}",
                                "span": span, "rejected_quote": quote["quote"]})
-            elif _quote_key(quote["quote"]) not in _quote_key(texts[span]):
+            elif resolve_quote(texts[span], quote["quote"]) is None:
                 errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
                                "observation": f"support quote is not an exact substring of {span}",
                                "span": span, "rejected_quote": quote["quote"],
@@ -548,12 +536,12 @@ def check_prose(packet, brief, group, result):
                            "rejected_quote": claim["quote"], "exact_text": sentence})
         if case_check := claim.get("case_condition"):
             condition = case_check["condition"].strip()
-            quote = _quote_key(case_check["case_quote"])
+            quote = case_check["case_quote"]
             status = case_check["status"]
             example = brief["content"]["example"]
             setup = [example["scenario"], example["assumptions"], sentence]
-            if status == "established" and (not condition or not quote or not any(
-                    quote in _quote_key(text) for text in setup)):
+            if status == "established" and (not condition or not any(
+                    resolve_quote(text, quote) is not None for text in setup)):
                 errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
                                "observation": "established condition needs a name and exact case quotation",
                                "rejected_quote": case_check["case_quote"],
@@ -601,6 +589,19 @@ def build_packet(request, pack, brief):
     }
     packet["texts"] = _span_texts(packet)
     return packet
+
+
+def _resolved_witnesses(texts, assessments):
+    for location, assessment in assessments:
+        used = set(assessment["spans"])
+        for quote in assessment["support_quotes"]:
+            span = quote["span"]
+            if span not in used or span not in texts:
+                continue
+            if offsets := resolve_quote(texts[span], quote["quote"]):
+                start, end = offsets
+                yield {"location": location, "span": span, "start": start, "end": end,
+                       "quote": texts[span][start:end]}
 
 
 def review_bundle(out, call, request, assignment, pack, brief, label, budget=18000):
@@ -685,6 +686,9 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=180
             seen.add(key)
             deduped_errors.append(error)
     status = "reviewer_error" if deduped_errors else ("reject" if deduped else "accept")
+    assessments = [(f"facts/{key}", item) for key, item in facts_result["assessments"].items()]
+    assessments.extend((f"{claim['location']}[{claim['sentence_index']}]", claim)
+                       for _, result in prose_results for claim in result["claims"])
     record = {
         "schema_version": "ReviewerV8/1",
         "brief_sha256": digest(brief),
@@ -695,6 +699,7 @@ def review_bundle(out, call, request, assignment, pack, brief, label, budget=180
         "findings": deduped,
         "errors": deduped_errors,
         "contract_retries": contract_retries,
+        "resolved_witnesses": list(_resolved_witnesses(packet["texts"], assessments)),
         "facts": facts_result,
         "prose": [{"sections": [section["location"] for section in group], "result": result}
                   for group, result in prose_results],

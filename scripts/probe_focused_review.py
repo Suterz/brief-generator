@@ -3,7 +3,8 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from briefgen.contracts import ID, TEXT, choices, digest, obj, read, save, seq
-from briefgen.reviewer_v8 import _group_packet, _quote_key, _synth, build_packet, sections_for
+from briefgen.evidence_refs import resolve_quote
+from briefgen.reviewer_v8 import _group_packet, _synth, build_packet, sections_for
 from briefgen.runtime import Calls, ModelResponseError
 
 
@@ -40,10 +41,9 @@ def focused_packet(bundle, location, sentence_index):
 
 
 def check_witnesses(packet, witnesses):
-    evidence = {row["id"]: _quote_key(row["quote"]) for row in packet["evidence"]}
+    evidence = {row["id"]: row["quote"] for row in packet["evidence"]}
     for row in witnesses:
-        quote = _quote_key(row["quote"])
-        if row["id"] not in evidence or not quote or f" {quote} " not in f" {evidence[row['id']]} ":
+        if row["id"] not in evidence or resolve_quote(evidence[row["id"]], row["quote"]) is None:
             raise ValueError(f"witness must be an exact authorized quotation: {row['id']}")
 
 
