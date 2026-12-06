@@ -1,5 +1,16 @@
 # Researched video
 
+## 2026-12-06 — Verify references, then distinguish what a proof establishes
+
+The previous quote key erased operators, one-letter variables, and small
+numbers. Resolve review citations to unique offsets without dropping
+those tokens. A referenced expression is recomputed; a result by itself
+is not a derivation. Qualitative rationale is recorded as model-assessed,
+not independently proved. Exact rational substitutions can verify a
+counterexample when its bindings satisfy all stated numeric assumptions.
+That result disproves the stated formal claim at a valid point; a passing
+sample does not establish a symbolic identity.
+
 ## 2026-12-06 — Separate native reasoning and output formatting
 
 The pinned tandem help exposes explicit reasoning on/off, separated

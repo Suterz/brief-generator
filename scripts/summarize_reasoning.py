@@ -10,6 +10,12 @@ from statistics import median
 from briefgen.contracts import read, save
 
 
+SEMANTIC_DIMENSIONS = (
+    "understood_claim", "governing_relationship", "retained_conditions",
+    "checked_entailment", "correct_verdict", "named_decisive_defect",
+)
+
+
 def gpu_samples(path):
     with path.open() as stream:
         for row in csv.reader(stream):
@@ -49,6 +55,7 @@ def collect(out):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--grades", type=Path, help="Independent assessment keyed by blinded response ID")
     args = parser.parse_args()
     rows = collect(args.directory)
     if not rows:
@@ -72,6 +79,19 @@ def main():
     key = {f"response-{i:02d}": row["call"] for i, row in enumerate(rows, 1)}
     save(args.directory / "semantic-review-blind.json", blind)
     save(args.directory / "semantic-review-key.json", key)
+    if args.grades:
+        grades = read(args.grades)
+        if grades.keys() != key.keys():
+            raise ValueError("every blinded response needs an independent assessment")
+        report = {arm: {dimension: Counter() for dimension in (*SEMANTIC_DIMENSIONS, "extraction_fidelity")}
+                  for arm in metrics}
+        for ident, grade in grades.items():
+            for dimension, counts in report[key[ident][0]].items():
+                value = grade[dimension]
+                if value not in {"pass", "fail", "uncertain", "not_applicable", "unavailable"}:
+                    raise ValueError(f"{ident}: invalid grade for {dimension}")
+                counts[value] += 1
+        save(args.directory / "independent-semantic-metrics.json", report)
 
 
 if __name__ == "__main__":
