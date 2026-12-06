@@ -2,6 +2,7 @@
 import ast
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from itertools import combinations, product
 import operator
 import re
 
@@ -82,13 +83,57 @@ def check_invariance_pair(source, predictor, first, second, *, assumptions=(), f
         return "outside_assumptions"
     if any(calculate(name, bindings=first) != calculate(name, bindings=second) for name in fixed):
         return "changed_fixed_input"
+    outcomes = [calculate(source, allow_powers=True, bindings=values) for values in (first, second)]
     if (calculate(predictor, allow_powers=True, bindings=first)
             != calculate(predictor, allow_powers=True, bindings=second)):
         return "predictor_changed"
-    if (calculate(source, allow_powers=True, bindings=first)
-            != calculate(source, allow_powers=True, bindings=second)):
+    if outcomes[0] != outcomes[1]:
         return "verified_counterexample"
     return "same_outcome"
+
+
+def search_dependency(source, predictor, relation, *, fixed=(), assumptions=()):
+    """Find a counterexample to a proposed formalization on a finite positive grid."""
+    if relation not in {"determined_by", "strictly_increases", "strictly_decreases"}:
+        raise ValueError("unsupported dependency relation")
+    fixed, assumptions = tuple(fixed), tuple(assumptions)
+    keys = set(fixed)
+    if not all(key.isidentifier() for key in keys):
+        raise ValueError("invalid fixed variable name")
+    for expression in (source, predictor, *(condition[side] for condition in assumptions
+                                           for side in ("left", "right"))):
+        if len(expression) > 120:
+            raise ValueError("expression exceeds the arithmetic size limit")
+        try:
+            tree = ast.parse(expression.replace("^", "**"), mode="eval")
+        except SyntaxError as error:
+            raise ValueError("invalid dependency expression") from error
+        keys.update(node.id for node in ast.walk(tree) if isinstance(node, ast.Name))
+    if len(keys) > 5:
+        raise ValueError("finite search supports at most five variables")
+
+    groups = {}
+    order = sorted(keys)
+    for values in product((1, 2, 3, 4), repeat=len(order)):
+        bindings = dict(zip(order, values))
+        try:
+            if not all(_holds(condition, bindings) for condition in assumptions):
+                continue
+            x = calculate(predictor, bindings=bindings, allow_powers=True)
+            y = calculate(source, bindings=bindings, allow_powers=True)
+        except ZeroDivisionError:
+            continue
+        groups.setdefault(tuple(bindings[key] for key in fixed), []).append((x, y, bindings))
+    for group in groups.values():
+        for first, second in combinations(sorted(group, key=lambda row: row[0]), 2):
+            x1, y1, a = first
+            x2, y2, b = second
+            if ((relation == "determined_by" and x1 == x2 and y1 != y2)
+                    or (relation == "strictly_increases" and x1 < x2 and y1 >= y2)
+                    or (relation == "strictly_decreases" and x1 < x2 and y1 <= y2)):
+                return {"first": a, "second": b, "predictor_values": [str(x1), str(x2)],
+                        "source_values": [str(y1), str(y2)]}
+    return None
 
 
 def check_rounded_power(expression, reported):

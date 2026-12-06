@@ -1,6 +1,6 @@
 import unittest
 
-from briefgen.arithmetic import check_counterexample, check_invariance_pair
+from briefgen.arithmetic import check_counterexample, check_invariance_pair, search_dependency
 from briefgen.reviewer_v8 import _derivation_check
 
 
@@ -39,3 +39,12 @@ class DerivationVerificationTests(unittest.TestCase):
         condition = {"left": "time", "operator": "<=", "right": "3"}
         self.assertEqual(check_invariance_pair(rule, "rate", first, same_predictor, assumptions=[condition]),
                          "outside_assumptions")
+
+    def test_search_finds_omitted_factors_but_respects_fixed_cases(self):
+        self.assertIsNotNone(search_dependency("rate * time", "rate", "determined_by"))
+        self.assertIsNone(search_dependency("rate * time", "rate", "determined_by", fixed=["time"]))
+        counter = search_dependency("load * lever / area", "area", "strictly_decreases", fixed=["load"])
+        self.assertIsNotNone(counter)
+        self.assertEqual(counter["first"]["load"], counter["second"]["load"])
+        self.assertIsNone(search_dependency("load * lever / area", "area", "strictly_decreases",
+                                           fixed=["load", "lever"]))
