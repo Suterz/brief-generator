@@ -8,6 +8,7 @@ from briefgen.runtime import Calls
 
 
 PROOF = obj(rule=TEXT, determinant=TEXT, alternative={"type": ["string", "null"]},
+            alternative_status=choices("compatible", "excluded", "none"),
             witnesses=seq(obj(id=ID, quote=TEXT), 0, 3),
             verdict=choices("supported", "unsupported", "non_claim"), reason=TEXT)
 
@@ -16,12 +17,14 @@ def focused_packet(bundle, location, sentence_index):
     brief = bundle["brief"]
     packet = build_packet(bundle["request"], bundle["evidence"], brief)
     sections = sections_for(brief)
-    section = next(row for row in sections if row["location"] == location)
+    index = next(i for i, row in enumerate(sections) if row["location"] == location)
+    section = sections[index]
     group = _group_packet(packet, [section], packet["texts"])
     return {
         "claim": section["sentences"][sentence_index],
         "location": f"{location}[{sentence_index}]",
         "field": section["sentences"],
+        "preceding_field": sections[index - 1]["sentences"] if index else [],
         "case": group["case_context"],
         "evidence": [{"id": span, "quote": packet["texts"][span]}
                      for span in group["evidence_ids"] if span in packet["texts"]],
@@ -34,7 +37,10 @@ def check_proof(packet, proof):
         quote = _quote_key(row["quote"])
         if row["id"] not in evidence or not quote or quote not in evidence[row["id"]]:
             raise ValueError(f"witness must be an exact authorized quotation: {row['id']}")
-    if proof["verdict"] == "supported" and (not proof["witnesses"] or proof["alternative"] is not None):
+    if (proof["alternative_status"] == "none") != (proof["alternative"] is None):
+        raise ValueError("use none with a null alternative, or classify the stated alternative")
+    if proof["verdict"] == "supported" and (
+            not proof["witnesses"] or proof["alternative_status"] == "compatible"):
         raise ValueError("support requires a cited rule and no compatible counterexample")
 
 
@@ -60,7 +66,16 @@ def main():
             try:
                 proof = call(name, _synth() / "semantic-focused-proof.md", packet, PROOF, 1000)
                 row["proof"] = proof
-                check_proof(packet, proof)
+                try:
+                    check_proof(packet, proof)
+                except ValueError as error:
+                    row["first_contract_error"] = str(error)
+                    corrected = {**packet, "contract_correction": {
+                        "error": str(error), "previous_response": proof}}
+                    retry_name = f"{name}-contract"
+                    proof = call(retry_name, _synth() / "semantic-focused-proof.md", corrected, PROOF, 1000)
+                    row.update(proof=proof, retry_call=retry_name)
+                    check_proof(packet, proof)
                 row["status"] = proof["verdict"]
             except (ValueError, RuntimeError) as error:
                 row.update(status="reviewer_error", error=str(error))

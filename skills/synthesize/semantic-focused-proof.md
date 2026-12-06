@@ -21,10 +21,20 @@ or geometric glosses may follow from the premises without a separate source.
 Do not treat an explicitly non-assertive question or scope limitation as a
 reported result.
 
-In this order return: `rule` (the most relevant rule), `determinant`,
-`alternative` (a concrete compatible counterexample or null), `witnesses`
-(exact quotations from evidence), `verdict`, and `reason`. `supported` needs
-a witness and no compatible alternative. `unsupported` must name the missing
-premise or contradiction and explain its effect. An unverified occurrence
-claim may lack a witness and still be unsupported. `non_claim` is only for
-wording that makes no inference or material assertion.
+Do not add exclusivity, universality, or guaranteed sufficiency unless the
+claim actually makes that assertion. An alternative must contradict this
+claim at its stated strength, on its stated objects, not a stronger one.
+
+Return `rule`, `determinant`, an `alternative` you considered (or null),
+and `alternative_status`: `compatible` if the alternative respects the
+stated premises and defeats the actual claim; `excluded` if a premise,
+definition, or the claim's own scope rules it out; `none` for null.
+Then return `witnesses`, `verdict`, and `reason`. Quote short exact
+contiguous source fragments in `witnesses`; never use ellipses or join
+fragments. `supported` needs a witness and no `compatible` alternative.
+`unsupported` must name the missing premise or contradiction and explain
+its effect. `non_claim` is for wording with no material assertion.
+
+If `contract_correction` is provided, return the whole answer again.
+Fix the reported contract error using the exact cited source text.
+Do not change a correct semantic judgment merely to fix formatting.
