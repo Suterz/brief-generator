@@ -1,5 +1,16 @@
 # Researched video
 
+## 2026-12-06 — Probe the cited determinant in a single-claim call
+
+`bf2c42f` had no unresolved response errors, but rejected all three
+accepted controls and still missed the worked-example defect. Its receipt
+paired a source rule about the determinant with a genuine case quote
+that did not establish that determinant. Replay the exact sentences in
+small calls with the full local setup and eligible quotations. Ask the
+model to hold the setup fixed and construct a concrete alternative before
+deciding support. Include corrected cases and direct-inference controls;
+do not replace the gate on the basis of a probe alone.
+
 ## 2026-12-06 — Reuse the existing repair loop after the qualification gate
 
 Saved-bundle qualification must keep retrieval fixed and must not fall
