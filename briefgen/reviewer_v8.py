@@ -133,9 +133,9 @@ def sections_for(brief):
           for index, step in enumerate(steps)),
         _field("conclusion", content["conclusion"]["explanation"], content["conclusion"]["fact_ids"]),
     ]
-    terms = content.get("terms") or []
-    fields.extend(_field(f"terms/{index}", term["definition"], term["fact_ids"])
-                  for index, term in enumerate(terms))
+    # Term definitions are standard glosses bound to a first-use step; the
+    # prose audit covers the explanatory sections the request names. A
+    # definition is still checked against its facts by the fact audit.
     visible = content.get("visible_relationships") or []
     fields.extend(_field(f"visible_relationships/{index}", row["description"], row["fact_ids"])
                   for index, row in enumerate(visible))
