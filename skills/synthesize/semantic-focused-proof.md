@@ -16,15 +16,17 @@ alternative that contradicts a stipulated condition is not a counterexample.
 
 `source_rules` were extracted without seeing the claim. Address exactly
 the conditions named in `conditions`, using the matching keys in
-`condition_checks`. Mark a determinant `stated` with a
-short exact case quotation, or `not_fixed` if the case leaves it open and
+`condition_checks`. Mark a determinant `stated` only when a listed
+`premise_id` establishes it. Use `not_fixed` if the case leaves it open and
 the claimed outcome depends on it. Use `not_required` when the claim's
-actual scope does not require a fixed value: explain why. An observed or
+actual scope does not require a fixed value: explain why. Use null for
+`premise_id` when the condition is not stated. An observed or
 stipulated value for one variable does not fix another variable. When the
 claim applies a proportionality across cases, explicitly check every
 other variable in the rule before assuming it is held fixed.
-`case_quote` must come from the supplied brief fields or case setup.
-Use `witnesses` for source quotes; they are a separate record.
+The source rule describes the dependency; it does not establish which
+value holds in this case. Do not cite a premise merely because it mentions
+a related quantity. Use `witnesses` for exact source quotes.
 
 An analogy to a cited case works only when the determinant is established
 in the new case. A conditional statement need not establish that its
@@ -39,7 +41,8 @@ claim at its stated strength, on its stated objects, not a stronger one.
 Use the ordinary conditions implied by the question. An exceptional or
 irrelevant case outside that context does not defeat the claim.
 
-Return `rule`, `determinant`, an `alternative` you considered (or null),
+Record the precise `claim_scope` first. Then return `rule`, `determinant`,
+an `alternative` you considered (or null),
 and `alternative_status`: `compatible` if the alternative respects the
 stated premises and defeats the actual claim; `excluded` if a premise,
 definition, or the claim's own scope rules it out; `none` for null.

@@ -9,13 +9,11 @@ from briefgen.runtime import Calls
 
 WITNESS = obj(id=ID, quote=TEXT)
 RULES = obj(rules=seq(obj(relation=TEXT, conditions=seq(TEXT, 0, 6), witness=WITNESS), 1, 5))
-CONDITION = obj(status=choices("stated", "not_fixed", "not_required"),
-                case_quote={"type": "string", "maxLength": 260}, reason=TEXT)
-
-
-def proof_schema(conditions):
-    return obj(rule=TEXT, determinant=TEXT,
-               condition_checks=obj(**dict.fromkeys(conditions, CONDITION)),
+def proof_schema(conditions, premises):
+    premise_ref = {"enum": [None, *premises]}
+    check = obj(status=choices("stated", "not_fixed", "not_required"), premise_id=premise_ref, reason=TEXT)
+    return obj(claim_scope=TEXT, rule=TEXT, determinant=TEXT,
+               condition_checks=obj(**dict.fromkeys(conditions, check)),
                alternative={"type": ["string", "null"]},
                alternative_status=choices("compatible", "excluded", "none"),
                witnesses=seq(WITNESS, 0, 3),
@@ -49,19 +47,27 @@ def check_witnesses(packet, witnesses):
             raise ValueError(f"witness must be an exact authorized quotation: {row['id']}")
 
 
+def case_premises(packet):
+    groups = [packet["field"], packet["preceding_field"]]
+    for name, case in packet["case"].items():
+        fields = ("scenario", "assumptions") if name == "example" else ("question", "reasoning")
+        groups.append([case[key] for key in fields if case.get(key)])
+    # Use actual brief strings; the model selects a reference instead of
+    # retyping and possibly substituting text from a source.
+    return {f"p{i}": text for i, text in enumerate(dict.fromkeys(
+        text for group in groups for text in group if text.strip()), 1)}
+
+
 def check_proof(packet, proof):
     check_witnesses(packet, proof["witnesses"])
     checks = proof["condition_checks"]
     if checks.keys() != packet["conditions"].keys():
         raise ValueError("check each supplied condition exactly once")
-    quoted_case = [packet["claim"], *packet["field"], *packet["preceding_field"]]
-    for case in packet["case"].values():
-        quoted_case.extend(value for value in case.values() if isinstance(value, str))
     for key, row in checks.items():
-        if row["status"] == "stated":
-            quote = _quote_key(row["case_quote"])
-            if not quote or not any(f" {quote} " in f" {_quote_key(text)} " for text in quoted_case):
-                raise ValueError(f"{key}: stated condition requires an exact case quotation")
+        premise = row["premise_id"]
+        if (row["status"] == "stated" and premise not in packet["premises"]) or (
+                row["status"] != "stated" and premise is not None):
+            raise ValueError(f"{key}: choose a supplied premise only for a stated condition")
     if (proof["alternative_status"] == "none") != (proof["alternative"] is None):
         raise ValueError("use none with a null alternative, or classify the stated alternative")
     if proof["verdict"] == "supported" and (
@@ -128,9 +134,10 @@ def main():
                     f"{key}_c{i}": condition for key in packet["source_rules"]
                     for i, condition in enumerate(rules[key]["conditions"], 1)
                 }
+                packet["premises"] = case_premises(packet)
                 row["call"], proof = checked_call(
                     call, name, _synth() / "semantic-focused-proof.md",
-                    packet, proof_schema(packet["conditions"]), 1700, check_proof, row,
+                    packet, proof_schema(packet["conditions"], packet["premises"]), 1700, check_proof, row,
                 )
                 row["proof"] = proof
                 row["status"] = proof["verdict"]
