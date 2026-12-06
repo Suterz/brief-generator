@@ -5,6 +5,7 @@ import unittest
 from briefgen.contracts import save
 from briefgen.runtime import ModelResponseError
 from scripts.probe_focused_review import checked_call
+from scripts.probe_scope_review import assess
 
 
 class FocusedRetryTests(unittest.TestCase):
@@ -38,3 +39,14 @@ class FocusedRetryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checkpoint"):
             checked_call(call, "first", None, {}, {}, 500, None, {})
         self.assertEqual(seen, ["first"])
+
+    def test_uncertainty_and_contract_failure_are_distinct_from_rejection(self):
+        receipt = {"status": "complete", "response_contract": "pass",
+                   "parsed": {"status": "uncertain", "missing_premise": None, "evidence_ids": []}}
+        self.assertEqual(assess(receipt, {"s1"}), "withhold")
+        receipt["parsed"].update(status="requires_premise", missing_premise="A condition is not fixed.")
+        self.assertEqual(assess(receipt, {"s1"}), "reject")
+        receipt["parsed"].update(status="supported")
+        self.assertEqual(assess(receipt, {"s1"}), "reviewer_error")
+        receipt["parsed"].update(evidence_ids=["s2"], missing_premise=None)
+        self.assertEqual(assess(receipt, {"s1"}), "reviewer_error")

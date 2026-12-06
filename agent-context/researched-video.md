@@ -1,5 +1,17 @@
 # Researched video
 
+## 2026-12-06 — Measure the claim as written before accepting it
+
+The four-arm diagnostic completed without truncation or structured
+response failures. Native reasoning surfaced more missing dependencies,
+but the final verdict still sometimes accepted a narrower claim than
+the one submitted. Plain extraction preserved the original verdict and
+limitations; it did not correct semantic errors. Probe a compact,
+reasoning-off audit that directly records when the claim requires an
+added premise. Use source IDs and separate uncertain, content rejection
+and contract failure. Test new development controls as well as the
+frozen claims before changing the ordinary reviewer.
+
 ## 2026-12-06 — Verify references, then distinguish what a proof establishes
 
 The previous quote key erased operators, one-letter variables, and small
