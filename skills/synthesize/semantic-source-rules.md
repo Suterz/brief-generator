@@ -10,8 +10,11 @@ change the result. For an equation, keep every variable and state what each
 means. For a qualitative comparison, distinguish the quantity that causes
 the outcome from a related feature that may vary independently. Do not add
 conditions merely because they could change some unrelated result.
-Return no rule when a passage does not establish one. A witness must be a
-short contiguous quotation with no ellipsis or joined fragments.
+Include relevant general rules, equations and definitions even if the
+source does not name the particular application in the teaching question.
+Do not skip a general relationship because it fails to answer the whole
+question. A witness must be a short contiguous quotation with no ellipsis
+or joined fragments.
 
 If a contract correction is supplied, return all rules again with each
 rejected quotation copied exactly from the source.

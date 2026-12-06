@@ -8,18 +8,18 @@ from briefgen.runtime import Calls
 
 
 WITNESS = obj(id=ID, quote=TEXT)
-RULES = obj(rules=seq(obj(relation=TEXT, conditions=seq(TEXT, 0, 8), witness=WITNESS), 0, 5))
-CONDITION = obj(rule_index={"type": "integer", "minimum": 0},
-                condition_index={"type": "integer", "minimum": 0},
-                status=choices("stated", "not_fixed", "not_required"),
+RULES = obj(rules=seq(obj(relation=TEXT, conditions=seq(TEXT, 0, 6), witness=WITNESS), 1, 5))
+CONDITION = obj(status=choices("stated", "not_fixed", "not_required"),
                 case_quote={"type": "string", "maxLength": 260}, reason=TEXT)
-PROOF = obj(rule=TEXT, determinant=TEXT,
-            rule_indices=seq({"type": "integer", "minimum": 0}, 0, 3),
-            condition_checks=seq(CONDITION, 0, 18),
-            alternative={"type": ["string", "null"]},
-            alternative_status=choices("compatible", "excluded", "none"),
-            witnesses=seq(WITNESS, 0, 3),
-            verdict=choices("supported", "unsupported", "non_claim"), reason=TEXT)
+
+
+def proof_schema(conditions):
+    return obj(rule=TEXT, determinant=TEXT,
+               condition_checks=obj(**dict.fromkeys(conditions, CONDITION)),
+               alternative={"type": ["string", "null"]},
+               alternative_status=choices("compatible", "excluded", "none"),
+               witnesses=seq(WITNESS, 0, 3),
+               verdict=choices("supported", "unsupported", "non_claim"), reason=TEXT)
 
 
 def focused_packet(bundle, location, sentence_index):
@@ -51,33 +51,22 @@ def check_witnesses(packet, witnesses):
 
 def check_proof(packet, proof):
     check_witnesses(packet, proof["witnesses"])
-    rules = packet["source_rules"]
-    selected = set(proof["rule_indices"])
-    if len(selected) != len(proof["rule_indices"]) or any(rule >= len(rules) for rule in selected):
-        raise ValueError("select unique source rule indices")
-    if rules and proof["verdict"] == "supported" and not selected:
-        raise ValueError("supported inference must select a source rule")
-    covered = set()
+    checks = proof["condition_checks"]
+    if checks.keys() != packet["conditions"].keys():
+        raise ValueError("check each supplied condition exactly once")
     quoted_case = [packet["claim"], *packet["field"], *packet["preceding_field"]]
     for case in packet["case"].values():
         quoted_case.extend(value for value in case.values() if isinstance(value, str))
-    for row in proof["condition_checks"]:
-        rule, condition = row["rule_index"], row["condition_index"]
-        if rule not in selected or condition >= len(rules[rule]["conditions"]) or (rule, condition) in covered:
-            raise ValueError("condition check must identify a unique source condition")
-        covered.add((rule, condition))
+    for key, row in checks.items():
         if row["status"] == "stated":
             quote = _quote_key(row["case_quote"])
             if not quote or not any(f" {quote} " in f" {_quote_key(text)} " for text in quoted_case):
-                raise ValueError("stated condition requires an exact case quotation")
-    for rule in selected:
-        if any((rule, i) not in covered for i in range(len(rules[rule]["conditions"]))):
-            raise ValueError("check each condition of the selected source rule")
+                raise ValueError(f"{key}: stated condition requires an exact case quotation")
     if (proof["alternative_status"] == "none") != (proof["alternative"] is None):
         raise ValueError("use none with a null alternative, or classify the stated alternative")
     if proof["verdict"] == "supported" and (
             not proof["witnesses"] or proof["alternative_status"] == "compatible"
-            or any(row["status"] == "not_fixed" for row in proof["condition_checks"])):
+            or any(row["status"] == "not_fixed" for row in checks.values())):
         raise ValueError("support requires a cited rule and no compatible counterexample")
 
 
@@ -125,10 +114,23 @@ def main():
                         lambda packet, result: check_witnesses(packet, [rule["witness"] for rule in result["rules"]]),
                         row,
                     )
-                    rule_packets[key] = rule_name, extracted["rules"]
-                row["source_call"], packet["source_rules"] = rule_packets[key]
+                    rule_packets[key] = rule_name, {
+                        f"r{i}": rule for i, rule in enumerate(extracted["rules"], 1)
+                    }
+                row["source_call"], rules = rule_packets[key]
+                selection_name = f"{name}-select"
+                selection = call(selection_name, _synth() / "semantic-select-rule.md",
+                                 {"question": packet["question"], "claim": packet["claim"], "rules": rules},
+                                 obj(ids=seq(choices(*rules), 1, 2), reason=TEXT), 350)
+                row["selection_call"] = selection_name
+                packet["source_rules"] = {key: rules[key]["relation"] for key in selection["ids"]}
+                packet["conditions"] = {
+                    f"{key}_c{i}": condition for key in packet["source_rules"]
+                    for i, condition in enumerate(rules[key]["conditions"], 1)
+                }
                 row["call"], proof = checked_call(
-                    call, name, _synth() / "semantic-focused-proof.md", packet, PROOF, 1700, check_proof, row,
+                    call, name, _synth() / "semantic-focused-proof.md",
+                    packet, proof_schema(packet["conditions"]), 1700, check_proof, row,
                 )
                 row["proof"] = proof
                 row["status"] = proof["verdict"]

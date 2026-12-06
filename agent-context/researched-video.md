@@ -1,5 +1,16 @@
 # Researched video
 
+## 2026-12-06 — Bind condition checks to the selected source rules
+
+The first source-first replay returned extra condition rows on both
+worked-example variants and copied source instead of case quotations
+for a synthesis claim. Its stress evidence contained the equation in
+words, but extraction returned no rule because the passage did not
+describe the actual folding question. Retain general relationships at
+extraction, select a rule in a short independent call, and bind the
+proof schema to exactly that rule's conditions. Keep source and case
+witnesses distinct.
+
 ## 2026-12-06 — Extract source conditions before reading the claim
 
 Focused run `fbad672` returned eight valid responses but did not
