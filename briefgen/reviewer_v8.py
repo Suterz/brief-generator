@@ -163,6 +163,12 @@ def group_sections(sections, texts, fact_rows, budget=18000, max_sentences=12):
     current_cost = 0
     current_sentences = 0
     for section in sections:
+        if section["location"] == "example/result":
+            if current:
+                groups.append(current)
+            groups.append([section])
+            current, seen, current_cost, current_sentences = [], set(), 0, 0
+            continue
         evidence = set(section["origin_ids"])
         for fact_id in section["fact_ids"]:
             evidence.update(fact_rows[fact_id]["evidence_ids"])
@@ -198,11 +204,15 @@ def _evidence_index(packet, evidence_ids):
 
 
 def _group_packet(packet, group, texts):
-    fact_ids = sorted({fid for section in group for fid in section["fact_ids"]})
+    fact_ids = {fid for section in group for fid in section["fact_ids"]}
     origin_ids = sorted({oid for section in group for oid in section["origin_ids"]})
     evidence_ids = set(origin_ids)
     for fid in fact_ids:
         evidence_ids.update(packet["facts_by_id"][fid]["evidence_ids"])
+    fact_ids = sorted(fact_ids | {
+        fid for fid, fact in packet["facts_by_id"].items()
+        if fact["evidence_ids"] and set(fact["evidence_ids"]) <= evidence_ids
+    })
     # The grouping budget can split a case across calls. Show the whole case
     # so a result can be checked against what its setup actually specifies.
     content = packet["brief"]["content"]
@@ -338,6 +348,13 @@ def _review_prose(out, call, packet, group, index, label, tokens=3000, correctio
     fact_ids = group_packet["fact_ids"]
     evidence_ids = group_packet["evidence_ids"]
     total = sum(len(section["sentences"]) for section in group)
+    case_fields = {}
+    if any(section["location"] == "example/result" for section in group):
+        case_fields["case_condition"] = obj(
+            status=choices("established", "missing", "not_applicable"),
+            condition={"type": "string", "maxLength": 180},
+            case_quote={"type": "string", "maxLength": 260},
+        )
     claim = obj(
         location=choices(*[section["location"] for section in group]),
         sentence_index={"type": "integer", "minimum": 0},
@@ -350,6 +367,7 @@ def _review_prose(out, call, packet, group, index, label, tokens=3000, correctio
         verdict=choices("supported", "derived", "unsupported"),
         derivation={"type": ["string", "null"], "maxLength": 400},
         reasoning={"type": "string", "minLength": 1, "maxLength": 200},
+        **case_fields,
     )
     schema = obj(claims=seq(claim, 1, max(8, min(80, total * 3))), findings=seq(FINDING_V8, 0, 8))
     result = call(f"web-prose-{label}-{suffix}", _synth() / "semantic-review-prose-v2.md",
@@ -524,7 +542,32 @@ def check_prose(packet, brief, group, result):
                                "exact_text": texts[span]})
         if claim.get("material", False) and claim["verdict"] == "supported" and not claim["fact_ids"] and not claim["spans"]:
             errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
-                           "observation": "material claim is marked supported with no cited fact or span"})
+                           "observation": "material claim is marked supported with no cited fact or span; "
+                           "separate any factual assertion from the scope limitation, then cite the "
+                           "assertion, mark it unsupported, or mark a pure limitation non-material",
+                           "rejected_quote": claim["quote"], "exact_text": sentence})
+        if case_check := claim.get("case_condition"):
+            condition = case_check["condition"].strip()
+            quote = _quote_key(case_check["case_quote"])
+            status = case_check["status"]
+            example = brief["content"]["example"]
+            setup = [example["scenario"], example["assumptions"], sentence]
+            if status == "established" and (not condition or not quote or not any(
+                    quote in _quote_key(text) for text in setup)):
+                errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
+                               "observation": "established condition needs a name and exact case quotation",
+                               "rejected_quote": case_check["case_quote"],
+                               "exact_text": "\n".join(setup)})
+            if status == "missing":
+                if not condition or case_check["case_quote"] or claim["verdict"] != "unsupported":
+                    errors.append({"kind": "reviewer_contract", "location": f"{location}[{index}]",
+                                   "observation": "missing case condition needs a named premise, empty "
+                                   "case_quote and unsupported verdict",
+                                   "exact_text": sentence})
+                else:
+                    _add(findings, "missing_step", f"{location}[{index}]",
+                         f"The example result {claim['quote']!r} depends on an unstated condition: {condition}.",
+                         "State the condition as part of the hypothetical or qualify the result.", used)
         if claim["verdict"] == "unsupported":
             if not any(item["location"].startswith(f"{location}[{index}]") for item in findings):
                 _add(findings, "fidelity", f"{location}[{index}]",

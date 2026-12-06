@@ -379,6 +379,34 @@ class ReviewerV8Tests(unittest.TestCase):
         self.assertEqual(sent["case_context"]["example"], brief["content"]["example"])
         self.assertEqual([row["location"] for row in sent["sections"]], ["example/result"])
         self.assertEqual(sent["evidence_ids"], [])
+        groups = reviewer_v8.group_sections(reviewer_v8.sections_for(brief), packet["texts"],
+                                           packet["facts_by_id"])
+        self.assertIn(group, groups)
+
+    def test_case_condition_requires_an_exact_setup_witness(self):
+        brief, pack, request, _, _ = review_fixture()
+        brief["content"]["example"] = {
+            "scenario": "Two tanks start full.",
+            "assumptions": "Their outlet dimensions are unknown.",
+            "result": "The wider tank empties sooner.",
+            "limits": "", "steps": [], "origin": [],
+        }
+        packet = reviewer_v8.build_packet(request, pack, brief)
+        group = [row for row in reviewer_v8.sections_for(brief)
+                 if row["location"] == "example/result"]
+        claim = {"location": "example/result", "sentence_index": 0,
+                 "quote": "The wider tank empties sooner.", "fact_ids": [], "spans": [],
+                 "support_quotes": [], "verdict": "unsupported", "material": True,
+                 "case_condition": {"status": "missing", "condition": "equal outlet areas",
+                                    "case_quote": ""}}
+        result = {"claims": [claim], "findings": []}
+        findings, errors = check_prose(packet, brief, group, result)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(findings), 1)
+        self.assertIn("equal outlet areas", findings[0]["observation"])
+        claim["case_condition"].update(status="established", case_quote="Same size outlets.")
+        _, errors = check_prose(packet, brief, group, result)
+        self.assertIn("exact case quotation", errors[0]["observation"])
 
     def test_prose_split_fallback_records_the_sections(self):
         brief, pack, request, good_facts, good_prose = review_fixture()

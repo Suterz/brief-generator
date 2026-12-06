@@ -1,5 +1,16 @@
 # Researched video
 
+## 2026-12-06 — Require a case witness for a worked-example result
+
+Calibration `21ec31d` completed despite an SSH timeout. Both topic 28
+variants matched their expected verdicts. The flawed 01 result again
+borrowed a source's conditional outcome without checking the case premise,
+corrected 01 still rejected, and control 03 returned a material supported
+claim without evidence after retry. Isolate worked results and surface a
+required condition with a literal case witness, or a named missing premise.
+Keep the evidence citation check separate. Retry feedback now includes the
+exact sentence for a material claim incorrectly left without evidence.
+
 ## 2026-12-06 — Check a hypothetical result against its own setup
 
 The saved flawed-case smoke rejected for other reasons while accepting

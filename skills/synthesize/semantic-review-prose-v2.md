@@ -23,10 +23,25 @@ stylistic wording is not material. For each claim return:
 - `derivation`: a checkable derivation when the verdict is `derived`;
 - `reasoning`.
 
+For `example/result`, each claim also has `case_condition`. Start with the
+condition under which the cited rule or comparison holds. Apply the rule to
+the example only after checking that condition:
+
+- `established`: name the decisive condition and copy the exact words from
+  the scenario, assumptions or qualified claim that establish it. The
+  separate support quotation must establish the rule under that condition.
+- `missing`: name the decisive condition, leave `case_quote` empty, and mark
+  the claim `unsupported`. A similar outcome in a source does not establish
+  the example's own case.
+- `not_applicable`: leave both strings empty. Use only for claims that do
+  not infer an outcome from the setup or have no material assertion.
+
 Rules:
 
 1. Prefer the facts declared for that section in `sections[].fact_ids`, but
-   you may reuse a fact declared elsewhere in the brief. Use only evidence
+   you may reuse a fact declared elsewhere in the brief if it appears in
+   the packet. When citing a span, name the fact that authorizes it unless
+   it is one of the example's own origin spans. Use only evidence
    cited by the facts you name, and never widen a citation. If the sentence
    needs evidence that the named facts do not cite, return verdict
    `unsupported` and a finding with `kind: "missing_evidence"` naming the
