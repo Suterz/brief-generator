@@ -18,6 +18,9 @@ in `findings`. Check it against the exact cited brief.
 Choose research for missing public evidence; state the exact missing
 condition and list affected fields. Choose revise for sufficient evidence
 and incorrect or incomplete wording; list only the fields needing repair.
+If `research_frozen` is true, choose unsupported when the evidence
+needed for an essential conclusion is not in the saved pack. Remove or
+qualify unsupported optional details by selecting a targeted revision.
 Fields are JSON pointers relative to content (for example /steps/0/explanation,
 /example or /facts/1/proposition). Do not include both a parent and child.
 

@@ -174,7 +174,11 @@ def bundle_for(request, assignment, pack, brief):
 
 
 def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None,
-        source_checkpoint=None, partial_evidence=None, completed_evidence=None):
+        source_checkpoint=None, partial_evidence=None, completed_evidence=None,
+        candidate_reviewer=None, frozen_research=False):
+    if frozen_research and (previous is None or source_checkpoint is not None):
+        raise ValueError("frozen repair requires an existing bundle and no research checkpoint")
+    candidate_reviewer = candidate_reviewer or review
     ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
     inspection = {"independent_inspection": feedback} if previous and not rejection and feedback else {}
     if previous:
@@ -219,20 +223,25 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                 else:
                     review_key = digest({"brief": brief, "packet": packet})
                     if review_key not in reviewed:
-                        reviewed[review_key] = review(out, call, packet, brief, label)
+                        reviewed[review_key] = candidate_reviewer(out, call, packet, brief, label)
                     feedback = reviewed[review_key]
                     if not feedback:
                         passed = True
                         break
         intake_rejection = (rejection if attempt == 1 else None)
+        plan_packet = {**planning_packet(packet, feedback, intake_rejection, history), **inspection,
+                       "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
+                       "intake_rejection": intake_rejection}
+        if frozen_research:
+            plan_packet["research_frozen"] = True
         plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
-                     {**planning_packet(packet, feedback, intake_rejection, history), **inspection,
-                      "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
-                      "intake_rejection": intake_rejection}, repair_plan_schema(brief["content"]), 850)
+                    plan_packet, repair_plan_schema(brief["content"]), 850)
         action = plan["action"]
         history.append({"brief_sha256": digest(brief), "action": action,
                         "fields": plan["fields"], "reason": plan["reason"]})
         save(out / f"repair-route-{label}.json", {"rejected_brief_sha256": digest(brief), "findings": feedback, **plan})
+        if frozen_research and action == "research":
+            raise Stop("unresolved_evidence_gap", plan["reason"])
         if action == "clarify":
             raise Stop("caller_input_required", plan["reason"])
         if action == "unsupported":
@@ -258,8 +267,8 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
             reconsidered.add(dispute_key)
             dispute = {"bundle_sha256": digest(bundle_for(request, assignment, pack, brief)),
                        "findings": feedback, **plan}
-            feedback = review(out, call, {**packet, **inspection, "reconsideration": dispute}, brief,
-                              f"{label}-reconsidered")
+            feedback = candidate_reviewer(out, call, {**packet, **inspection, "reconsideration": dispute},
+                                          brief, f"{label}-reconsidered")
             if not feedback:
                 save(out / "reconsideration.json", dispute)
                 passed = True

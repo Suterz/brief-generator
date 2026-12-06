@@ -1,5 +1,14 @@
 # Researched video
 
+## 2026-12-06 — Reuse the existing repair loop after the qualification gate
+
+Saved-bundle qualification must keep retrieval fixed and must not fall
+back to the original reviewer after a repair. The semantic workflow now
+accepts the qualified candidate reviewer and refuses a new research
+route when running against frozen evidence. Its existing repair planner,
+field-bound patch schema, artifact receipts and three-ticket ledger still
+own the repair loop.
+
 ## 2026-12-06 — Require a case witness for a worked-example result
 
 Calibration `21ec31d` completed despite an SSH timeout. Both topic 28
