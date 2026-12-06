@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-06 — Separate native reasoning and output formatting
+
+The pinned tandem help exposes explicit reasoning on/off, separated
+DeepSeek response formatting and a reasoning budget. This advertises
+capability, not proof for the loaded weights. The diagnostic reads
+the actual server template, renders the same prompt in both modes,
+requires a parsed reasoning channel and usable final answer, then
+compares structured and unconstrained responses to identical claims.
+The production runtime invocation still defaults to reasoning off.
+
 ## 2026-12-06 — Bind condition checks to the selected source rules
 
 The first source-first replay returned extra condition rows on both

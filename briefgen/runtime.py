@@ -147,8 +147,14 @@ class Calls:
         self.endpoint = None
 
     @contextmanager
-    def tandem(self, root):
-        flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "off"]
+    def tandem(self, root, *, reasoning="off", reasoning_format=None, reasoning_budget=None):
+        if reasoning not in {"off", "on"}:
+            raise ValueError("expected explicit reasoning mode")
+        flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", reasoning]
+        if reasoning_format is not None:
+            flags.extend(("--reasoning-format", reasoning_format))
+        if reasoning_budget is not None:
+            flags.extend(("--reasoning-budget", str(reasoning_budget)))
         context = tandem_context()
         environment = {**os.environ, "LLAMA_MOE_SHARE_TUNE": "0", "LLAMA_MOE_ARENA_RESERVE_MIB": "8192",
                        "LD_LIBRARY_PATH": os.pathsep.join((str(self.runtime.parent),
