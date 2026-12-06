@@ -1,5 +1,6 @@
-Propose a normal alternative for the target result. Find an input that can
-change the result under the cited rule without changing the comparison's
-stated scope. Give the changed input and a concrete alternate outcome.
-The proposal is hypothetical, not evidence and not a verdict. Return null
-if no credible alternative is available.
+First construct a normal case in which the cited rule gives the target
+result. Then construct a case that preserves the same explicitly fixed
+values, objects and operation but changes a different, still-free input.
+Show the concrete outcome in each case, and name what changed. The
+two cases are hypothetical, not evidence and not a verdict. Return null
+if you cannot find a credible comparison with genuinely different outcomes.

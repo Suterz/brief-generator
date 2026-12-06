@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from briefgen.reviewer_scoped import row_contract
+from briefgen.reviewer_scoped import LAW, formal_call, row_contract
 from briefgen.reviewer_v8 import review_bundle
 from test_reviewer_v8 import review_fixture
 
@@ -34,3 +34,25 @@ class ScopedReviewerTests(unittest.TestCase):
         self.assertIsNone(row_contract(item, assessment, texts))
         assessment.update(status="supported", evidence_ids=["s2"], gap_ids=[])
         self.assertIn("authorized", row_contract(item, assessment, texts))
+
+    def test_scope_limit_does_not_require_a_source_asserting_its_absence(self):
+        item = {"allowed": ["s1"]}
+        assessment = {"status": "source_limit", "evidence_ids": [], "gap_ids": [], "challenge": "none"}
+        self.assertIsNone(row_contract(item, assessment, {"s1": "A record."}))
+        assessment["challenge"] = "dependency"
+        self.assertIn("cannot carry", row_contract(item, assessment, {"s1": "A record."}))
+
+    def test_prose_in_arithmetic_slot_earns_one_targeted_retry(self):
+        calls = []
+        law = {"expression": "x * y", "source_id": "s1",
+               "variables": [{"name": "x", "meaning": "rate"}, {"name": "y", "meaning": "time"}]}
+
+        def call(name, skill, packet, schema, tokens):
+            calls.append(name)
+            if name.endswith("-contract"):
+                self.assertIn("Only arithmetic", packet["contract_correction"]["error"])
+                return {"law": {**law, "assumptions": []}}
+            return {"law": {**law, "assumptions": [{"left": "x", "operator": "=", "right": "an hourly rate"}]}}
+
+        self.assertEqual(formal_call(call, "law", None, {}, "law", LAW, "expression")["assumptions"], [])
+        self.assertEqual(calls, ["law", "law-contract"])

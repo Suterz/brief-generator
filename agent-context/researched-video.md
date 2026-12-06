@@ -1,5 +1,16 @@
 # Researched video
 
+## 2026-12-06 — Repair scope contracts in the live bundle candidate
+
+`ed621e2` matched seven development decisions but only one of seven
+frozen bundle verdicts. It treated explicit source limits as factual
+claims needing a quotation, put prose definitions in arithmetic slots,
+and could only challenge a numeric mapping after a witness was found.
+Distinguish source limits, checked earlier facts and direct source
+units. Retry a malformed arithmetic transcription and check the mapping
+even when there is no witness, since an unstated fixed input can hide it.
+Worked-result checks require matched objects and operations.
+
 ## 2026-12-06 — Exercise the scoped candidate through bundle review
 
 The counterexample split confirms the flawed timbre alternative, and the

@@ -3,3 +3,6 @@ Give separate judgments: whether the outcome obeys the rule, whether the
 alternative is inside the target's own scope, and whether the alternative
 outcome conflicts with what the target predicts. A result that changes
 in the direction the target itself predicts is not a counterexample.
+Do not switch the evaluator, definition, or stipulated operation in the
+comparison. A different implementation that performs a different operation
+does not defeat the stated scientific relation.
