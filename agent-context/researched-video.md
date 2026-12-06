@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-06 — Test omitted conditions with independent possible cases
+
+The scope probe passed the seven generic development controls, but
+it still accepted two known flawed inferences and falsely withheld one
+direct-inference control. The misses modeled an eligible source rule
+and silently assumed its case-specific antecedent. Test two independent
+roles: propose ordinary cases with distinct outcomes under the same
+stipulations, then judge whether the changed case really is admissible
+and defeats the exact claim. Neither role sees an expected verdict.
+
 ## 2026-12-06 — Measure the claim as written before accepting it
 
 The four-arm diagnostic completed without truncation or structured
