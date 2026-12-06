@@ -9,7 +9,7 @@ import subprocess
 import time
 
 from briefgen.contracts import TEXT, canonical, choices, digest, obj, read, save, seq, validate
-from briefgen.runtime import Calls, completion, generation_schema, request
+from briefgen.runtime import Calls, completion, generation_schema, process_identity, request
 from scripts.probe_focused_review import focused_packet
 
 
@@ -186,8 +186,18 @@ def main():
                        "bundle_sha256": digest(bundle)}
     save(args.out / "evaluation-key.json", key)
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
-    for profile in ("off", "on"):
-        arm_run(args.out / profile, args.root, lease, [] if args.native_smoke_only else cases, profile)
+    selected = [] if args.native_smoke_only else cases
+    arm_run(args.out / "off", args.root, lease, selected, "off")
+    native = args.out / "on"
+    try:
+        arm_run(native, args.root, lease, selected, "on")
+    except (RuntimeError, OSError, ValueError) as error:
+        owner_file = args.root / "runtime/tandem/gpu-runtime-owner.json"
+        if owner_file.exists():
+            owner = read(owner_file)
+            if process_identity(owner["pid"]) == owner["process_identity"]:
+                raise
+        save(native / "native-runtime-error.json", {"error": str(error)})
     if not args.native_smoke_only:
         extract(args.out, args.root, lease)
 
