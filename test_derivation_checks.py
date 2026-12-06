@@ -1,6 +1,6 @@
 import unittest
 
-from briefgen.arithmetic import check_counterexample
+from briefgen.arithmetic import check_counterexample, check_invariance_pair
 from briefgen.reviewer_v8 import _derivation_check
 
 
@@ -26,3 +26,16 @@ class DerivationVerificationTests(unittest.TestCase):
                          "satisfies_claim")
         with self.assertRaises(ValueError):
             check_counterexample({**claim, "left": "round(x)"}, {"x": 2, "y": 1}, [assumption])
+
+    def test_invariance_requires_equal_predictors_not_just_different_outcomes(self):
+        first = {"rate": 3, "time": 2}
+        same_predictor = {"rate": 3, "time": 5}
+        changed_predictor = {"rate": 4, "time": 2}
+        rule = "rate * time"
+        self.assertEqual(check_invariance_pair(rule, "rate", first, changed_predictor), "predictor_changed")
+        self.assertEqual(check_invariance_pair(rule, "rate", first, same_predictor), "verified_counterexample")
+        self.assertEqual(check_invariance_pair(rule, "rate", first, same_predictor, fixed=["time"]),
+                         "changed_fixed_input")
+        condition = {"left": "time", "operator": "<=", "right": "3"}
+        self.assertEqual(check_invariance_pair(rule, "rate", first, same_predictor, assumptions=[condition]),
+                         "outside_assumptions")

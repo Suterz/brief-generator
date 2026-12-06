@@ -56,18 +56,39 @@ COMPARISONS = {"=": operator.eq, "!=": operator.ne, "<": operator.lt,
                "<=": operator.le, ">": operator.gt, ">=": operator.ge}
 
 
+def _holds(comparison, bindings):
+    left = calculate(comparison["left"], allow_powers=True, bindings=bindings)
+    right = calculate(comparison["right"], allow_powers=True, bindings=bindings)
+    if comparison["operator"] not in COMPARISONS:
+        raise ValueError("unsupported comparison operator")
+    return COMPARISONS[comparison["operator"]](left, right)
+
+
 def check_counterexample(claim, bindings, assumptions):
     """Check a numerical witness under stated comparisons, not a universal claim."""
-    def holds(comparison):
-        left = calculate(comparison["left"], allow_powers=True, bindings=bindings)
-        right = calculate(comparison["right"], allow_powers=True, bindings=bindings)
-        if comparison["operator"] not in COMPARISONS:
-            raise ValueError("unsupported comparison operator")
-        return COMPARISONS[comparison["operator"]](left, right)
-
-    if not all(holds(assumption) for assumption in assumptions):
+    if not all(_holds(assumption, bindings) for assumption in assumptions):
         return "outside_assumptions"
-    return "satisfies_claim" if holds(claim) else "verified_counterexample"
+    return "satisfies_claim" if _holds(claim, bindings) else "verified_counterexample"
+
+
+def check_invariance_pair(source, predictor, first, second, *, assumptions=(), fixed=()):
+    """Look for a changed result while the claimed predictor is held constant.
+
+    This checks the given formalization and points. It does not establish
+    that the expressions or assumptions correctly represent source prose.
+    """
+    assumptions = tuple(assumptions)
+    if not all(_holds(condition, values) for values in (first, second) for condition in assumptions):
+        return "outside_assumptions"
+    if any(calculate(name, bindings=first) != calculate(name, bindings=second) for name in fixed):
+        return "changed_fixed_input"
+    if (calculate(predictor, allow_powers=True, bindings=first)
+            != calculate(predictor, allow_powers=True, bindings=second)):
+        return "predictor_changed"
+    if (calculate(source, allow_powers=True, bindings=first)
+            != calculate(source, allow_powers=True, bindings=second)):
+        return "verified_counterexample"
+    return "same_outcome"
 
 
 def check_rounded_power(expression, reported):
