@@ -17,6 +17,13 @@ from urllib.request import ProxyHandler, Request, build_opener
 from .contracts import canonical, digest, read, save, validate
 
 
+class ModelResponseError(ValueError):
+    """The saved completion could not be parsed or did not satisfy its schema."""
+    def __init__(self, message, raw_path):
+        super().__init__(message)
+        self.raw_path = raw_path
+
+
 def sha(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -212,6 +219,9 @@ class Calls:
         choice = read(raw_path)["choices"][0]
         if choice.get("finish_reason") == "length":
             raise ValueError(f"{name}: local model exhausted its token budget")
-        result = validate(schema, json.loads(choice["message"]["content"]))
+        try:
+            result = validate(schema, json.loads(choice["message"]["content"]))
+        except (ValueError, TypeError, KeyError) as error:
+            raise ModelResponseError(f"{name}: invalid structured response: {error}", raw_path) from error
         save(path, {"call": meta, "output": result, "wall_seconds": round(time.monotonic()-started, 3)})
         return result

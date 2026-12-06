@@ -4,7 +4,7 @@ from pathlib import Path
 
 from briefgen.contracts import ID, TEXT, choices, digest, obj, read, save, seq
 from briefgen.reviewer_v8 import _group_packet, _quote_key, _synth, build_packet, sections_for
-from briefgen.runtime import Calls
+from briefgen.runtime import Calls, ModelResponseError
 
 
 WITNESS = obj(id=ID, quote=TEXT)
@@ -77,13 +77,23 @@ def check_proof(packet, proof):
 
 
 def checked_call(call, name, skill, packet, schema, tokens, check, receipt):
-    response = call(name, skill, packet, schema, tokens)
+    correction = None
     try:
-        check(packet, response)
-    except ValueError as error:
+        response = call(name, skill, packet, schema, tokens)
+    except ModelResponseError as error:
+        message = read(error.raw_path)["choices"][0].get("message", {})
+        correction = {"error": str(error), "previous_response": message.get("content"),
+                      "raw_response": error.raw_path.name}
+    else:
+        try:
+            check(packet, response)
+        except ValueError as error:
+            correction = {"error": str(error), "previous_response": response}
+    if correction:
         retry_name = f"{name}-contract"
-        receipt.setdefault("contract_retries", []).append({"call": retry_name, "error": str(error)})
-        corrected = {**packet, "contract_correction": {"error": str(error), "previous_response": response}}
+        receipt.setdefault("contract_retries", []).append(
+            {"call": retry_name, **{key: val for key, val in correction.items() if key != "previous_response"}})
+        corrected = {**packet, "contract_correction": correction}
         response = call(retry_name, skill, corrected, schema, tokens)
         check(packet, response)
         name = retry_name
