@@ -1,5 +1,17 @@
 # Researched video
 
+## 2026-12-06 — Exercise the scoped candidate through bundle review
+
+The counterexample split confirms the flawed timbre alternative, and the
+bounded exact search detects the simplified stress claim when the source
+law and candidate are transcribed correctly. The longer claim still
+received a mapping that added a fixed variable. The opt-in `scoped` profile
+uses the existing bundle-review and repair entry points, audits by stable
+source IDs, requires separate premise and effect judgments on worked
+results, and rechecks actual prose applicability before using a numerical
+witness. Uncertainty withholds. Score ordinary frozen bundles and the
+development controls before any final evaluation; the default is unchanged.
+
 ## 2026-12-06 — Test omitted conditions with independent possible cases
 
 The scope probe passed the seven generic development controls, but

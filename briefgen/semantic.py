@@ -178,7 +178,21 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
         candidate_reviewer=None, frozen_research=False):
     if frozen_research and (previous is None or source_checkpoint is not None):
         raise ValueError("frozen repair requires an existing bundle and no research checkpoint")
-    candidate_reviewer = candidate_reviewer or review
+    if candidate_reviewer is None:
+        profile = os.getenv("BRIEFGEN_REVIEW_PROFILE")
+        if profile in (None, ""):
+            candidate_reviewer = review
+        else:
+            from .reviewer_v8 import review_bundle
+
+            def candidate_reviewer(run_out, run_call, packet, candidate, label):
+                if "reconsideration" in packet:
+                    raise Stop("reviewer_dispute", "Owner disputed the rejection; the receipts are preserved.")
+                result = review_bundle(run_out, run_call, request, assignment, pack, candidate,
+                                       label, profile=profile)
+                if result["decision"] not in {"accept", "reject"}:
+                    raise Stop(result["decision"], "The brief review could not establish a content verdict.")
+                return result["findings"]
     ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
     inspection = {"independent_inspection": feedback} if previous and not rejection and feedback else {}
     if previous:

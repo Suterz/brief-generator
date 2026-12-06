@@ -6,6 +6,7 @@ structured output, and checkable arithmetic.
 """
 from fractions import Fraction
 import hashlib
+import os
 import re
 from pathlib import Path
 
@@ -609,8 +610,14 @@ def _resolved_witnesses(texts, assessments):
                        "quote": texts[span][start:end]}
 
 
-def review_bundle(out, call, request, assignment, pack, brief, label, budget=18000):
+def review_bundle(out, call, request, assignment, pack, brief, label, budget=18000, *, profile=None):
     """Run the v8 fact and prose audits. Returns a durable review record."""
+    profile = profile or os.getenv("BRIEFGEN_REVIEW_PROFILE", "v8")
+    if profile == "scoped":
+        from .reviewer_scoped import review_scoped
+        return review_scoped(out, call, request, pack, brief, label)
+    if profile != "v8":
+        raise ValueError(f"unknown reviewer profile: {profile}")
     packet = build_packet(request, pack, brief)
 
     facts_result = _review_facts(out, call, packet, brief, label)

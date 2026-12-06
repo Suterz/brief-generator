@@ -17,6 +17,7 @@ def main():
     parser.add_argument("--tandem-root", type=Path, required=True)
     parser.add_argument("--only", default="")
     parser.add_argument("--budget", type=int, default=18000)
+    parser.add_argument("--profile", choices=("v8", "scoped"), default="v8")
     args = parser.parse_args()
 
     cases = read(args.cases)
@@ -29,7 +30,7 @@ def main():
 
     with Calls.for_tandem(out, args.tandem_root, lease).tandem(args.tandem_root) as call:
         config = {"model": call.identity, "cases": str(args.cases), "cases_sha256": digest(cases),
-                  "root": str(args.root), "budget": args.budget}
+                  "root": str(args.root), "budget": args.budget, "review_profile": args.profile}
         config_path = out / "config.json"
         if config_path.exists() and read(config_path) != config:
             raise ValueError("gate configuration changed; use a fresh run directory")
@@ -55,7 +56,7 @@ def main():
                                     mechanical_only=True)
                         record = review_bundle(out, call, bundle["request"], bundle["assignment"],
                                                bundle["evidence"], bundle["brief"], label,
-                                               budget=args.budget)
+                                                budget=args.budget, profile=args.profile)
                     except Exception as error:  # preserve the failure instead of losing the case
                         record = {"status": "reviewer_error", "decision": "reviewer_error",
                                   "findings": [], "errors": [{"kind": "harness_error",
