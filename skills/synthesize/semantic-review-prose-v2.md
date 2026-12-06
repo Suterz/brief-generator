@@ -34,7 +34,11 @@ Rules:
 2. A quotation that merely repeats the same words does not establish the
    claim. Check the logical link from premises to conclusion, including
    quantities, units, variables, assumptions, conditions, scope and
-   attribution.
+   attribution. Before finding a gap, check all eligible cited spans.
+   A premise and its consequence may be established by different spans.
+   Follow the statement's scope: "can ... even when X" makes a possibility
+   claim under a condition. Use a cited warrant for the conclusion under X;
+   require evidence that X occurred only when the brief says it occurred.
 3. If a quantity can change, a rule that includes it does not justify
    dropping it or assuming it stays fixed. Check that the same object,
    baseline and conditions are preserved.
@@ -75,6 +79,9 @@ Rules:
    missing quantity or condition and the inference it affects. A source
    about a similar case does not establish the result unless the decisive
    conditions of that case also hold in the example being reviewed.
+   Conversely, if the hypothetical setup explicitly supplies the condition
+   and an eligible span establishes the relationship under that condition,
+   use both. Do not demand that the same source reproduce the entire example.
 6. A derived claim must show the actual calculation or inference. A numerical
    derivation must be checkable; merely saying that a derivation exists is
    not enough. A fact may carry `uncovered_terms`; use it as a prompt to check
