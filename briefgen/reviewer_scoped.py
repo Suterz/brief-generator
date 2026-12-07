@@ -37,17 +37,21 @@ def alternatives(call, prefix, skill, row, evidence, setup, previous=None):
     if admitted["status"] == "excluded":
         return "alternative_excluded", {**proposal, "admission": admitted}
     effect = call(f"{prefix}-effect", skill("effect"),
-                  {"target": row["text"], "evidence": evidence, **changed_case},
-                  obj(rule=choices("obeys", "violates", "uncertain"),
-                      scope=choices("within", "outside", "uncertain"), reason=TEXT), 600)
+                  {"evidence": evidence, **changed_case},
+                  obj(rule=choices("obeys", "violates", "uncertain"), reason=TEXT), 600)
     detail = {**proposal, "admission": admitted, "effect": effect}
-    if effect["rule"] == "violates" or effect["scope"] == "outside":
+    if effect["rule"] == "violates":
+        return "no_counterexample", detail
+    scope = call(f"{prefix}-case-scope", skill("case-scope"), {"target": row["text"], **changed_case},
+                 obj(scope=choices("within", "outside", "uncertain"), reason=TEXT), 500)
+    detail["case_scope"] = scope
+    if scope["scope"] == "outside":
         return "no_counterexample", detail
     comparison = call(f"{prefix}-outcome", skill("outcome-comparison"),
                       {"target": row["text"], "hypothetical_result": alternative["case"]},
                       obj(outcome=choices("conflicts", "agrees", "uncertain"), reason=TEXT), 450)
     detail["outcome_comparison"] = comparison
-    result = (admitted["status"], effect["rule"], effect["scope"], comparison["outcome"])
+    result = (admitted["status"], effect["rule"], scope["scope"], comparison["outcome"])
     if comparison["outcome"] == "agrees":
         if previous is None:
             status, retry = alternatives(call, f"{prefix}-contrast", skill, row, evidence, setup, detail)
@@ -183,10 +187,11 @@ def review_scoped(out, call, request, pack, brief, label):
     facts = {fact["id"]: fact for fact in content["facts"]}
     texts = _span_texts(pack)
     findings, errors, challenges, uncertain = [], [], [], []
-    fact_records, prose_records, verified_facts = {}, [], {}
+    fact_records, prose_records, verified_facts, calculation_operands = {}, [], {}, {}
     names = ("audit", "source-law", "predictor", "explicit-fixed", "mapping-check", "direct-inference",
              "counterexample-finding",
-             "alternative", "admission", "effect", "outcome-comparison", "source-fidelity", "target-fidelity")
+             "alternative", "admission", "effect", "case-scope", "outcome-comparison",
+             "source-fidelity", "target-fidelity")
 
     def skill(name):
         return _synth() / f"scoped-{name}.md"
@@ -216,7 +221,8 @@ def review_scoped(out, call, request, pack, brief, label):
                  key, result["reason"], "Supply the missing support or qualify the claim.", result["gap_ids"])
         if status != "supported":
             return
-        evidence = {ref: texts[ref] for ref in item["allowed"] if ref not in verified_facts}
+        evidence = {ref: texts[ref] for ref in item["allowed"]
+                    if ref not in verified_facts and ref not in calculation_operands}
         if result["challenge"] == "dependency" or "proportional" in item["text"].lower():
             outcome, trace = dependencies(call, prefix, skill, item, evidence, setup if worked else {})
         elif worked:
@@ -247,6 +253,7 @@ def review_scoped(out, call, request, pack, brief, label):
             expression, result = derivation["expression"], derivation["result"]
             check_equation(expression, result, allow_powers=True)
             verified_calculations.append(derivation["id"])
+            calculation_operands[derivation["id"]] = set(derivation["operands"])
             texts[derivation["id"]] = f"{expression}; verified result: {result}"
         context["verified_calculations"] = verified_calculations
         fact_rows = [row(f"facts/{key}", val["proposition"], val["evidence_ids"]) for key, val in facts.items()]
@@ -272,6 +279,8 @@ def review_scoped(out, call, request, pack, brief, label):
             allowed = set(section["origin_ids"]) | verified_facts.keys()
             for key in section["fact_ids"]:
                 allowed.update(facts[key]["evidence_ids"])
+            allowed.update(ref for ref, operands in calculation_operands.items()
+                           if operands and operands <= allowed)
             loc = section["location"]
             worked = loc.startswith("example/")
             items = [row(f"{loc}[{i}]", sentence, allowed) for i, sentence in enumerate(section["sentences"])]
@@ -289,7 +298,9 @@ def review_scoped(out, call, request, pack, brief, label):
     decision = ("reviewer_error" if errors else "reject" if findings else "withhold" if uncertain else "accept")
     witnesses = [
         {"location": loc, "span": key, "start": 0, "end": len(texts[key]), "quote": texts[key],
-         **({"role": "verified_fact", "evidence_ids": verified_facts[key]} if key in verified_facts else {})}
+         **({"role": "verified_fact", "evidence_ids": verified_facts[key]} if key in verified_facts else {}),
+         **({"role": "verified_calculation", "evidence_ids": sorted(calculation_operands[key])}
+            if key in calculation_operands else {})}
         for group in [fact_records, *(record["result"] for record in prose_records)]
         for loc, result in group.items() for key in result["evidence_ids"]
     ]

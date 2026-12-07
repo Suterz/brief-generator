@@ -9,6 +9,38 @@ from test_reviewer_v8 import review_fixture
 
 
 class ScopedReviewerTests(unittest.TestCase):
+    def test_verified_calculation_is_available_only_with_authorized_operands(self):
+        brief, pack, request, _, _ = review_fixture()
+        pack["passages"].append({"id": "d2", "quote": "An unrelated observation."})
+        brief["content"]["derivations"] = [
+            {"id": "calc-1", "expression": "3 * 8", "result": "24", "operands": ["d1"]},
+            {"id": "calc-2", "expression": "4 * 8", "result": "32", "operands": ["d2"]},
+        ]
+        brief["content"]["conclusion"]["explanation"] = "The result is 24."
+
+        class Call:
+            identity = {"model": "test"}
+
+            def __call__(self, name, skill, packet, schema, tokens):
+                assessments = {}
+                for item in packet["items"]:
+                    ref = "d1"
+                    if item["id"].startswith("conclusion["):
+                        self_test.assertIn("calc-1", item["allowed"])
+                        self_test.assertNotIn("calc-2", item["allowed"])
+                        ref = "calc-1"
+                    assessments[item["id"]] = {"status": "supported", "evidence_ids": [ref],
+                                               "gap_ids": [], "challenge": "none", "reason": "Test."}
+                return assessments
+
+        self_test = self
+        with TemporaryDirectory() as folder:
+            receipt = review_bundle(Path(folder), Call(), request, {}, pack, brief, "test", profile="scoped")
+        self.assertEqual(receipt["decision"], "accept")
+        witness = next(row for row in receipt["resolved_witnesses"] if row["span"] == "calc-1")
+        self.assertEqual(witness["role"], "verified_calculation")
+        self.assertEqual(witness["evidence_ids"], ["d1"])
+
     def test_normal_entry_point_resolves_ids_and_withholds_uncertainty(self):
         brief, pack, request, _, _ = review_fixture()
 
@@ -79,10 +111,14 @@ class ScopedReviewerTests(unittest.TestCase):
             self.assertNotIn("matching_case", packet)
             if name == "case-admission":
                 return {"status": "admitted", "reason": "Duration is not fixed."}
+            if name == "case-case-scope":
+                self.assertNotIn("evidence", packet)
+                return {"scope": "within", "reason": "Same mechanism and scope."}
             if name == "case-outcome":
                 self.assertEqual(set(packet), {"target", "hypothetical_result"})
                 return {"outcome": "conflicts", "reason": "Different total."}
-            return {"rule": "obeys", "scope": "within", "reason": "Same mechanism and scope."}
+            self.assertNotIn("target", packet)
+            return {"rule": "obeys", "reason": "Same governing law."}
 
         verdict, _ = alternatives(call, "case", lambda name: name, {"text": "The totals match."}, {}, {})
         self.assertEqual(verdict, "counterexample")
