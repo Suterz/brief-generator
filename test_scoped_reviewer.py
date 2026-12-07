@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from briefgen.reviewer_scoped import LAW, alternatives, explicit_fixed, formal_call, row_contract
+from briefgen.reviewer_scoped import LAW, alternatives, dependencies, explicit_fixed, formal_call, row_contract
 from briefgen.reviewer_v8 import review_bundle
 from briefgen.runtime import ModelOutputLimit
 from test_reviewer_v8 import review_fixture
@@ -84,3 +84,21 @@ class ScopedReviewerTests(unittest.TestCase):
         verdict, _ = alternatives(call, "case", lambda name: name, {"text": "The totals match."}, {}, {})
         self.assertEqual(verdict, "counterexample")
         self.assertGreater(checks[1][1], checks[0][1])
+
+    def test_faithful_mapping_can_transcribe_a_wrong_claim(self):
+        outputs = {
+            "test-law": {"law": {"expression": "rate * time", "source_id": "s1",
+                                 "variables": [{"name": "rate"}, {"name": "time"}], "assumptions": []}},
+            "test-explicit-fixed": {"fixed": []},
+            "test-predictor": {"predictor": {"predictor": "rate", "relation": "determined_by", "assumptions": []}},
+            "test-mapping": {"source_fidelity": "faithful", "target_fidelity": "faithful",
+                             "case_admissibility": "admissible", "reason": "Time affects the total."},
+        }
+
+        def call(name, skill, packet, schema, tokens):
+            return outputs[name]
+
+        verdict, trace = dependencies(call, "test", lambda name: name, {"text": "Rate determines the total."},
+                                      {"s1": "Total equals rate times time."}, {})
+        self.assertEqual(verdict, "counterexample")
+        self.assertNotEqual(*trace["witness"]["source_values"])

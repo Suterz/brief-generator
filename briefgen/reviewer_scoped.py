@@ -20,8 +20,10 @@ ALTERNATIVE = obj(alternative={"anyOf": [
 ]})
 
 
-def alternatives(call, prefix, skill, row, evidence, setup):
+def alternatives(call, prefix, skill, row, evidence, setup, previous=None):
     packet = {"target": row["text"], "evidence": evidence, "setup": setup}
+    if previous is not None:
+        packet["previous_agreeing_case"] = previous
     try:
         proposal = call(f"{prefix}-alternative", skill("alternative"), packet, ALTERNATIVE, 950)
     except ModelOutputLimit:
@@ -41,10 +43,16 @@ def alternatives(call, prefix, skill, row, evidence, setup):
                       outcome=choices("conflicts", "agrees", "uncertain"), reason=TEXT), 600)
     result = (admitted["status"], effect["rule"], effect["scope"], effect["outcome"])
     detail = {**proposal, "admission": admitted, "effect": effect}
+    if effect["rule"] == "violates" or effect["scope"] == "outside":
+        return "no_counterexample", detail
+    if effect["outcome"] == "agrees":
+        if previous is None:
+            status, retry = alternatives(call, f"{prefix}-contrast", skill, row, evidence, setup, detail)
+            return status, {**(retry or {}), "first_candidate": detail}
+        return "no_counterexample", detail
     if "uncertain" in result:
         return "uncertain", detail
-    return ("counterexample" if result == ("admitted", "obeys", "within", "conflicts")
-            else "no_counterexample"), detail
+    return "counterexample", detail
 
 
 def formal_call(call, name, skill, packet, key, shape, expression):
@@ -89,12 +97,18 @@ def dependencies(call, prefix, skill, row, evidence, setup):
         detail["witness"] = witness
         attested = call(f"{prefix}-mapping{suffix}", skill("mapping-check"),
                        {"target": row["text"], "setup": setup, "evidence": evidence, **detail},
-                       obj(status=choices("applies", "does_not_apply", "uncertain"), reason=TEXT), 700)
+                       obj(source_fidelity=choices("faithful", "unfaithful", "uncertain"),
+                           target_fidelity=choices("faithful", "unfaithful", "uncertain"),
+                           case_admissibility=choices("admissible", "inadmissible", "uncertain", "not_applicable"),
+                           reason=TEXT), 700)
         detail["mapping_check"] = attested
-        if attested["status"] == "applies":
-            return ("counterexample" if witness else "no_witness_in_grid"), detail
-        if attested["status"] == "uncertain":
+        if attested["source_fidelity"] != "faithful" or attested["target_fidelity"] == "uncertain":
             return "uncertain", detail
+        if attested["target_fidelity"] == "faithful":
+            if not witness:
+                return "no_witness_in_grid", detail
+            return ("counterexample" if attested["case_admissibility"] == "admissible"
+                    else "uncertain"), detail
         packet = {**packet, "rejected_mapping": target, "scope_objection": attested["reason"]}
     return "uncertain", detail
 
@@ -160,7 +174,8 @@ def review_scoped(out, call, request, pack, brief, label):
     texts = _span_texts(pack)
     findings, errors, challenges, uncertain = [], [], [], []
     fact_records, prose_records, verified_facts = {}, [], {}
-    names = ("audit", "source-law", "predictor", "explicit-fixed", "mapping-check",
+    names = ("audit", "source-law", "predictor", "explicit-fixed", "mapping-check", "direct-inference",
+             "counterexample-finding",
              "alternative", "admission", "effect")
 
     def skill(name):
@@ -169,9 +184,21 @@ def review_scoped(out, call, request, pack, brief, label):
     def row(key, text, allowed):
         return {"id": key, "text": text, "allowed": sorted(set(allowed) & texts.keys())}
 
-    def consider(item, result, *, worked=False):
+    def consider(item, result, *, worked=False, field=()):
         key = item["id"]
         status = result["status"]
+        prefix = f"scoped-{label}-{slug(key)}"
+        if field and status == "requires_premise" and not result["gap_ids"] and item["allowed"]:
+            inference = call(f"{prefix}-direct", skill("direct-inference"),
+                             {"target": item["text"], "setup": setup if worked else {},
+                              "evidence": {ref: texts[ref] for ref in item["allowed"]}},
+                             obj(status=choices("supported", "requires_premise", "uncertain"),
+                                 reason=TEXT, evidence_ids=seq(choices(*item["allowed"]), 0, 4)), 700)
+            candidate = {**result, **inference}
+            if error := row_contract(item, candidate, texts):
+                raise ValueError(f"{key}: {error}")
+            challenges.append({"location": key, "status": "direct_inference_review", "trace": inference})
+            result, status = candidate, candidate["status"]
         if status == "uncertain":
             uncertain.append(key)
         elif status in {"requires_premise", "contradicted"}:
@@ -180,7 +207,6 @@ def review_scoped(out, call, request, pack, brief, label):
         if status != "supported":
             return
         evidence = {ref: texts[ref] for ref in item["allowed"] if ref not in verified_facts}
-        prefix = f"scoped-{label}-{slug(key)}"
         if result["challenge"] == "dependency" or "proportional" in item["text"].lower():
             outcome, trace = dependencies(call, prefix, skill, item, evidence, setup if worked else {})
         elif worked:
@@ -189,9 +215,13 @@ def review_scoped(out, call, request, pack, brief, label):
             return
         challenges.append({"location": key, "status": outcome, "trace": trace})
         if outcome == "counterexample":
-            explanation = trace.get("mapping_check", trace.get("effect", {})).get("reason", "")
-            _add(findings, "missing_step", key, explanation,
-                 "State the needed condition or revise the conclusion.", result["evidence_ids"])
+            report = call(f"{prefix}-finding", skill("counterexample-finding"),
+                          {"target": item["text"], "candidate_field": field,
+                           "witness": {key: value for key, value in trace.items()
+                                       if key != "first_candidate"}, "evidence": evidence},
+                          obj(observation=TEXT, correction=TEXT), 650)
+            _add(findings, "missing_step", key, report["observation"],
+                 report["correction"], result["evidence_ids"])
         elif outcome == "uncertain" or (outcome == "not_formalized" and "proportional" in item["text"].lower()):
             uncertain.append(key)
 
@@ -241,7 +271,8 @@ def review_scoped(out, call, request, pack, brief, label):
                                      context, setup if worked else {})
                 prose_records.append({"sections": [loc], "result": result})
                 for item in group:
-                    consider(item, result[item["id"]], worked=loc == "example/result")
+                    consider(item, result[item["id"]], worked=loc == "example/result",
+                             field=section["sentences"])
     except (ValueError, RuntimeError, OSError, ArithmeticError) as error:
         errors.append({"kind": "reviewer_error", "observation": str(error), "location": label})
 
