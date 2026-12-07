@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-07 — Blind each check to the competing interpretation
+
+`50e1d01` accepted all four frozen positive controls but withheld two
+flawed cases. The effect judgment compared the alternative to the source
+trend instead of the literal predicted outcome. A shared mapping call
+marked the correct source equation unfaithful because the separately
+transcribed predictor omitted a variable. Separate literal-outcome,
+source-fidelity, target-fidelity and admissibility calls so each receives
+only the inputs it is asked to judge.
+
 ## 2026-12-07 — Ground claimed fixed inputs before formalization
 
 `c2289fa` matched six frozen verdicts. Two issues prevented a pass:

@@ -79,7 +79,10 @@ class ScopedReviewerTests(unittest.TestCase):
             self.assertNotIn("matching_case", packet)
             if name == "case-admission":
                 return {"status": "admitted", "reason": "Duration is not fixed."}
-            return {"rule": "obeys", "scope": "within", "outcome": "conflicts", "reason": "Different total."}
+            if name == "case-outcome":
+                self.assertEqual(set(packet), {"target", "hypothetical_result"})
+                return {"outcome": "conflicts", "reason": "Different total."}
+            return {"rule": "obeys", "scope": "within", "reason": "Same mechanism and scope."}
 
         verdict, _ = alternatives(call, "case", lambda name: name, {"text": "The totals match."}, {}, {})
         self.assertEqual(verdict, "counterexample")
@@ -91,11 +94,17 @@ class ScopedReviewerTests(unittest.TestCase):
                                  "variables": [{"name": "rate"}, {"name": "time"}], "assumptions": []}},
             "test-explicit-fixed": {"fixed": []},
             "test-predictor": {"predictor": {"predictor": "rate", "relation": "determined_by", "assumptions": []}},
-            "test-mapping": {"source_fidelity": "faithful", "target_fidelity": "faithful",
-                             "case_admissibility": "admissible", "reason": "Time affects the total."},
+            "test-source-fidelity": {"status": "faithful", "reason": "Source equals the product."},
+            "test-target-fidelity": {"status": "faithful", "reason": "The claim omits time."},
+            "test-mapping": {"status": "admissible", "reason": "The assignments are in scope."},
         }
 
         def call(name, skill, packet, schema, tokens):
+            if name == "test-source-fidelity":
+                self.assertEqual(set(packet), {"law", "evidence"})
+            if name == "test-target-fidelity":
+                self.assertNotIn("law", packet)
+                self.assertNotIn("evidence", packet)
             return outputs[name]
 
         verdict, trace = dependencies(call, "test", lambda name: name, {"text": "Rate determines the total."},

@@ -39,13 +39,16 @@ def alternatives(call, prefix, skill, row, evidence, setup, previous=None):
     effect = call(f"{prefix}-effect", skill("effect"),
                   {"target": row["text"], "evidence": evidence, **changed_case},
                   obj(rule=choices("obeys", "violates", "uncertain"),
-                      scope=choices("within", "outside", "uncertain"),
-                      outcome=choices("conflicts", "agrees", "uncertain"), reason=TEXT), 600)
-    result = (admitted["status"], effect["rule"], effect["scope"], effect["outcome"])
+                      scope=choices("within", "outside", "uncertain"), reason=TEXT), 600)
     detail = {**proposal, "admission": admitted, "effect": effect}
     if effect["rule"] == "violates" or effect["scope"] == "outside":
         return "no_counterexample", detail
-    if effect["outcome"] == "agrees":
+    comparison = call(f"{prefix}-outcome", skill("outcome-comparison"),
+                      {"target": row["text"], "hypothetical_result": alternative["case"]},
+                      obj(outcome=choices("conflicts", "agrees", "uncertain"), reason=TEXT), 450)
+    detail["outcome_comparison"] = comparison
+    result = (admitted["status"], effect["rule"], effect["scope"], comparison["outcome"])
+    if comparison["outcome"] == "agrees":
         if previous is None:
             status, retry = alternatives(call, f"{prefix}-contrast", skill, row, evidence, setup, detail)
             return status, {**(retry or {}), "first_candidate": detail}
@@ -95,21 +98,28 @@ def dependencies(call, prefix, skill, row, evidence, setup):
         witness = search_dependency(source["expression"], target["predictor"], target["relation"],
                                     fixed=fixed, assumptions=[*source["assumptions"], *target["assumptions"]])
         detail["witness"] = witness
-        attested = call(f"{prefix}-mapping{suffix}", skill("mapping-check"),
-                       {"target": row["text"], "setup": setup, "evidence": evidence, **detail},
-                       obj(source_fidelity=choices("faithful", "unfaithful", "uncertain"),
-                           target_fidelity=choices("faithful", "unfaithful", "uncertain"),
-                           case_admissibility=choices("admissible", "inadmissible", "uncertain", "not_applicable"),
-                           reason=TEXT), 700)
-        detail["mapping_check"] = attested
-        if attested["source_fidelity"] != "faithful" or attested["target_fidelity"] == "uncertain":
+        fidelity = obj(status=choices("faithful", "unfaithful", "uncertain"), reason=TEXT)
+        checked_target = call(f"{prefix}-target-fidelity{suffix}", skill("target-fidelity"),
+                              {**packet, "predictor": target, "explicit_fixed": scope["fixed"]},
+                              fidelity, 600)
+        detail["target_fidelity"] = checked_target
+        if checked_target["status"] == "uncertain":
             return "uncertain", detail
-        if attested["target_fidelity"] == "faithful":
+        if checked_target["status"] == "faithful":
             if not witness:
                 return "no_witness_in_grid", detail
-            return ("counterexample" if attested["case_admissibility"] == "admissible"
-                    else "uncertain"), detail
-        packet = {**packet, "rejected_mapping": target, "scope_objection": attested["reason"]}
+            checked_source = call(f"{prefix}-source-fidelity{suffix}", skill("source-fidelity"),
+                                  {"law": source, "evidence": evidence}, fidelity, 600)
+            detail["source_fidelity"] = checked_source
+            if checked_source["status"] != "faithful":
+                return "uncertain", detail
+            admitted = call(f"{prefix}-mapping{suffix}", skill("mapping-check"),
+                            {"law": source, "setup": setup, "evidence": evidence,
+                             "assignments": {key: witness[key] for key in ("first", "second")}},
+                            obj(status=choices("admissible", "inadmissible", "uncertain"), reason=TEXT), 600)
+            detail["case_admissibility"] = admitted
+            return ("counterexample" if admitted["status"] == "admissible" else "uncertain"), detail
+        packet = {**packet, "rejected_mapping": target, "scope_objection": checked_target["reason"]}
     return "uncertain", detail
 
 
@@ -176,7 +186,7 @@ def review_scoped(out, call, request, pack, brief, label):
     fact_records, prose_records, verified_facts = {}, [], {}
     names = ("audit", "source-law", "predictor", "explicit-fixed", "mapping-check", "direct-inference",
              "counterexample-finding",
-             "alternative", "admission", "effect")
+             "alternative", "admission", "effect", "outcome-comparison", "source-fidelity", "target-fidelity")
 
     def skill(name):
         return _synth() / f"scoped-{name}.md"
