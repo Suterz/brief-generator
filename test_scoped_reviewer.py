@@ -2,8 +2,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from briefgen.reviewer_scoped import LAW, formal_call, row_contract
+from briefgen.reviewer_scoped import LAW, alternatives, explicit_fixed, formal_call, row_contract
 from briefgen.reviewer_v8 import review_bundle
+from briefgen.runtime import ModelOutputLimit
 from test_reviewer_v8 import review_fixture
 
 
@@ -56,3 +57,30 @@ class ScopedReviewerTests(unittest.TestCase):
 
         self.assertEqual(formal_call(call, "law", None, {}, "law", LAW, "expression")["assumptions"], [])
         self.assertEqual(calls, ["law", "law-contract"])
+
+    def test_fixed_input_requires_a_real_case_witness(self):
+        variables = [{"name": "t", "meaning": "duration"}]
+        fixed = [{"variable": "t", "quote": "equal durations"}]
+        self.assertEqual(explicit_fixed(fixed, "At equal durations, compare volumes.", {}, variables), ["t"])
+        with self.assertRaisesRegex(ValueError, "exact quotation"):
+            explicit_fixed(fixed, "The rate determines the total volume.", {}, variables)
+
+    def test_output_limit_retry_does_not_supply_the_matching_case_as_evidence(self):
+        checks = []
+
+        def call(name, skill, packet, schema, tokens):
+            checks.append((name, tokens))
+            if name == "case-alternative":
+                raise ModelOutputLimit("truncated")
+            if name == "case-alternative-budget":
+                return {"alternative": {"changed_input": "duration",
+                                        "matching_case": "An extra assumption.",
+                                        "case": "A different duration gives another result."}}
+            self.assertNotIn("matching_case", packet)
+            if name == "case-admission":
+                return {"status": "admitted", "reason": "Duration is not fixed."}
+            return {"rule": "obeys", "scope": "within", "outcome": "conflicts", "reason": "Different total."}
+
+        verdict, _ = alternatives(call, "case", lambda name: name, {"text": "The totals match."}, {}, {})
+        self.assertEqual(verdict, "counterexample")
+        self.assertGreater(checks[1][1], checks[0][1])

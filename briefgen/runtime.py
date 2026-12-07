@@ -24,6 +24,10 @@ class ModelResponseError(ValueError):
         self.raw_path = raw_path
 
 
+class ModelOutputLimit(ValueError):
+    """Generation exhausted its token budget; the raw response was saved."""
+
+
 def sha(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -218,7 +222,7 @@ class Calls:
             save(raw_path, raw)
         choice = read(raw_path)["choices"][0]
         if choice.get("finish_reason") == "length":
-            raise ValueError(f"{name}: local model exhausted its token budget")
+            raise ModelOutputLimit(f"{name}: local model exhausted its token budget")
         try:
             result = validate(schema, json.loads(choice["message"]["content"]))
         except (ValueError, TypeError, KeyError) as error:

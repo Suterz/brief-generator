@@ -1,5 +1,15 @@
 # Researched video
 
+## 2026-12-07 — Ground claimed fixed inputs before formalization
+
+`c2289fa` matched six frozen verdicts. Two issues prevented a pass:
+one alternative response exhausted its token budget and the stress
+transcription still assumed an unstated fixed input. Isolate explicit
+fixed-input extraction with exact brief citations. Split the changed
+counterexample from the matching case so the effect reviewer cannot
+borrow premises from the matching case, and allow one bounded output
+budget retry with the truncated response preserved.
+
 ## 2026-12-06 — Repair scope contracts in the live bundle candidate
 
 `ed621e2` matched seven development decisions but only one of seven

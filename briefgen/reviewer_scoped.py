@@ -3,7 +3,8 @@ import ast
 
 from .arithmetic import search_dependency
 from .contracts import ID, TEXT, check_equation, choices, digest, obj, save, seq
-from .runtime import ModelResponseError
+from .evidence_refs import resolve_quote
+from .runtime import ModelOutputLimit, ModelResponseError
 
 
 SKILL = "skills/synthesize/scoped-audit.md"
@@ -12,23 +13,29 @@ VARIABLE = obj(name=TEXT, meaning=TEXT)
 LAW = obj(expression=TEXT, source_id=ID, variables=seq(VARIABLE, 1, 8),
           assumptions=seq(COMPARISON, 0, 8))
 PREDICTOR = obj(predictor=TEXT, relation=choices("determined_by", "strictly_increases", "strictly_decreases"),
-                fixed=seq(TEXT, 0, 8), assumptions=seq(COMPARISON, 0, 8))
+                assumptions=seq(COMPARISON, 0, 8))
+FIXED = obj(fixed=seq(obj(variable=TEXT, quote=TEXT), 0, 8))
+ALTERNATIVE = obj(alternative={"anyOf": [
+    obj(changed_input=TEXT, matching_case=TEXT, case=TEXT), {"type": "null"},
+]})
 
 
 def alternatives(call, prefix, skill, row, evidence, setup):
-    proposal = call(f"{prefix}-alternative", skill("alternative"),
-                    {"target": row["text"], "evidence": evidence, "setup": setup},
-                    obj(alternative={"anyOf": [obj(changed_input=TEXT, matching_case=TEXT,
-                                                   case=TEXT), {"type": "null"}]}), 950)
+    packet = {"target": row["text"], "evidence": evidence, "setup": setup}
+    try:
+        proposal = call(f"{prefix}-alternative", skill("alternative"), packet, ALTERNATIVE, 950)
+    except ModelOutputLimit:
+        proposal = call(f"{prefix}-alternative-budget", skill("alternative"), packet, ALTERNATIVE, 1600)
     alternative = proposal["alternative"]
     if alternative is None:
         return "no_counterexample", proposal
-    admitted = call(f"{prefix}-admission", skill("admission"), {"setup": setup, **alternative},
+    changed_case = {key: alternative[key] for key in ("changed_input", "case")}
+    admitted = call(f"{prefix}-admission", skill("admission"), {"setup": setup, **changed_case},
                     obj(status=choices("admitted", "excluded", "uncertain"), reason=TEXT), 500)
     if admitted["status"] == "excluded":
         return "alternative_excluded", {**proposal, "admission": admitted}
     effect = call(f"{prefix}-effect", skill("effect"),
-                  {"target": row["text"], "evidence": evidence, **alternative},
+                  {"target": row["text"], "evidence": evidence, **changed_case},
                   obj(rule=choices("obeys", "violates", "uncertain"),
                       scope=choices("within", "outside", "uncertain"),
                       outcome=choices("conflicts", "agrees", "uncertain"), reason=TEXT), 600)
@@ -66,16 +73,19 @@ def dependencies(call, prefix, skill, row, evidence, setup):
         return "not_formalized", None
     if source["source_id"] not in evidence:
         raise ValueError("law cites a source that is not authorized for this item")
+    scope = call(f"{prefix}-explicit-fixed", skill("explicit-fixed"),
+                 {"target": row["text"], "setup": setup, "variables": source["variables"]}, FIXED, 550)
+    fixed = explicit_fixed(scope["fixed"], row["text"], setup, source["variables"])
     packet = {"target": row["text"], "variables": source["variables"]}
     for attempt in range(2):
         suffix = "-scope" if attempt else ""
         target = formal_call(call, f"{prefix}-predictor{suffix}", skill("predictor"),
                              packet, "predictor", PREDICTOR, "predictor")
-        detail = {"law": source, "predictor": target}
+        detail = {"law": source, "predictor": target, "explicit_fixed": scope["fixed"]}
         if not target:
             return ("uncertain" if attempt else "not_formalized"), detail
         witness = search_dependency(source["expression"], target["predictor"], target["relation"],
-                                    fixed=target["fixed"], assumptions=[*source["assumptions"], *target["assumptions"]])
+                                    fixed=fixed, assumptions=[*source["assumptions"], *target["assumptions"]])
         detail["witness"] = witness
         attested = call(f"{prefix}-mapping{suffix}", skill("mapping-check"),
                        {"target": row["text"], "setup": setup, "evidence": evidence, **detail},
@@ -87,6 +97,19 @@ def dependencies(call, prefix, skill, row, evidence, setup):
             return "uncertain", detail
         packet = {**packet, "rejected_mapping": target, "scope_objection": attested["reason"]}
     return "uncertain", detail
+
+
+def explicit_fixed(references, target, setup, variables):
+    names = {entry["name"] for entry in variables}
+    texts = [target, *setup.values()]
+    result = []
+    for ref in references:
+        if ref["variable"] not in names or not any(resolve_quote(text, ref["quote"]) for text in texts):
+            raise ValueError("fixed input requires an exact quotation from the target or its setup")
+        if ref["variable"] in result:
+            raise ValueError("fixed input was specified twice")
+        result.append(ref["variable"])
+    return result
 
 
 def row_contract(row, assessment, texts):
@@ -137,7 +160,8 @@ def review_scoped(out, call, request, pack, brief, label):
     texts = _span_texts(pack)
     findings, errors, challenges, uncertain = [], [], [], []
     fact_records, prose_records, verified_facts = {}, [], {}
-    names = ("audit", "source-law", "predictor", "mapping-check", "alternative", "admission", "effect")
+    names = ("audit", "source-law", "predictor", "explicit-fixed", "mapping-check",
+             "alternative", "admission", "effect")
 
     def skill(name):
         return _synth() / f"scoped-{name}.md"
