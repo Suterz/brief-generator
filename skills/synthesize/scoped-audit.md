@@ -17,9 +17,9 @@ A claim that the evidence is "not proof of" or "does not establish" a
 proposition is a limitation, not a positive assertion requiring the
 source to negate that proposition.
 
-A sentence that only describes the brief's own purpose, organization, or
-what a later section will explain is `non_claim`; it is not a factual
-assertion about the world.
+A sentence that only describes the brief's own purpose, organization,
+analytical contrast, or what a later section will explain is `non_claim`;
+it is not a factual assertion about the world.
 
 Do not turn an ordinary geometric inference, a standard descriptive
 gloss, or a monotonic consequence of a stated mechanism into a demand
@@ -35,7 +35,10 @@ Use `evidence_ids` for source units that actually support the decision.
 `other_sources` is a search index for citation gaps only. If the missing
 support appears there, name it in `gap_ids`; never count it as cited
 support. IDs in `context.verified_calculations` identify calculations
-already recomputed by the software, not additional source observations.
+already recomputed by the software. When the claim restates the verified
+result under its stated inputs, that calculation supports the arithmetic;
+the source need not print the derived number. The calculation is not a
+source observation for any other part of the claim.
 IDs in `context.verified_fact_ids` identify independently verified facts
 from this brief. Use them only within their stated scope.
 

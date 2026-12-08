@@ -4,7 +4,8 @@ import unittest
 
 from briefgen.reviewer_scoped import (
     LAW, NUMERIC, ORDER, _normalize_audit, _scope, alternatives, arithmetic_expression,
-    brief_graph, dependencies, explicit_fixed, formal_call, integrity_check, row_contract,
+    brief_graph, calculation_support, dependencies, explicit_fixed, formal_call,
+    integrity_check, row_contract,
 )
 from briefgen.reviewer_v8 import review_bundle
 from briefgen.runtime import ModelOutputLimit
@@ -109,6 +110,17 @@ class ScopedReviewerTests(unittest.TestCase):
         self.assertFalse(arithmetic_expression("P % 4", {"P"}))
         self.assertFalse(arithmetic_expression("log(E) * 1.5", {"E"}))
         self.assertFalse(arithmetic_expression("x * rate", {"x"}))
+
+    def test_verified_calculation_restated_by_the_claim_supports_the_arithmetic(self):
+        results = {"calc-2": "15876000", "calc-3": "31752000"}
+        self.assertTrue(calculation_support(
+            "44.1 kHz mono 16-bit: 15,876,000 bytes.", ["calc-2"], results))
+        self.assertTrue(calculation_support(
+            "The file size is 31.752 MB.", ["calc-3"], results))
+        self.assertFalse(calculation_support(
+            "44.1 kHz mono 16-bit: 15,876,000 bytes.", ["calc-3"], results))
+        self.assertFalse(calculation_support(
+            "The result is 15,876,000 bytes but ignores compression.", ["calc-2", "d2-1"], results))
 
     def test_unanchored_scope_with_a_conflicting_case_is_a_missing_input_not_a_counterexample(self):
         def call(name, skill, packet, schema, tokens):

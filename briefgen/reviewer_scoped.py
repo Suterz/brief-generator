@@ -334,6 +334,27 @@ def row_contract(row, assessment, texts):
     return None
 
 
+def calculation_support(claim, gaps, results):
+    """True when every named gap is a verified calculation restated by the claim."""
+    if not gaps or not set(gaps) <= set(results):
+        return False
+    numbers = []
+    for token in re.findall(r"\d[\d,]*(?:\.\d+)?", claim):
+        try:
+            numbers.append(float(token.replace(",", "")))
+        except ValueError:
+            return False
+    if not numbers:
+        return False
+    for gap in gaps:
+        value = float(results[gap])
+        scaled = (value, value / 1e3, value / 1e6)
+        if not any(any(abs(number - target) <= 1e-9 * max(1.0, abs(target))
+                       for target in scaled) for number in numbers):
+            return False
+    return True
+
+
 def _normalize_audit(result, rows):
     """A supported verdict that needs an uncited span is not support as written."""
     for row in rows:
@@ -404,6 +425,7 @@ def review_scoped(out, call, request, pack, brief, label):
     texts = _span_texts(pack)
     findings, errors, challenges, uncertain = [], [], [], []
     fact_records, prose_records, verified_facts, calculation_operands = {}, [], {}, {}
+    calculation_results = {}
     names = ("audit", "source-law", "predictor", "explicit-fixed", "mapping-check", "direct-inference",
              "counterexample-finding", "dependency-check", "attribution", "ordering",
              "alternative", "admission", "effect", "case-scope", "outcome-comparison",
@@ -419,6 +441,12 @@ def review_scoped(out, call, request, pack, brief, label):
         key = item["id"]
         status = result["status"]
         prefix = f"scoped-{label}-{slug(key)}"
+        if (status == "requires_premise" and set(result["gap_ids"]) <= set(item["allowed"])
+                and calculation_support(item["text"], result["gap_ids"], calculation_results)):
+            result = {**result, "status": "supported", "gap_ids": [],
+                      "evidence_ids": sorted(set(result["evidence_ids"]) | set(result["gap_ids"])),
+                      "reason": result["reason"] + " The numerical result matches the verified calculation."}
+            status = "supported"
         if field and status == "requires_premise" and not result["gap_ids"] and item["allowed"]:
             inference = call(f"{prefix}-direct", skill("direct-inference"),
                              {"target": item["text"], "setup": setup if worked else {},
@@ -517,6 +545,7 @@ def review_scoped(out, call, request, pack, brief, label):
             check_equation(expression, result, allow_powers=True)
             verified_calculations.append(derivation["id"])
             calculation_operands[derivation["id"]] = set(derivation["operands"])
+            calculation_results[derivation["id"]] = result
             texts[derivation["id"]] = f"{expression}; verified result: {result}"
         context["verified_calculations"] = verified_calculations
         fact_rows = [row(f"facts/{key}", val["proposition"], val["evidence_ids"]) for key, val in facts.items()]
