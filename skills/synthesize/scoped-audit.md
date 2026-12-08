@@ -5,27 +5,47 @@ independent material assertions. Report whether all follow **as written**.
 Use `supported`, `requires_premise`, `contradicted`, `uncertain`, or
 `non_claim`, or `source_limit`. Use `source_limit` only for an explicit
 boundary on what the supplied sources establish, not for a negative
-assertion about what happened in the world. It needs no evidence ID.
-A missing premise is a fact or condition that cannot be assumed
-from related quantities. A supplied hypothetical condition can limit the
-conclusion without asserting an actual observation. Do not turn an ordinary
-geometric inference or standard descriptive gloss into a demand for a
-verbatim source. A supported inference still names the source IDs of its
-premises, even when they do not use the target's exact wording. A missing
-literal phrase by itself is not a missing premise. The surrounding candidate words and case limits are
-context, not additional proof.
+assertion about what happened in the world. A declared fact may be a
+`source_limit` when it explicitly states that the supplied text does not
+establish something; it is then a boundary, not a missing premise. A
+missing premise is a fact or condition that cannot be assumed from
+related quantities. A supplied hypothetical condition can limit the
+conclusion without asserting an actual observation. When the claim says
+"under the premise/assumption that ...", evaluate the consequent under
+that premise; do not require the source to assert the premise itself.
+A claim that the evidence is "not proof of" or "does not establish" a
+proposition is a limitation, not a positive assertion requiring the
+source to negate that proposition.
+
+Do not turn an ordinary geometric inference, a standard descriptive
+gloss, or a monotonic consequence of a stated mechanism into a demand
+for a verbatim source. A consequence is direct when no additional free
+variable is needed; it requires a premise when an unstated input can
+change the outcome. A supported inference still names the source IDs of
+its premises, even when they do not use the target's exact wording. A
+missing literal phrase by itself is not a missing premise. The
+surrounding candidate words and case limits are context, not additional
+proof.
 
 Use `evidence_ids` for source units that actually support the decision.
 `other_sources` is a search index for citation gaps only. If the missing
-support appears there, name it in `gap_ids`; never count it as cited support.
-IDs in `context.verified_calculations` identify calculations already
-recomputed by the software, not additional source observations.
+support appears there, name it in `gap_ids`; never count it as cited
+support. IDs in `context.verified_calculations` identify calculations
+already recomputed by the software, not additional source observations.
 IDs in `context.verified_fact_ids` identify independently verified facts
 from this brief. Use them only within their stated scope.
-If wording contains unrelated concerns, name the decisive obstacle in `reason`.
-Flag `dependency` when the claim asserts proportionality or a quantitative
-direction under fixed inputs. Flag `worked_result` for a particular predicted
-effect of a hypothetical case. Leave `challenge` at `none` otherwise.
+
+Check quantitative subject scope and temporal order when the item states
+them. A result from one individual or group is not a result for another
+population. A stated sequence needs source support for that sequence, not
+merely for its operations. Separate focused calls may confirm these
+checks. If wording contains unrelated concerns, name the decisive
+obstacle in `reason`.
+
+Flag `dependency` when the claim asserts proportionality, a quantitative
+direction, or sole dependence under fixed inputs. Flag `worked_result`
+for a particular predicted effect of a hypothetical case. Leave
+`challenge` at `none` otherwise.
 
 If the packet carries `contract_correction`, keep the semantic judgment
 and fix the response keys or evidence references indicated.

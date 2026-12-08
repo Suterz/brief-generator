@@ -1,0 +1,15 @@
+{
+  "defect": "Step 2 states that most conferees come from the committees that initially considered the bill. Its only declared fact f2 cites d2-1-13, which does not contain that composition claim. The exact clause is present in the retained but uncited passage d2-1-1.",
+  "supporting_evidence": {
+    "d2-1-1": "Contains 'Most conferees are drawn from the standing committees that had considered the' immediately after the conference-committee description.",
+    "d2-1-13": "Describes the conference committee and historical frequency but not the committee-of-origin composition."
+  },
+  "repair": "Add the already retained d2-1-1 to f2's citations. The proposition, step text and all other content remain unchanged.",
+  "edits": [
+    {
+      "op": "replace",
+      "path": ["brief", "content", "facts", 1, "evidence_ids"],
+      "value": ["d2-1-1", "d2-1-13"]
+    }
+  ]
+}

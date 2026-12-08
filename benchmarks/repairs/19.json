@@ -1,0 +1,47 @@
+{
+  "defect": "The accepted bundle attributes an en passant king-safety rule to FIDE Article 3.9.2 and a legal-move definition to Article 3.10.1. Its declared fact evidence d1-1-5 ends at Article 3.7.3.4 and contains neither provision. Article 3.9.2 is present in retrieved d3-1-6 but was not cited; Article 3.10.1 is absent from all retained passages.",
+  "supporting_evidence": {
+    "d1-1-5": "Literal quote ends at '3.7.3.4 The player's choice is not restricted to pieces that have been captured previously.'",
+    "d3-1-6": "Contains '3.9.2 No piece can be moved that will either expose the king of the same colour to check or leave that king in check.'",
+    "article_3_10_1": "Not present in d1-1-5, d2-1-5, d3-1-5 or d3-1-6."
+  },
+  "repair": "Cite d3-1-6 through a new king-safety fact f6, and remove every assertion that depends on the absent Article 3.10.1. The substantive en passant claim and all original evidence remain unchanged.",
+  "edits": [
+    {
+      "op": "replace",
+      "path": ["brief", "content", "conclusion", "explanation"],
+      "value": "Under the cited FIDE pawn rules, an en passant capture is legal only when an opponent pawn has just advanced two squares in one move from its original square and ends on the same rank as, and on an adjacent file to, the capturing pawn. The capturing pawn then moves diagonally forward to the square the opponent pawn passed over, capturing it as though it had moved only one square. The right is limited to the move immediately following that two-square advance; if the player does not capture on that move, the opportunity expires. In addition, Article 3.9.2 states that no piece can be moved that will either expose the king of the same colour to check or leave that king in check. Thus an en passant capture is legal only if it satisfies the positional and timing conditions and does not expose the capturing player's king to check. The retained text does not expressly state that en passant is optional. Optionality is an inference from the absence of mandatory wording and from the 'may capture' phrasing in Article 3.7.3.1, together with the timing limit in Article 3.7.3.2; the capture is therefore best treated as an available one-move option rather than an obligation."
+    },
+    {
+      "op": "replace",
+      "path": ["brief", "content", "conclusion", "fact_ids"],
+      "value": ["f1", "f2", "f3", "f4", "f5", "f6"]
+    },
+    {
+      "op": "append",
+      "path": ["brief", "content", "facts"],
+      "value": {
+        "id": "f6",
+        "proposition": "Article 3.9.2 states that no piece can be moved in a way that exposes the king of the same colour to check or leaves that king in check.",
+        "scope": "FIDE Article 3.9.2 king-safety rule.",
+        "evidence_ids": ["d3-1-6"],
+        "requirements": ["req-1"]
+      }
+    },
+    {
+      "op": "replace",
+      "path": ["brief", "content", "example", "origin"],
+      "value": ["d1-1-5", "d3-1-6"]
+    },
+    {
+      "op": "replace",
+      "path": ["brief", "content", "example", "limits"],
+      "value": "This is a hypothetical illustration, not a reported game observation. Under Article 3.9.2 (fact f6), the capture is legal only if it does not expose or leave White's own king in check; the example assumes the position contains no such check."
+    },
+    {
+      "op": "replace",
+      "path": ["brief", "content", "transfer", "fact_ids"],
+      "value": ["f3", "f4", "f6"]
+    }
+  ]
+}

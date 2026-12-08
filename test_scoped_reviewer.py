@@ -2,7 +2,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from briefgen.reviewer_scoped import LAW, alternatives, dependencies, explicit_fixed, formal_call, row_contract
+from briefgen.reviewer_scoped import (
+    LAW, _normalize_audit, _scope, alternatives, brief_graph, dependencies, explicit_fixed,
+    formal_call, row_contract,
+)
 from briefgen.reviewer_v8 import review_bundle
 from briefgen.runtime import ModelOutputLimit
 from test_reviewer_v8 import review_fixture
@@ -83,7 +86,7 @@ class ScopedReviewerTests(unittest.TestCase):
         def call(name, skill, packet, schema, tokens):
             calls.append(name)
             if name.endswith("-contract"):
-                self.assertIn("Only arithmetic", packet["contract_correction"]["error"])
+                self.assertIn("Only computable arithmetic", packet["contract_correction"]["error"])
                 return {"law": {**law, "assumptions": []}}
             return {"law": {**law, "assumptions": [{"left": "x", "operator": "=", "right": "an hourly rate"}]}}
 
@@ -105,7 +108,8 @@ class ScopedReviewerTests(unittest.TestCase):
             if name == "case-alternative":
                 raise ModelOutputLimit("truncated")
             if name == "case-alternative-budget":
-                return {"alternative": {"changed_input": "duration",
+                return {"alternative": {"changed_variable": "duration",
+                                        "changed_input": "duration",
                                         "matching_case": "An extra assumption.",
                                         "case": "A different duration gives another result."}}
             self.assertNotIn("matching_case", packet)
@@ -123,6 +127,102 @@ class ScopedReviewerTests(unittest.TestCase):
         verdict, _ = alternatives(call, "case", lambda name: name, {"text": "The totals match."}, {}, {})
         self.assertEqual(verdict, "counterexample")
         self.assertGreater(checks[1][1], checks[0][1])
+
+    def test_free_or_unstated_scope_cannot_be_declared_outside(self):
+        row = {"text": "The two tones are equally loud and the second contains harmonics."}
+        changed = {"changed_variable": "relative harmonic amplitudes",
+                   "changed_input": "relative harmonic amplitudes",
+                   "case": "The harmonics are extremely weak."}
+        outputs = [
+            {"scope": "outside", "basis": "free", "anchors": [],
+             "reason": "The setup leaves the relative amplitudes free."},
+            {"scope": "outside", "basis": "unstated", "anchors": [],
+             "reason": "The target does not specify the relative amplitudes."},
+        ]
+        for output in outputs:
+            with self.subTest(output=output["basis"]):
+                result = _scope(lambda *args, **kwargs: output, "case", lambda name: name,
+                                row, changed, {})
+                self.assertNotEqual(result["scope"], "outside")
+
+    def test_outside_scope_requires_a_fixed_input_anchor(self):
+        row = {"text": "At a fixed 3 s duration, the volume is compared."}
+        changed = {"changed_variable": "duration",
+                   "changed_input": "duration is changed to 4 s",
+                   "case": "The duration is 4 s."}
+        output = {"scope": "outside", "basis": "fixed",
+                  "anchors": [{"variable": "duration", "quote": "fixed 3 s duration"}],
+                  "reason": "The target fixes the duration."}
+        result = _scope(lambda *args, **kwargs: output, "case", lambda name: name,
+                        row, changed, {})
+        self.assertEqual(result["scope"], "outside")
+        self.assertEqual(result["anchors"], output["anchors"])
+
+    def test_unsupported_source_limit_fact_is_not_a_reviewer_error(self):
+        brief, pack, request, _, _ = review_fixture()
+
+        class Call:
+            identity = {"model": "test"}
+
+            def __call__(self, name, skill, packet, schema, tokens):
+                if name.startswith("scoped-test-introduction"):
+                    self_test.assertIn("verified-f1", packet["items"][0]["allowed"])
+                return {row["id"]: {
+                    "status": "source_limit" if row["id"].startswith("facts/") else "supported",
+                    "evidence_ids": [] if row["id"].startswith("facts/") else ["d1"],
+                    "gap_ids": [], "challenge": "none", "reason": "A textual boundary.",
+                } for row in packet["items"]}
+
+        self_test = self
+        with TemporaryDirectory() as folder:
+            result = review_bundle(Path(folder), Call(), request, {}, pack, brief, "test", profile="scoped")
+        self.assertEqual(result["decision"], "accept")
+
+    def test_verified_fact_from_another_section_is_not_available(self):
+        brief, pack, request, _, _ = review_fixture()
+        pack["passages"].append({"id": "d2", "quote": "A separate observation."})
+        brief["content"]["facts"].append(
+            {"id": "f2", "proposition": "A separate observation.", "scope": "",
+             "evidence_ids": ["d2"], "requirements": []})
+        brief["content"]["conclusion"]["fact_ids"] = ["f2"]
+
+        class Call:
+            identity = {"model": "test"}
+
+            def __call__(self, name, skill, packet, schema, tokens):
+                for row in packet["items"]:
+                    if row["id"].startswith("conclusion[") or row["id"].startswith("introduction["):
+                        self_test.assertNotIn("verified-f2" if row["id"].startswith("introduction[")
+                                              else "verified-f1", row["allowed"])
+                def reference(row):
+                    if row["id"].startswith("facts/f2") or row["id"].startswith("conclusion["):
+                        return "d2"
+                    return "d1"
+                return {row["id"]: {
+                    "status": "supported", "evidence_ids": [reference(row)],
+                    "gap_ids": [], "challenge": "none", "reason": "Test.",
+                } for row in packet["items"]}
+
+        self_test = self
+        with TemporaryDirectory() as folder:
+            review_bundle(Path(folder), Call(), request, {}, pack, brief, "test", profile="scoped")
+
+    def test_supported_verdict_with_an_uncited_gap_becomes_a_missing_premise(self):
+        result = {"steps/1[1]": {"status": "supported", "evidence_ids": ["d1"],
+                                 "gap_ids": ["d2"], "challenge": "none", "reason": "Needs d2."}}
+        adjusted = _normalize_audit(result, [{"id": "steps/1[1]"}])
+        self.assertEqual(adjusted["steps/1[1]"]["status"], "requires_premise")
+        self.assertIn("contract_adjustment", adjusted["steps/1[1]"])
+
+    def test_outline_cycle_is_rejected(self):
+        brief, _, _, _, _ = review_fixture()
+        brief["content"]["steps"] = [
+            {"id": "step-1", "explanation": "A.", "fact_ids": ["f1"], "requires": ["step-2"]},
+            {"id": "step-2", "explanation": "B.", "fact_ids": ["f1"], "requires": ["step-1"]},
+        ]
+        brief["content"]["conclusion"]["requires"] = ["step-1", "step-2"]
+        with self.assertRaisesRegex(ValueError, "not earlier|circular"):
+            brief_graph(brief)
 
     def test_faithful_mapping_can_transcribe_a_wrong_claim(self):
         outputs = {
