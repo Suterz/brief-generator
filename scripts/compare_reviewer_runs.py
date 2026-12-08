@@ -58,10 +58,12 @@ def run_summary(directory, labels):
         rows[label] = {
             "expected": expected,
             "decision": decision,
+            "bundle_sha256": record.get("bundle_sha256"),
             "match": decision == expected,
             "false_accept": expected == "reject" and decision == "accept",
             "false_reject": expected == "accept" and decision == "reject",
             "reviewer_error": decision == "reviewer_error",
+            "withheld": decision == "withhold",
             "defect_named": gate_case.get("defect_named"),
             "findings": len(record.get("findings", [])),
             "errors": len(record.get("errors", [])),
@@ -77,6 +79,8 @@ def run_summary(directory, labels):
             "false_accepts": sum(row["false_accept"] for row in rows.values()),
             "false_rejects": sum(row["false_reject"] for row in rows.values()),
             "reviewer_errors": sum(row["reviewer_error"] for row in rows.values()),
+            "withheld": sum(row["withheld"] for row in rows.values()),
+            "missing": sum(row["decision"] == "missing" for row in rows.values()),
             "defects_named": sum(row["defect_named"] is True for row in rows.values()),
             "model_calls": sum(row["calls"] for row in rows.values()),
             "total_wall_seconds": round(sum(seconds), 3),
@@ -104,6 +108,11 @@ def main():
         "baseline_summary": run_summary(args.baseline, labels),
         "candidate_summary": run_summary(args.candidate, labels),
     }
+    for label in labels:
+        left = result["baseline_summary"]["cases"][label]["bundle_sha256"]
+        right = result["candidate_summary"]["cases"][label]["bundle_sha256"]
+        if left and right and left != right:
+            parser.error(f"{label}: runs used different frozen bundles")
     text = json.dumps(result, indent=1, ensure_ascii=False)
     if args.out:
         args.out.write_text(text + "\n")

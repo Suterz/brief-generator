@@ -41,6 +41,21 @@ DEVELOPMENT = (
             "The conditional does not assert that it is armed."),
 )
 
+PAIRED_DEVELOPMENT = (
+    Control("free_input", ("A lift's energy use is load times travel height.",),
+            "The lift with the heavier load necessarily uses more energy.", False,
+            "The travel heights may differ."),
+    Control("free_input", ("A lift's energy use is load times travel height.",),
+            "At equal positive travel heights, the lift with the heavier load uses more energy.",
+            True, "The conclusion follows under the explicit equal-height premise."),
+    Control("formalization_boundary", ("A catalogue item is filed under its earliest verified date.",),
+            "The stamp date always determines which date a catalogue item is filed under.", False,
+            "The stamp can be unverified or later than another verified date."),
+    Control("formalization_boundary", ("A catalogue item is filed under its earliest verified date.",),
+            "If the stamp date is verified and is the earliest verified date, the item is filed under it.",
+            True, "The conditional supplies the premises; no numerical model is required."),
+)
+
 
 def reserved(rng):
     """Different scenario families and values from the development cases."""
@@ -98,9 +113,12 @@ def split(rows):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--reserve", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--reserve", action="store_true")
+    mode.add_argument("--paired-development", action="store_true")
     args = parser.parse_args()
-    packets, key = split(reserved(SystemRandom()) if args.reserve else DEVELOPMENT)
+    controls = PAIRED_DEVELOPMENT if args.paired_development else DEVELOPMENT
+    packets, key = split(reserved(SystemRandom()) if args.reserve else controls)
     args.out.mkdir(parents=True)
     save(args.out / "packets.json", packets)
     save(args.out / "evaluation-key.json", key)

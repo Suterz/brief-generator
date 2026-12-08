@@ -4,7 +4,7 @@ import unittest
 
 from briefgen.reviewer_scoped import (
     LAW, NUMERIC, ORDER, _normalize_audit, _scope, alternatives, arithmetic_expression,
-    brief_graph, calculation_support, dependencies, explicit_fixed, formal_call,
+    brief_graph, dependencies, explicit_fixed, formal_call,
     integrity_check, row_contract,
 )
 from briefgen.reviewer_v8 import review_bundle
@@ -64,6 +64,40 @@ class ScopedReviewerTests(unittest.TestCase):
         self.assertEqual(result["resolved_witnesses"][0]["quote"], pack["passages"][0]["quote"])
         self.assertFalse(result["findings"])
 
+    def test_failed_formalization_requires_separate_affirmative_support(self):
+        for claim, status, decision in (
+            ("Total freight charge follows from pallet count and the fee per pallet.", "supported", "accept"),
+            ("Pallet count alone fixes the total freight charge.", "requires_premise", "reject"),
+            ("This shipment will incur the depot surcharge.", "uncertain", "withhold"),
+        ):
+            with self.subTest(status=status), TemporaryDirectory() as folder:
+                brief, pack, request, _, _ = review_fixture()
+                brief["content"]["conclusion"]["explanation"] = claim
+                pack["passages"][0]["quote"] = (
+                    "Total freight charge equals pallet count times the fee per pallet. "
+                    "A depot surcharge can apply under conditions not specified here.")
+
+                class Call:
+                    identity = {"model": "test"}
+
+                    def __call__(self, name, skill, packet, schema, tokens):
+                        if name.endswith("-law"):
+                            return {"law": None}
+                        if name.endswith("-dependency-check"):
+                            return {"status": status, "evidence_ids": ["d1"],
+                                    "reason": "Compare the stated inputs with the source rule."}
+                        return {row["id"]: {
+                            "status": "supported", "evidence_ids": ["d1"], "gap_ids": [],
+                            "challenge": "dependency" if row["text"] == claim else "none",
+                            "reason": "Initial assessment.",
+                        } for row in packet["items"]}
+
+                receipt = review_bundle(Path(folder), Call(), request, {}, pack, brief, "test",
+                                        profile="scoped")
+                self.assertEqual(receipt["decision"], decision)
+                self.assertEqual([entry["status"] for entry in receipt["challenges"]],
+                                 ["not_formalized", f"dependency_{status}"])
+
     def test_gap_is_actionable_without_authorizing_uncited_support(self):
         item = {"allowed": ["s1"]}
         texts = {"s1": "Eligible.", "s2": "Uncited."}
@@ -111,26 +145,13 @@ class ScopedReviewerTests(unittest.TestCase):
         self.assertFalse(arithmetic_expression("log(E) * 1.5", {"E"}))
         self.assertFalse(arithmetic_expression("x * rate", {"x"}))
 
-    def test_verified_calculation_restated_by_the_claim_supports_the_arithmetic(self):
-        results = {"calc-2": "15876000", "calc-3": "31752000"}
-        self.assertTrue(calculation_support(
-            "44.1 kHz mono 16-bit: 15,876,000 bytes.", ["calc-2"], results))
-        self.assertTrue(calculation_support(
-            "The file size is 31.752 MB.", ["calc-3"], results))
-        self.assertFalse(calculation_support(
-            "44.1 kHz mono 16-bit: 15,876,000 bytes.", ["calc-3"], results))
-        self.assertFalse(calculation_support(
-            "The result is 15,876,000 bytes but ignores compression.", ["calc-2", "d2-1"], results))
-
-    def test_unanchored_scope_with_a_conflicting_case_is_a_missing_input_not_a_counterexample(self):
+    def test_unanchored_scope_with_a_conflicting_case_is_uncertain(self):
         def call(name, skill, packet, schema, tokens):
             if name == "case-alternative":
                 return {"alternative": {"changed_variable": "relative amplitude",
                                         "changed_input": "weak harmonics",
                                         "matching_case": "A.",
                                         "case": "The tone sounds dull."}}
-            if name == "case-admission":
-                return {"status": "admitted", "reason": "Amplitude is free."}
             if name == "case-effect":
                 return {"rule": "obeys", "reason": "The rule is unchanged."}
             if name in {"case-case-scope", "case-case-scope-contract"}:
@@ -142,7 +163,7 @@ class ScopedReviewerTests(unittest.TestCase):
 
         status, detail = alternatives(call, "case", lambda name: name,
                                       {"text": "The harmonic-rich tone sounds brighter."}, {}, {})
-        self.assertEqual(status, "unresolved_scope")
+        self.assertEqual(status, "uncertain")
         self.assertEqual(detail["case_scope"]["scope"], "uncertain")
 
     def test_unauthorized_law_source_is_not_formalized_not_a_reviewer_error(self):
@@ -340,7 +361,8 @@ class ScopedReviewerTests(unittest.TestCase):
 
         def call(name, skill, packet, schema, tokens):
             if name == "test-source-fidelity":
-                self.assertEqual(set(packet), {"law", "evidence"})
+                self.assertEqual(set(packet), {"law", "evidence", "target", "setup",
+                                               "verified_intermediates"})
             if name == "test-target-fidelity":
                 self.assertNotIn("law", packet)
                 self.assertNotIn("evidence", packet)

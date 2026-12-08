@@ -27,8 +27,6 @@ ALTERNATIVE = obj(alternative={"anyOf": [
     obj(changed_variable=TEXT, changed_input=TEXT, matching_case=TEXT, case=TEXT),
     {"type": "null"},
 ]})
-INTEGRITY = obj(status=choices("supported", "requires_premise", "uncertain"),
-                evidence_ids=seq(ID, 0, 4), reason=TEXT)
 NUMERIC = re.compile(r"(?:\d\s*(?:/|out of|of)\s*\d|\d\s*(?:%|percent))", re.I)
 GROUP = re.compile(r"\b(?:seals?|subjects?|participants?|students?|patients?|animals?|people|"
                    r"persons?|individuals?|they|them|their|all|each|every|most|many|several|groups?)\b", re.I)
@@ -102,12 +100,10 @@ def _one_alternative(call, prefix, skill, row, evidence, setup, previous=None):
     if alternative is None:
         return "no_counterexample", proposal
     changed_case = {key: alternative[key] for key in ("changed_variable", "changed_input", "case")}
-    admitted = call(f"{prefix}-admission", skill("admission"),
-                    {"setup": setup, "changed_variable": alternative["changed_variable"],
-                     "changed_input": alternative["changed_input"], "case": alternative["case"]},
-                    obj(status=choices("admitted", "excluded", "uncertain"), reason=TEXT), 500)
-    detail = {**proposal, "admission": admitted}
-    if admitted["status"] == "excluded":
+    detail = dict(proposal)
+    scope = _scope(call, prefix, skill, row, changed_case, setup)
+    detail["case_scope"] = scope
+    if scope["scope"] == "outside":
         return "alternative_excluded", detail
     effect = call(f"{prefix}-effect", skill("effect"),
                   {"evidence": evidence, "changed_variable": alternative["changed_variable"],
@@ -115,32 +111,21 @@ def _one_alternative(call, prefix, skill, row, evidence, setup, previous=None):
                   obj(rule=choices("obeys", "violates", "uncertain"), reason=TEXT), 600)
     detail["effect"] = effect
     if effect["rule"] == "violates":
-        return "no_counterexample", detail
-    scope = _scope(call, prefix, skill, row, changed_case, setup)
-    detail["case_scope"] = scope
-    if scope["scope"] == "outside":
-        return "no_counterexample", detail
+        return "invalid_counterexample", detail
     comparison = call(f"{prefix}-outcome", skill("outcome-comparison"),
                       {"target": row["text"], "hypothetical_result": alternative["case"]},
                       obj(outcome=choices("conflicts", "agrees", "uncertain"), reason=TEXT), 450)
     detail["outcome_comparison"] = comparison
-    if scope["scope"] == "uncertain":
-        if (comparison["outcome"] == "conflicts" and admitted["status"] == "admitted"
-                and effect["rule"] == "obeys"):
-            return "unresolved_scope", detail
-        return "uncertain", detail
     if comparison["outcome"] == "agrees":
         return "no_counterexample", detail
-    if "uncertain" in (admitted["status"], effect["rule"], comparison["outcome"]):
+    if "uncertain" in (scope["scope"], effect["rule"], comparison["outcome"]):
         return "uncertain", detail
     return "counterexample", detail
 
 
 def alternatives(call, prefix, skill, row, evidence, setup, previous=None):
     status, detail = _one_alternative(call, prefix, skill, row, evidence, setup, previous)
-    invalid = (status == "alternative_excluded" or
-               (status == "no_counterexample" and detail.get("case_scope", {}).get("scope") != "within" and
-                ("effect" in detail or "admission" in detail)))
+    invalid = status in {"alternative_excluded", "invalid_counterexample"}
     if invalid and previous is None:
         retry_status, retry = _one_alternative(call, f"{prefix}-second", skill, row, evidence, setup,
                                                {key: value for key, value in detail.items()
@@ -206,7 +191,8 @@ def _validate_assumptions(assumptions, source_text, target, setup, verified_text
         elif role == "verified_intermediate":
             ok = bool(quote) and any(resolve_quote(text, quote) for text in verified_texts)
         elif role in {"definition", "physical_constraint"}:
-            ok = True
+            ok = bool(quote) and any(resolve_quote(text, quote)
+                                     for text in (source_text, *verified_texts))
         else:
             ok = False
         if ok:
@@ -247,35 +233,39 @@ def dependencies(call, prefix, skill, row, evidence, setup, verified_texts=()):
         if rejected:
             detail["invalid_target_assumptions"] = rejected
             return "not_formalized", detail
-        try:
-            witness = search_dependency(source["expression"], target["predictor"], target["relation"],
-                                        fixed=fixed,
-                                        assumptions=[*source_assumptions, *target_assumptions])
-        except (ValueError, ArithmeticError) as error:
-            detail["witness_error"] = str(error)
-            return "not_formalized", detail
-        detail["witness"] = witness
         fidelity = obj(status=choices("faithful", "unfaithful", "uncertain"), reason=TEXT)
         checked_target = call(f"{prefix}-target-fidelity{suffix}", skill("target-fidelity"),
-                              {**packet, "predictor": target, "explicit_fixed": scope["fixed"]},
+                              {**packet, "predictor": target, "explicit_fixed": scope["fixed"],
+                               "source": evidence[source["source_id"]],
+                               "verified_intermediates": verified_texts},
                               fidelity, 600)
         detail["target_fidelity"] = checked_target
         if checked_target["status"] == "uncertain":
             return "uncertain", detail
         if checked_target["status"] == "faithful":
-            if not witness:
-                return "no_witness_in_grid", detail
             checked_source = call(f"{prefix}-source-fidelity{suffix}", skill("source-fidelity"),
-                                  {"law": source, "evidence": evidence}, fidelity, 600)
+                                  {"law": source, "evidence": evidence, "target": row["text"],
+                                   "setup": setup, "verified_intermediates": verified_texts}, fidelity, 600)
             detail["source_fidelity"] = checked_source
             if checked_source["status"] != "faithful":
-                return "uncertain", detail
+                return "not_formalized", detail
+            try:
+                witness = search_dependency(source["expression"], target["predictor"], target["relation"],
+                                            fixed=fixed,
+                                            assumptions=[*source_assumptions, *target_assumptions])
+            except (ValueError, ArithmeticError) as error:
+                detail["witness_error"] = str(error)
+                return "not_formalized", detail
+            detail["witness"] = witness
+            if not witness:
+                return "no_witness_in_grid", detail
             admitted = call(f"{prefix}-mapping{suffix}", skill("mapping-check"),
                             {"law": source, "setup": setup, "evidence": evidence,
                              "assignments": {key: witness[key] for key in ("first", "second")}},
                             obj(status=choices("admissible", "inadmissible", "uncertain"), reason=TEXT), 600)
             detail["case_admissibility"] = admitted
-            return ("counterexample" if admitted["status"] == "admissible" else "uncertain"), detail
+            return {"admissible": "counterexample", "inadmissible": "invalid_counterexample",
+                    "uncertain": "uncertain"}[admitted["status"]], detail
         packet = {**packet, "rejected_mapping": target, "scope_objection": checked_target["reason"]}
     return "uncertain", detail
 
@@ -287,13 +277,14 @@ def _checked(call, name, skill, packet, item, tokens):
     for attempt in range(2):
         try:
             result = call(name if not attempt else f"{name}-contract", skill, packet, schema, tokens)
-            if set(result["evidence_ids"]) <= set(item["allowed"]):
+            if (set(result["evidence_ids"]) <= packet["evidence"].keys()
+                    and (result["status"] != "supported" or result["evidence_ids"])):
                 return result
-            correction = {"error": "Cite only evidence authorized for this item.",
+            correction = {"error": "Support requires a citation. Cite only evidence in this packet.",
                           "previous": result}
         except (ModelResponseError, ModelOutputLimit) as error:
             correction = {"error": str(error),
-                          "saved_raw_response": getattr(error, "raw_path", None)}
+                          "saved_raw_response": str(getattr(error, "raw_path", "") or "")}
         packet = {**packet, "contract_correction": correction}
     raise ValueError(f"{name}: focused check contract failed")
 
@@ -325,34 +316,14 @@ def row_contract(row, assessment, texts):
     evidence, gaps = assessment["evidence_ids"], assessment["gap_ids"]
     if len(set(evidence)) != len(evidence) or not set(evidence) <= set(row["allowed"]):
         return "support IDs must be distinct and authorized for this item"
-    if not set(gaps) <= texts.keys() - set(row["allowed"]):
+    if not set(gaps) <= texts.keys() - set(row["allowed"]) or any(
+            gap.startswith("verified-") for gap in gaps):
         return "citation gaps must identify uncited retrieved spans"
     if assessment["status"] == "supported" and (not evidence or gaps):
         return "supported material claims need authorized evidence and no citation gap"
     if assessment["status"] == "source_limit" and (gaps or assessment["challenge"] != "none"):
         return "a limitation of the supplied sources cannot carry an inference challenge or a gap"
     return None
-
-
-def calculation_support(claim, gaps, results):
-    """True when every named gap is a verified calculation restated by the claim."""
-    if not gaps or not set(gaps) <= set(results):
-        return False
-    numbers = []
-    for token in re.findall(r"\d[\d,]*(?:\.\d+)?", claim):
-        try:
-            numbers.append(float(token.replace(",", "")))
-        except ValueError:
-            return False
-    if not numbers:
-        return False
-    for gap in gaps:
-        value = float(results[gap])
-        scaled = (value, value / 1e3, value / 1e6)
-        if not any(any(abs(number - target) <= 1e-9 * max(1.0, abs(target))
-                       for target in scaled) for number in numbers):
-            return False
-    return True
 
 
 def _normalize_audit(result, rows):
@@ -368,9 +339,14 @@ def _normalize_audit(result, rows):
 
 def audit_group(call, name, skill, rows, texts, context, setup=()):
     usable = {key for row in rows for key in row["allowed"]}
-    packet = {"items": rows, "context": context, "evidence": {key: texts[key] for key in sorted(usable)},
+    scoped_context = {**context, "verified_fact_ids": sorted(key for key in usable
+                                                           if key.startswith("verified-"))}
+    scoped_context["verified_calculations"] = sorted(usable.intersection(
+        context.get("verified_calculations", ())))
+    packet = {"items": rows, "context": scoped_context, "evidence": {key: texts[key] for key in sorted(usable)},
               "case_setup": dict(setup),
-              "other_sources": {key: texts[key][:240] for key in sorted(texts.keys() - usable)}}
+              "other_sources": {key: texts[key][:240] for key in sorted(texts.keys() - usable)
+                                if not key.startswith("verified-")}}
     schema = obj(**{
         row["id"]: obj(status=choices("supported", "requires_premise", "contradicted",
                                     "uncertain", "non_claim", "source_limit"),
@@ -390,7 +366,7 @@ def audit_group(call, name, skill, rows, texts, context, setup=()):
             correction = {"errors": errors, "previous_response": result}
         except (ModelResponseError, ModelOutputLimit) as error:
             correction = {"error": str(error),
-                          "saved_raw_response": getattr(error, "raw_path", None)}
+                          "saved_raw_response": str(getattr(error, "raw_path", "") or "")}
         packet = {**packet, "contract_correction": correction}
     raise ValueError(f"scoped audit contract failed: {correction}")
 
@@ -425,10 +401,9 @@ def review_scoped(out, call, request, pack, brief, label):
     texts = _span_texts(pack)
     findings, errors, challenges, uncertain = [], [], [], []
     fact_records, prose_records, verified_facts, calculation_operands = {}, [], {}, {}
-    calculation_results = {}
     names = ("audit", "source-law", "predictor", "explicit-fixed", "mapping-check", "direct-inference",
              "counterexample-finding", "dependency-check", "attribution", "ordering",
-             "alternative", "admission", "effect", "case-scope", "outcome-comparison",
+             "alternative", "effect", "case-scope", "outcome-comparison",
              "source-fidelity", "target-fidelity")
 
     def skill(name):
@@ -441,12 +416,6 @@ def review_scoped(out, call, request, pack, brief, label):
         key = item["id"]
         status = result["status"]
         prefix = f"scoped-{label}-{slug(key)}"
-        if (status == "requires_premise" and set(result["gap_ids"]) <= set(item["allowed"])
-                and calculation_support(item["text"], result["gap_ids"], calculation_results)):
-            result = {**result, "status": "supported", "gap_ids": [],
-                      "evidence_ids": sorted(set(result["evidence_ids"]) | set(result["gap_ids"])),
-                      "reason": result["reason"] + " The numerical result matches the verified calculation."}
-            status = "supported"
         if field and status == "requires_premise" and not result["gap_ids"] and item["allowed"]:
             inference = call(f"{prefix}-direct", skill("direct-inference"),
                              {"target": item["text"], "setup": setup if worked else {},
@@ -485,7 +454,7 @@ def review_scoped(out, call, request, pack, brief, label):
                      "State only the order the evidence establishes.", check["evidence_ids"])
         if result["challenge"] == "dependency":
             outcome, trace = dependencies(call, prefix, skill, item, evidence, setup if worked else {},
-                                          tuple(texts[ref] for ref in verified_facts))
+                                          tuple(texts[ref] for ref in item["allowed"] if ref in verified_facts))
             challenges.append({"location": key, "status": outcome, "trace": trace})
             if outcome == "counterexample":
                 report = call(f"{prefix}-finding", skill("counterexample-finding"),
@@ -495,8 +464,9 @@ def review_scoped(out, call, request, pack, brief, label):
                               obj(observation=TEXT, correction=TEXT), 650)
                 _add(findings, "missing_step", key, report["observation"],
                      report["correction"], result["evidence_ids"])
-            elif outcome in {"uncertain", "not_formalized", "no_witness_in_grid"}:
-                check = dependency_check(call, prefix, skill, item, evidence, setup if worked else {})
+            else:
+                check = dependency_check(call, prefix, skill, item,
+                                         {ref: texts[ref] for ref in item["allowed"]}, setup if worked else {})
                 challenges.append({"location": key, "status": f"dependency_{check['status']}", "trace": check})
                 if check["status"] == "uncertain":
                     uncertain.append(key)
@@ -515,21 +485,17 @@ def review_scoped(out, call, request, pack, brief, label):
                               obj(observation=TEXT, correction=TEXT), 650)
                 _add(findings, "missing_step", key, report["observation"],
                      report["correction"], result["evidence_ids"])
-            elif outcome == "unresolved_scope":
-                alternative = (trace or {}).get("alternative") or {}
-                scope = (trace or {}).get("case_scope") or {}
-                changed = alternative.get("changed_variable", "a decisive input")
-                change = alternative.get("changed_input", "a different value")
-                case = alternative.get("case", "the opposite outcome")
-                observation = (f"The target predicts '{item['text'][:180]}' but the prediction is not "
-                               f"determined as written: {changed} is not fixed by the setup, and the "
-                               f"hypothetical case ({change}) gives {case}, which conflicts with the target. "
-                               f"Scope check: {scope.get('reason', 'unanchored')}")
-                _add(findings, "fidelity", key, observation,
-                     f"State the value or range of {changed}, or qualify the prediction.",
-                     result["evidence_ids"])
-            elif outcome == "uncertain":
-                uncertain.append(key)
+            else:
+                check = _checked(call, f"{prefix}-worked-support", skill("direct-inference"),
+                                 {"target": item["text"], "setup": setup,
+                                  "evidence": {ref: texts[ref] for ref in item["allowed"]}}, item, 700)
+                challenges.append({"location": key, "status": f"worked_support_{check['status']}",
+                                   "trace": check})
+                if check["status"] == "uncertain":
+                    uncertain.append(key)
+                elif check["status"] == "requires_premise":
+                    _add(findings, "missing_step", key, check["reason"],
+                         "Supply the missing input or qualify the prediction.", check["evidence_ids"])
 
     def slug(key):
         return key.replace("/", "-").replace("[", "-").replace("]", "")
@@ -545,7 +511,6 @@ def review_scoped(out, call, request, pack, brief, label):
             check_equation(expression, result, allow_powers=True)
             verified_calculations.append(derivation["id"])
             calculation_operands[derivation["id"]] = set(derivation["operands"])
-            calculation_results[derivation["id"]] = result
             texts[derivation["id"]] = f"{expression}; verified result: {result}"
         context["verified_calculations"] = verified_calculations
         fact_rows = [row(f"facts/{key}", val["proposition"], val["evidence_ids"]) for key, val in facts.items()]
@@ -566,7 +531,6 @@ def review_scoped(out, call, request, pack, brief, label):
                 verified_facts[ref] = assessment["evidence_ids"]
                 scope = facts[key.split("/")[-1]].get("scope")
                 texts[ref] = fact["text"] + (f" Scope: {scope}" if scope else "")
-        context["verified_fact_ids"] = sorted(verified_facts)
         for section in sections_for(brief):
             allowed = set(section["origin_ids"])
             for key in section["fact_ids"]:
