@@ -21,10 +21,10 @@ repaired bundle. No original evidence passage was changed.
 | 15 | Step 2 attributes conferee composition to `d2-1-13`; the exact clause is in the retained but uncited `d2-1-1`. | `2a7d68710e96fe3f8c3931b69c85c6f5a21bac2783730c3e9028d72d940ff346` | `4c88c4ed8a4c00e6899525bbf81f34bb6a4774f5f7a2ffde4c77989513ab43e4` |
 | 19 | The conclusion attributes king-safety to Article 3.9.2 and a legal-move definition to Article 3.10.1. `d1-1-5` ends at Article 3.7.3.4; Article 3.9.2 is in the uncited `d3-1-6`; Article 3.10.1 is absent from the retained passages. | `96eea28bbb0863303265af0ecbc300efb9347dad1c459f6325ae7a8fc9c1b6d6` | `0ecb746ac672d30a7b5ed60f4695382d49df88b0c6d7fc6dfb96eeaa2fee935b` |
 
-Original brief hashes: 15 `001b4ecbbd74c74a76010b0c74b53f8fa3f5a8b3207a05805646f1fae1c45266`;
-19 `6cf6fae57d6f9f79a6d3bca09779426f4e58fe7fb975f72fe5e04edda320b0fc`.
-Repaired brief hashes: 15 `936139c5e75795cb74330720f63d466cbc12275618301ccd87af42ff0bdaa14c`;
-19 `a7b96b53470219b50fce15d9db4e10d9fa26c6a0f1c671101e5453db457d9855`.
+Original brief hashes: 15 `6cf6fae57d6f9f79a6d3bca09779426f4e58fe7fb975f72fe5e04edda320b0fc`;
+19 `001b4ecbbd74c74a76010b0c74b53f8fa3f5a8b3207a05805646f1fae1c45266`.
+Repaired brief hashes: 15 `a7b96b53470219b50fce15d9db4e10d9fa26c6a0f1c671101e5453db457d9855`;
+19 `936139c5e75795cb74330720f63d466cbc12275618301ccd87af42ff0bdaa14c`.
 
 The repair for 19 removes every assertion that depends on the absent
 Article 3.10.1, adds fact `f6` citing `d3-1-6` for Article 3.9.2, and
