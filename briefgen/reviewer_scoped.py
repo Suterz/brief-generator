@@ -29,11 +29,11 @@ ALTERNATIVE = obj(alternative={"anyOf": [
 ]})
 INTEGRITY = obj(status=choices("supported", "requires_premise", "uncertain"),
                 evidence_ids=seq(ID, 0, 4), reason=TEXT)
-NUMERIC = re.compile(r"(?:\d\s*(?:/|out of|of)\s*\d|\d\s*(?:%|percent)|trials?|participants?|subjects?)", re.I)
+NUMERIC = re.compile(r"(?:\d\s*(?:/|out of|of)\s*\d|\d\s*(?:%|percent))", re.I)
 GROUP = re.compile(r"\b(?:seals?|subjects?|participants?|students?|patients?|animals?|people|"
                    r"persons?|individuals?|they|them|their|all|each|every|most|many|several|groups?)\b", re.I)
-ORDER = re.compile(r"\b(?:first|then|next|before|after|finally|followed by|successive|"
-                   r"subsequently|order|sequence)\b", re.I)
+ORDER = re.compile(r"\b(?:first|next|finally|followed by|successive|"
+                   r"subsequently|sequence|order(?!\s+to))\b", re.I)
 STOP = set("""a an the and or but nor so of to in on at by for with from into onto over under
 about as is are was were be been being it its this that these those their there they them
 we our you your he she his her i not no than then when while which who whom whose what
@@ -118,14 +118,17 @@ def _one_alternative(call, prefix, skill, row, evidence, setup, previous=None):
         return "no_counterexample", detail
     scope = _scope(call, prefix, skill, row, changed_case, setup)
     detail["case_scope"] = scope
-    if scope["scope"] == "uncertain":
-        return "uncertain", detail
     if scope["scope"] == "outside":
         return "no_counterexample", detail
     comparison = call(f"{prefix}-outcome", skill("outcome-comparison"),
                       {"target": row["text"], "hypothetical_result": alternative["case"]},
                       obj(outcome=choices("conflicts", "agrees", "uncertain"), reason=TEXT), 450)
     detail["outcome_comparison"] = comparison
+    if scope["scope"] == "uncertain":
+        if (comparison["outcome"] == "conflicts" and admitted["status"] == "admitted"
+                and effect["rule"] == "obeys"):
+            return "unresolved_scope", detail
+        return "uncertain", detail
     if comparison["outcome"] == "agrees":
         return "no_counterexample", detail
     if "uncertain" in (admitted["status"], effect["rule"], comparison["outcome"]):
@@ -219,14 +222,18 @@ def dependencies(call, prefix, skill, row, evidence, setup, verified_texts=()):
     if not source:
         return "not_formalized", None
     if source["source_id"] not in evidence:
-        raise ValueError("law cites a source that is not authorized for this item")
+        return "not_formalized", {"law": source, "invalid_source_id": source["source_id"]}
     source_assumptions, rejected = _validate_assumptions(
         source["assumptions"], evidence[source["source_id"]], row["text"], setup, verified_texts)
     if rejected:
         return "not_formalized", {"law": source, "invalid_assumptions": rejected}
     scope = call(f"{prefix}-explicit-fixed", skill("explicit-fixed"),
                  {"target": row["text"], "setup": setup, "variables": source["variables"]}, FIXED, 550)
-    fixed = explicit_fixed(scope["fixed"], row["text"], setup, source["variables"])
+    try:
+        fixed = explicit_fixed(scope["fixed"], row["text"], setup, source["variables"])
+    except ValueError as error:
+        return "not_formalized", {"law": source, "fixed_error": str(error),
+                                  "explicit_fixed": scope["fixed"]}
     packet = {"target": row["text"], "variables": source["variables"], "setup": setup}
     for attempt in range(2):
         suffix = "-scope" if attempt else ""
@@ -273,20 +280,32 @@ def dependencies(call, prefix, skill, row, evidence, setup, verified_texts=()):
     return "uncertain", detail
 
 
+def _checked(call, name, skill, packet, item, tokens):
+    schema = obj(status=choices("supported", "requires_premise", "uncertain"),
+                 evidence_ids=seq(choices(*item["allowed"]) if item["allowed"] else ID, 0, 4),
+                 reason=TEXT)
+    for attempt in range(2):
+        try:
+            result = call(name if not attempt else f"{name}-contract", skill, packet, schema, tokens)
+            if set(result["evidence_ids"]) <= set(item["allowed"]):
+                return result
+            correction = {"error": "Cite only evidence authorized for this item.",
+                          "previous": result}
+        except (ModelResponseError, ModelOutputLimit) as error:
+            correction = {"error": str(error),
+                          "saved_raw_response": getattr(error, "raw_path", None)}
+        packet = {**packet, "contract_correction": correction}
+    raise ValueError(f"{name}: focused check contract failed")
+
+
 def dependency_check(call, prefix, skill, item, evidence, setup):
-    result = call(f"{prefix}-dependency-check", skill("dependency-check"),
-                  {"target": item["text"], "evidence": evidence, "setup": setup}, INTEGRITY, 700)
-    if not set(result["evidence_ids"]) <= set(item["allowed"]):
-        raise ValueError("dependency check cites evidence not authorized for this item")
-    return result
+    return _checked(call, f"{prefix}-dependency-check", skill("dependency-check"),
+                    {"target": item["text"], "evidence": evidence, "setup": setup}, item, 700)
 
 
 def integrity_check(call, prefix, skill, kind, item, evidence):
-    result = call(f"{prefix}-{kind}", skill(kind),
-                  {"target": item["text"], "evidence": evidence}, INTEGRITY, 650)
-    if not set(result["evidence_ids"]) <= set(item["allowed"]):
-        raise ValueError(f"{kind} check cites evidence not authorized for this item")
-    return result
+    return _checked(call, f"{prefix}-{kind}", skill(kind),
+                    {"target": item["text"], "evidence": evidence}, item, 650)
 
 
 def explicit_fixed(references, target, setup, variables):
@@ -348,8 +367,9 @@ def audit_group(call, name, skill, rows, texts, context, setup=()):
             if not errors:
                 return result
             correction = {"errors": errors, "previous_response": result}
-        except ModelResponseError as error:
-            correction = {"error": str(error), "saved_raw_response": error.raw_path.name}
+        except (ModelResponseError, ModelOutputLimit) as error:
+            correction = {"error": str(error),
+                          "saved_raw_response": getattr(error, "raw_path", None)}
         packet = {**packet, "contract_correction": correction}
     raise ValueError(f"scoped audit contract failed: {correction}")
 
@@ -467,6 +487,19 @@ def review_scoped(out, call, request, pack, brief, label):
                               obj(observation=TEXT, correction=TEXT), 650)
                 _add(findings, "missing_step", key, report["observation"],
                      report["correction"], result["evidence_ids"])
+            elif outcome == "unresolved_scope":
+                alternative = (trace or {}).get("alternative") or {}
+                scope = (trace or {}).get("case_scope") or {}
+                changed = alternative.get("changed_variable", "a decisive input")
+                change = alternative.get("changed_input", "a different value")
+                case = alternative.get("case", "the opposite outcome")
+                observation = (f"The target predicts '{item['text'][:180]}' but the prediction is not "
+                               f"determined as written: {changed} is not fixed by the setup, and the "
+                               f"hypothetical case ({change}) gives {case}, which conflicts with the target. "
+                               f"Scope check: {scope.get('reason', 'unanchored')}")
+                _add(findings, "fidelity", key, observation,
+                     f"State the value or range of {changed}, or qualify the prediction.",
+                     result["evidence_ids"])
             elif outcome == "uncertain":
                 uncertain.append(key)
 

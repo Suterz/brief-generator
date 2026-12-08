@@ -3,8 +3,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from briefgen.reviewer_scoped import (
-    LAW, _normalize_audit, _scope, alternatives, arithmetic_expression, brief_graph,
-    dependencies, explicit_fixed, formal_call, row_contract,
+    LAW, NUMERIC, ORDER, _normalize_audit, _scope, alternatives, arithmetic_expression,
+    brief_graph, dependencies, explicit_fixed, formal_call, integrity_check, row_contract,
 )
 from briefgen.reviewer_v8 import review_bundle
 from briefgen.runtime import ModelOutputLimit
@@ -93,6 +93,15 @@ class ScopedReviewerTests(unittest.TestCase):
         self.assertEqual(formal_call(call, "law", None, {}, "law", LAW, "expression")["assumptions"], [])
         self.assertEqual(calls, ["law", "law-contract"])
 
+    def test_focused_checks_trigger_on_counts_and_sequences_not_incidental_words(self):
+        self.assertTrue(NUMERIC.search("The seal succeeded in 444 of 495 trials."))
+        self.assertTrue(NUMERIC.search("About 90% of the trials succeeded."))
+        self.assertFalse(NUMERIC.search("Blindfolded seals followed the trail."))
+        self.assertTrue(ORDER.search("The keyblock is printed first and then each colour block."))
+        self.assertFalse(ORDER.search("A seal can follow a fish after the fish is out of sight."))
+        self.assertFalse(ORDER.search("The method then computes each quota."))
+        self.assertFalse(ORDER.search("The sample is diluted in order to measure it."))
+
     def test_only_scalar_arithmetic_over_declared_variables_is_formal(self):
         self.assertTrue(arithmetic_expression("5.24 + 1.44*Mw", {"Mw"}))
         self.assertTrue(arithmetic_expression("897934 / 41", set()))
@@ -100,6 +109,53 @@ class ScopedReviewerTests(unittest.TestCase):
         self.assertFalse(arithmetic_expression("P % 4", {"P"}))
         self.assertFalse(arithmetic_expression("log(E) * 1.5", {"E"}))
         self.assertFalse(arithmetic_expression("x * rate", {"x"}))
+
+    def test_unanchored_scope_with_a_conflicting_case_is_a_missing_input_not_a_counterexample(self):
+        def call(name, skill, packet, schema, tokens):
+            if name == "case-alternative":
+                return {"alternative": {"changed_variable": "relative amplitude",
+                                        "changed_input": "weak harmonics",
+                                        "matching_case": "A.",
+                                        "case": "The tone sounds dull."}}
+            if name == "case-admission":
+                return {"status": "admitted", "reason": "Amplitude is free."}
+            if name == "case-effect":
+                return {"rule": "obeys", "reason": "The rule is unchanged."}
+            if name in {"case-case-scope", "case-case-scope-contract"}:
+                return {"scope": "outside", "basis": "unstated", "anchors": [],
+                        "reason": "The amplitude is unspecified."}
+            if name == "case-outcome":
+                return {"outcome": "conflicts", "reason": "Dull versus bright."}
+            raise AssertionError(name)
+
+        status, detail = alternatives(call, "case", lambda name: name,
+                                      {"text": "The harmonic-rich tone sounds brighter."}, {}, {})
+        self.assertEqual(status, "unresolved_scope")
+        self.assertEqual(detail["case_scope"]["scope"], "uncertain")
+
+    def test_unauthorized_law_source_is_not_formalized_not_a_reviewer_error(self):
+        def call(name, skill, packet, schema, tokens):
+            return {"law": {"expression": "x * 2", "source_id": "s9",
+                            "variables": [{"name": "x", "meaning": "input"}], "assumptions": []}}
+
+        verdict, detail = dependencies(call, "test", lambda name: name,
+                                       {"text": "The output doubles the input."}, {"s1": "Output is twice input."}, {})
+        self.assertEqual(verdict, "not_formalized")
+        self.assertEqual(detail["invalid_source_id"], "s9")
+
+    def test_focused_check_retries_an_unauthorized_citation(self):
+        calls = []
+
+        def call(name, skill, packet, schema, tokens):
+            calls.append(name)
+            if name.endswith("-contract"):
+                return {"status": "supported", "evidence_ids": ["d1"], "reason": "Retried."}
+            return {"status": "supported", "evidence_ids": ["d2"], "reason": "Wrong span."}
+
+        item = {"text": "One seal succeeded in 444 of 495 trials.", "allowed": ["d1"]}
+        result = integrity_check(call, "test", lambda name: name, "attribution", item, {"d1": "One seal."})
+        self.assertEqual(result["evidence_ids"], ["d1"])
+        self.assertEqual(calls, ["test-attribution", "test-attribution-contract"])
 
     def test_unformalizable_law_returns_none_instead_of_raising(self):
         calls = []
