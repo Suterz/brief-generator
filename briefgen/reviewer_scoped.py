@@ -332,8 +332,9 @@ def audit_group(call, name, skill, rows, texts, context, setup=()):
 def brief_graph(brief):
     """Reject self, forward and circular step support in the declared outline."""
     content = brief["content"]
-    sections = {"intro": content["introduction"], "conclusion": content["conclusion"]}
+    sections = {"intro": content["introduction"]}
     sections.update({f"step-{index + 1}": step for index, step in enumerate(content.get("steps") or [])})
+    sections["conclusion"] = content["conclusion"]
     order = {key: index for index, key in enumerate(sections)}
     nodes = {}
     for key, section in sections.items():
