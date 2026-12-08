@@ -207,6 +207,22 @@ class ScopedReviewerTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             review_bundle(Path(folder), Call(), request, {}, pack, brief, "test", profile="scoped")
 
+    def test_audit_group_sends_the_skill_path_to_the_runtime(self):
+        from briefgen.reviewer_scoped import audit_group
+
+        class Call:
+            def __call__(self, name, skill, packet, schema, tokens):
+                self.skill = skill
+                return {row["id"]: {"status": "non_claim", "evidence_ids": [],
+                                    "gap_ids": [], "challenge": "none", "reason": "Test."}
+                        for row in packet["items"]}
+
+        call = Call()
+        rows = [{"id": "intro[0]", "text": "A sentence.", "allowed": ["d1"]}]
+        audit_group(call, "test-audit", lambda name: Path(f"scoped-{name}.md"),
+                    rows, {"d1": "A sentence."}, {})
+        self.assertEqual(call.skill, Path("scoped-audit.md"))
+
     def test_supported_verdict_with_an_uncited_gap_becomes_a_missing_premise(self):
         result = {"steps/1[1]": {"status": "supported", "evidence_ids": ["d1"],
                                  "gap_ids": ["d2"], "challenge": "none", "reason": "Needs d2."}}

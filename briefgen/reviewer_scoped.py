@@ -316,7 +316,7 @@ def audit_group(call, name, skill, rows, texts, context, setup=()):
     })
     for attempt in range(2):
         try:
-            result = call(name if not attempt else f"{name}-contract", skill, packet, schema, 1800)
+            result = call(name if not attempt else f"{name}-contract", skill("audit"), packet, schema, 1800)
             result = _normalize_audit(result, rows)
             errors = {row["id"]: error for row in rows
                       if (error := row_contract(row, result[row["id"]], texts))}
