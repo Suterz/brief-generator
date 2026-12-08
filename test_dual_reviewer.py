@@ -2,7 +2,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from briefgen.contracts import validate
 from briefgen.reviewer_v8 import review_bundle
+from briefgen.semantic import repair_plan_schema
 from test_reviewer_v8 import review_fixture
 
 
@@ -48,3 +50,57 @@ class DualReviewerTests(TestCase):
                 self.assertEqual(record["support"]["status"], support_status)
                 self.assertEqual(record["challenge"]["status"], challenge_status)
                 self.assertEqual(record["decision"], expected)
+
+    def test_educational_review_separates_simplification_fact_error_and_citation_repair(self):
+        quote = "An ideal ramp with no friction preserves mechanical energy."
+        claim = "On an ideal frictionless ramp, mechanical energy is conserved."
+        for support, challenge, witness, expected in (
+            ("minor", "clear", "", "accept"),
+            ("supported", "missing_premise", "", "reject"),
+            ("citation_gap", "citation_gap", quote, "repair"),
+            ("citation_gap", "citation_gap", "Not in the evidence.", "withhold"),
+            ("unsupported", "citation_gap", quote, "withhold"),
+        ):
+            with self.subTest(expected=expected), TemporaryDirectory() as out:
+                brief, pack, request, _, _ = review_fixture()
+                brief["content"]["conclusion"]["explanation"] = claim
+                pack["passages"].append({"id": "d2", "quote": quote})
+
+                class Call:
+                    identity = {"model": "test"}
+
+                    def __call__(self, name, skill, packet, schema, tokens):
+                        is_challenge = name.endswith("-challenge")
+                        assessments = {}
+                        for row in packet["claims"]:
+                            target = row["id"] == "conclusion[0]"
+                            status = (challenge if target else "clear") if is_challenge else (
+                                support if target else "supported")
+                            assessment = {"status": status, "evidence_ids": ["d1"],
+                                          "reason": "Identify the premise or retained supporting passage.",
+                                          "correction": "State explicitly that the ramp is frictionless."}
+                            if is_challenge:
+                                assessment.update(gap_ids=["d2"] if status == "citation_gap" else [],
+                                                  gap_quote=witness if target else "")
+                            assessments[row["id"]] = assessment
+                        return validate(schema, assessments)
+
+                result = review_bundle(Path(out), Call(), request, {}, pack, brief, "test",
+                                       profile="educational")
+                self.assertEqual(result["decision"], expected)
+                if expected in {"reject", "repair"}:
+                    finding, = result["findings"]
+                    self.assertEqual(finding["exact_text"], claim)
+                    self.assertTrue(finding["correction"])
+                    self.assertEqual(finding["materiality"], "material" if expected == "reject" else "citation_only")
+
+    def test_citation_only_plan_cannot_research_or_edit_wording(self):
+        schema = repair_plan_schema(
+            {"facts": [{"proposition": "Claim.", "evidence_ids": ["d1"]}]}, citation_only=True)
+        plan = {"action": "revise", "reason": "Bind the supporting quote.", "witnesses": [],
+                "fields": ["/facts/0/evidence_ids"]}
+        validate(schema, plan)
+        with self.assertRaises(ValueError):
+            validate(schema, {**plan, "action": "research"})
+        with self.assertRaises(ValueError):
+            validate(schema, {**plan, "fields": ["/facts/0/proposition"]})

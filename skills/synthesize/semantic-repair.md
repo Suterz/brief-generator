@@ -24,6 +24,12 @@ qualify unsupported optional details by selecting a targeted revision.
 Fields are JSON pointers relative to content (for example /steps/0/explanation,
 /example or /facts/1/proposition). Do not include both a parent and child.
 
+When `citation_only` is true, use the retained citation and exact witness
+in the finding. Select only the relevant reference lists. Preserve all
+claim wording and do not seek additional sources. If the exact mapping
+cannot be repaired, report no_progress. For a material wording problem,
+apply the smallest sufficient correction or qualification.
+
 Reconsider when the brief already contains the required reasoning: return
 one or more textual JSON pointers and exact quotes, and explain why the
 objection is wrong. Do not use reconsideration to dismiss other real defects.

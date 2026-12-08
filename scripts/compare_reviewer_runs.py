@@ -21,9 +21,9 @@ def case_labels(cases, only):
     return rows
 
 
-def receipt_calls(directory, label):
+def receipt_calls(directory, label=None):
     seconds, responses, invalid, prompt_tokens, completion_tokens = [], 0, 0, 0, 0
-    attempts = list(directory.glob(f"*-{label}-*.input.json"))
+    attempts = list(directory.glob(f"*-{label}-*.input.json" if label else "*.input.json"))
     for path in attempts:
         stem = path.name.removesuffix(".input.json")
         receipt = directory / f"{stem}.json"

@@ -26,9 +26,14 @@ def patch_paths(node, prefix=""):
         yield from patch_paths(value, path)
 
 
-def repair_plan_schema(content):
-    return obj(action=choices("research", "revise", "reconsider", "clarify", "unsupported", "no_progress"),
-               reason=TEXT, fields=seq(choices(*patch_paths(content)), 0, 8),
+def repair_plan_schema(content, *, citation_only=False):
+    paths = list(patch_paths(content))
+    actions = ("research", "revise", "reconsider", "clarify", "unsupported", "no_progress")
+    if citation_only:
+        paths = [path for path in paths if path.rsplit("/", 1)[-1] in {"evidence_ids", "fact_ids", "origin"}]
+        actions = ("revise", "no_progress")
+    return obj(action=choices(*actions),
+               reason=TEXT, fields=seq(choices(*paths) if paths else TEXT, 0, 8 if paths else 0),
                witnesses=seq(obj(path=TEXT, quote=TEXT), 0, 8))
 
 
@@ -190,7 +195,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                     raise Stop("reviewer_dispute", "Owner disputed the rejection; the receipts are preserved.")
                 result = review_bundle(run_out, run_call, request, assignment, pack, candidate,
                                        label, profile=profile)
-                if result["decision"] not in {"accept", "reject"}:
+                if result["decision"] not in {"accept", "reject", "repair"}:
                     raise Stop(result["decision"], "The brief review could not establish a content verdict.")
                 return result["findings"]
     ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
@@ -243,13 +248,18 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                         passed = True
                         break
         intake_rejection = (rejection if attempt == 1 else None)
+        citation_only = not intake_rejection and bool(feedback) and all(
+            item.get("kind") == "citation_gap" and item.get("materiality") == "citation_only"
+            for item in feedback)
         plan_packet = {**planning_packet(packet, feedback, intake_rejection, history), **inspection,
                        "rejected_brief": brief, "findings": feedback if not intake_rejection else [],
                        "intake_rejection": intake_rejection}
-        if frozen_research:
+        if frozen_research or citation_only:
             plan_packet["research_frozen"] = True
+        if citation_only:
+            plan_packet["citation_only"] = True
         plan = call(f"web-repair-plan-{label}", SYNTH / "semantic-repair.md",
-                    plan_packet, repair_plan_schema(brief["content"]), 850)
+                     plan_packet, repair_plan_schema(brief["content"], citation_only=citation_only), 850)
         action = plan["action"]
         history.append({"brief_sha256": digest(brief), "action": action,
                         "fields": plan["fields"], "reason": plan["reason"]})

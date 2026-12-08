@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 from briefgen.contracts import digest, read, save
+from briefgen.educational_quality import evaluation_policy
 from briefgen.reviewer_v8 import reviewer_fingerprint
 
 
@@ -41,14 +42,18 @@ def main():
     if digest(key) != commitment["key_sha256"] or len(key) != commitment["count"]:
         parser.error("unseen labels do not match their sealed commitment")
     verdicts = {}
+    policy = evaluation_policy(profile, read(Path(config["cases"]))) if profile == "educational" else None
     for case, item in sorted(key.items()):
         result = read(args.out / f"review-v8-{case}.json")
         expected = {"supported": "accept", "unsupported": "reject"}[item["expected"]]
+        if policy:
+            expected = policy["unseen_dispositions"].get(f"{item['family']}:{item['expected']}", expected)
         verdicts[case] = {"expected": expected, "actual": result["decision"],
                           "match": result["decision"] == expected and not result["errors"]}
     passed = bool(verdicts) and all(row["match"] for row in verdicts.values())
     save(args.out / "validation.json", {
         "passed": passed, "gate_sha256": digest(gate), "commitment": commitment, "cases": verdicts,
+        **({"evaluation_policy": policy["schema_version"]} if policy else {}),
     })
     return 0 if passed else 1
 

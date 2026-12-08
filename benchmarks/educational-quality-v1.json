@@ -1,0 +1,17 @@
+{
+  "schema_version": "EducationalQuality/1",
+  "benchmark": "reviewer-v8-cases-v2.json",
+  "unseen_dispositions": {"citation_widening:unsupported": "repair"},
+  "flawed": {
+    "01": {"class": "material", "decision": "reject", "basis": "The brighter-tone prediction can fail with the same component frequencies and weak upper-harmonic amplitudes."},
+    "02": {"class": "material", "decision": "reject", "basis": "Treating bending stress as stiffness and ignoring neutral-axis distance can change the conclusion."},
+    "05": {"class": "material", "decision": "reject", "basis": "The count 444/495 is for one test animal; presenting it as a multi-animal result overstates the observation."},
+    "16": {"class": "material", "decision": "reject", "basis": "Teaching the keyblock as necessarily printed first gives an unsupported workflow order, central to this explanation."},
+    "28": {"class": "citation_only", "decision": "repair", "basis": "The true-size and foreshortening principles are in retained d5-4-58, not the declared d5-4-57. Citation repair must be verified without changing the claim or evidence."}
+  },
+  "accepted_examples": {
+    "06": {"class": "minor", "basis": "The introduction describes the brief's analytical contrast; it need not assert that the experimenters discussed deliberate lying."},
+    "08": {"class": "acceptable_simplification", "basis": "The example explicitly models PCM payload without headers or metadata, so the idealization is part of the case."},
+    "26": {"class": "acceptable_simplification", "basis": "The explicit unscaled-branch condition permits the topology-only explanation; no claim is made that every tree uses unscaled branches."}
+  }
+}

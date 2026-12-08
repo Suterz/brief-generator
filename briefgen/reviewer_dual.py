@@ -1,5 +1,6 @@
 """Two independent semantic decisions on the same bounded claim packet."""
 from .contracts import ID, TEXT, check_equation, choices, digest, obj, save, seq
+from .evidence_refs import resolve_quote
 from .reviewer_scoped import brief_graph
 from .reviewer_v8 import _add, _content_tokens, _skill_sha, _span_texts, _synth, sections_for
 from .runtime import ModelOutputLimit, ModelResponseError
@@ -7,6 +8,7 @@ from .runtime import ModelOutputLimit, ModelResponseError
 
 SUPPORT = ("supported", "unsupported", "uncertain", "non_claim")
 CHALLENGE = ("clear", "missing_premise", "contradiction", "counterexample", "uncertain")
+MATERIAL = {"missing_premise", "contradiction", "counterexample"}
 
 
 def claim_groups(rows, texts, budget):
@@ -51,8 +53,10 @@ def claim_packet(group, texts, request, calculation_ids):
     }
 
 
-def assessment_schema(group, packet, *, challenge):
+def assessment_schema(group, packet, *, challenge, educational=False):
     statuses = CHALLENGE if challenge else SUPPORT
+    if educational:
+        statuses += ("minor", "citation_gap")
     rows = {}
     for row in group:
         allowed = row["authorized"]
@@ -64,29 +68,38 @@ def assessment_schema(group, packet, *, challenge):
         if challenge:
             index = sorted((packet["uncited_search_index"].keys() |
                             packet["authorized_excerpts"].keys()) - set(allowed))
-            columns["gap_ids"] = seq(choices(*index) if index else ID, 0, min(2, len(index)))
+            columns["gap_ids"] = seq(choices(*index) if index else ID, 0, min(1 if educational else 2, len(index)))
+            if educational:
+                columns["gap_quote"] = {"type": "string", "maxLength": 340}
+        if educational:
+            columns["correction"] = {"type": "string", "maxLength": 360}
         rows[row["id"]] = obj(**columns)
     return obj(**rows)
 
 
 def decision_for(row, support, challenge):
     """Resolve the two judgments without a third semantic call."""
-    if challenge["status"] in {"contradiction", "counterexample", "missing_premise"}:
+    if challenge["status"] in MATERIAL:
         return "reject", challenge["reason"]
+    if challenge["status"] == "citation_gap":
+        if support["status"] == "unsupported":
+            return "withhold", "The support call found a material objection beyond citation bookkeeping."
+        return "repair", challenge["reason"]
     if support["status"] == "unsupported":
         return "reject", support["reason"]
     if support["status"] == "non_claim" and row["kind"] == "fact":
         return "withhold", "A declared fact could not be assessed as a claim."
-    if "uncertain" in (support["status"], challenge["status"]):
+    if support["status"] in {"uncertain", "citation_gap"} or challenge["status"] == "uncertain":
         return "withhold", "At least one independent assessment could not settle this claim."
     return "accept", support["reason"]
 
 
-def review_dual(out, call, request, pack, brief, label, budget):
+def review_dual(out, call, request, pack, brief, label, budget, *, educational=False):
     content = brief["content"]
     texts = _span_texts(pack)
     findings, errors, uncertain, facts, prose, witness_rows = [], [], [], {}, [], []
-    skills = {name: _synth() / f"dual-{name}.md" for name in ("support", "challenge")}
+    profile = "educational" if educational else "dual"
+    skills = {name: _synth() / f"{profile}-{name}.md" for name in ("support", "challenge")}
     try:
         brief_graph(brief)
         derivations = {}
@@ -121,11 +134,15 @@ def review_dual(out, call, request, pack, brief, label, budget):
 
         for index, group in enumerate(claim_groups(rows, texts, budget)):
             packet = claim_packet(group, texts, request, derivations.keys())
+            if educational:
+                packet["audience"] = request.get("audience", "")
             judgments = {}
             for name, skill in skills.items():
-                schema = assessment_schema(group, packet, challenge=name == "challenge")
+                schema = assessment_schema(group, packet, challenge=name == "challenge",
+                                           educational=educational)
                 try:
-                    judgments[name] = call(f"dual-{label}-{index:02}-{name}", skill, packet, schema, 2100)
+                    judgments[name] = call(f"{profile}-{label}-{index:02}-{name}", skill, packet, schema,
+                                           2800 if educational else 2100)
                 except (ModelOutputLimit, ModelResponseError) as error:
                     errors.append({"kind": "response_contract", "location": f"{index:02}-{name}",
                                    "observation": str(error)})
@@ -134,19 +151,44 @@ def review_dual(out, call, request, pack, brief, label, budget):
                 record = {name: result[loc] for name, result in judgments.items()}
                 if len(record) == 2:
                     support, challenge = record["support"], record["challenge"]
-                    if support["status"] == "supported" and not support["evidence_ids"]:
+                    if support["status"] in {"supported", "minor"} and not support["evidence_ids"]:
                         errors.append({"kind": "response_contract", "location": loc,
                                        "observation": "Support needs authorized evidence."})
-                    elif challenge["gap_ids"] and challenge["status"] != "missing_premise":
+                    elif challenge["gap_ids"] and challenge["status"] != (
+                            "citation_gap" if educational else "missing_premise"):
                         errors.append({"kind": "response_contract", "location": loc,
-                                       "observation": "A citation gap must identify a missing premise."})
+                                       "observation": "Gap references are inconsistent with the challenge status."})
                     else:
                         decision, reason = decision_for(item, support, challenge)
+                        if educational and challenge["status"] == "citation_gap":
+                            gap = next(iter(challenge["gap_ids"]), None)
+                            excerpt = (packet["uncited_search_index"].get(gap)
+                                       or packet["authorized_excerpts"].get(gap, ""))
+                            offsets = (resolve_quote(texts[gap], challenge["gap_quote"])
+                                       if gap and resolve_quote(excerpt, challenge["gap_quote"]) else None)
+                            if offsets is None:
+                                decision = "withhold"
+                                reason = "The proposed citation does not have an exact witness in collected evidence."
                         record["decision"] = decision
-                        if decision == "reject":
+                        if decision in {"reject", "repair"}:
                             refs = challenge["gap_ids"] + challenge["evidence_ids"] + support["evidence_ids"]
-                            _add(findings, "missing_evidence" if challenge["gap_ids"] else "fidelity",
-                                 loc, reason, "Supply the missing support or qualify the claim.", refs)
+                            origin = challenge if challenge["status"] in MATERIAL | {"citation_gap"} else support
+                            correction = (origin["correction"].strip() if educational else
+                                          "Supply the missing support or qualify the claim.")
+                            if not correction:
+                                errors.append({"kind": "response_contract", "location": loc,
+                                               "observation": "A finding needs a targeted correction."})
+                            else:
+                                kind = ("citation_gap" if decision == "repair" else
+                                        "missing_evidence" if challenge["gap_ids"] else "fidelity")
+                                _add(findings, kind, loc, reason, correction, refs)
+                                if educational:
+                                    findings[-1].update(exact_text=item["text"], materiality=(
+                                        "citation_only" if decision == "repair" else "material"))
+                                    if decision == "repair":
+                                        start, end = offsets
+                                        findings[-1].update(citation_id=gap, citation_quote=texts[gap][start:end],
+                                                            citation_start=start, citation_end=end)
                         elif decision == "withhold":
                             uncertain.append(loc)
                 if item["kind"] == "fact":
@@ -160,9 +202,12 @@ def review_dual(out, call, request, pack, brief, label, budget):
     except (ValueError, RuntimeError, OSError, ArithmeticError) as error:
         errors.append({"kind": "reviewer_error", "location": label, "observation": str(error)})
 
-    decision = "reviewer_error" if errors else "reject" if findings else "withhold" if uncertain else "accept"
+    material = any(finding["kind"] != "citation_gap" for finding in findings)
+    decision = ("reviewer_error" if errors else "reject" if material else "withhold" if uncertain else
+                "repair" if findings else "accept")
     receipt = {
-        "schema_version": "DualBriefReview/1", "brief_sha256": digest(brief), "status": decision,
+        "schema_version": "EducationalBriefReview/1" if educational else "DualBriefReview/1",
+        "brief_sha256": digest(brief), "status": decision,
         "decision": decision, "model": call.identity, "facts": facts, "prose": prose,
         "facts_sha256": digest(facts), "prose_sha256": digest(prose),
         "findings": findings, "errors": errors, "uncertain": uncertain, "resolved_witnesses": witness_rows,
