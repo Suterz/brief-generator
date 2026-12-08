@@ -29,4 +29,7 @@ Check a hypothetical under its explicit and independently established
 context. An unspecified factor is free if it could materially change
 the outcome; the intended conclusion cannot set that factor. A checked
 calculation establishes the result under its inputs, not their applicability.
+An accurate source limitation needs no publication proving the absence
+of a universal rule. Treat an explicit, consistent statement about what
+these excerpts do not establish as a supported limit, citing those excerpts.
 Use an empty correction unless a repair is needed.

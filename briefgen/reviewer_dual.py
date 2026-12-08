@@ -11,7 +11,15 @@ CHALLENGE = ("clear", "missing_premise", "contradiction", "counterexample", "unc
 MATERIAL = {"missing_premise", "contradiction", "counterexample"}
 
 
-def claim_groups(rows, texts, budget):
+def claim_groups(rows, texts, budget, *, educational=False):
+    if educational:
+        buckets = {}
+        for row in rows:
+            key = (row["kind"], bool(row.get("case")), tuple(row["authorized"]))
+            buckets.setdefault(key, []).append(row)
+        for bucket in buckets.values():
+            yield from claim_groups(bucket, texts, budget)
+        return
     group, used, size = [], set(), 0
     for row in rows:
         refs = set(row["authorized"])
@@ -71,6 +79,8 @@ def assessment_schema(group, packet, *, challenge, educational=False):
             columns["gap_ids"] = seq(choices(*index) if index else ID, 0, min(1 if educational else 2, len(index)))
             if educational:
                 columns["gap_quote"] = {"type": "string", "maxLength": 340}
+                if row["id"].startswith("example/result["):
+                    columns["variation_check"] = {"type": "string", "minLength": 1, "maxLength": 320}
         if educational:
             columns["correction"] = {"type": "string", "maxLength": 360}
         rows[row["id"]] = obj(**columns)
@@ -92,6 +102,19 @@ def decision_for(row, support, challenge):
     if support["status"] in {"uncertain", "citation_gap"} or challenge["status"] == "uncertain":
         return "withhold", "At least one independent assessment could not settle this claim."
     return "accept", support["reason"]
+
+
+def prerequisite_sources(content, fact_origins):
+    """Resolve citations through explicit earlier outline links, never from neighboring rows."""
+    outline = [("intro", "introduction", content["introduction"])]
+    outline.extend((f"step-{i + 1}", f"steps/{i}", item) for i, item in enumerate(content["steps"]))
+    outline.append(("conclusion", "conclusion", content["conclusion"]))
+    closures, inherited = {}, {}
+    for step, location, item in outline:
+        ancestors = set().union(*(closures[parent] for parent in item.get("requires", ())))
+        inherited[location] = ancestors
+        closures[step] = ancestors.union(*(fact_origins[fact] for fact in item["fact_ids"]))
+    return inherited
 
 
 def review_dual(out, call, request, pack, brief, label, budget, *, educational=False):
@@ -117,6 +140,7 @@ def review_dual(out, call, request, pack, brief, label, budget, *, educational=F
             return claim
 
         fact_origins = {fact["id"]: fact["evidence_ids"] for fact in content["facts"]}
+        prerequisites = prerequisite_sources(content, fact_origins) if educational else {}
         rows = [row(f"facts/{fact['id']}", fact["proposition"], fact["evidence_ids"], "fact")
                 for fact in content["facts"]]
         example = content.get("example") or {}
@@ -129,10 +153,14 @@ def review_dual(out, call, request, pack, brief, label, budget, *, educational=F
                 allowed.update(fact_origins[fact_id])
             case = (example_case if loc in {"example/result", "example/limits"} else
                     {"question": transfer["question"]} if loc in {"transfer/answer", "transfer/reasoning"} else None)
-            rows.extend(row(f"{loc}[{i}]", text, allowed, "prose", case)
-                        for i, text in enumerate(section["sentences"]))
+            inherited = prerequisites.get(loc, set()) - allowed
+            for i, text in enumerate(section["sentences"]):
+                item = row(f"{loc}[{i}]", text, allowed | inherited, "prose", case)
+                if inherited:
+                    item["prerequisite_evidence_ids"] = sorted(inherited.intersection(item["authorized"]))
+                rows.append(item)
 
-        for index, group in enumerate(claim_groups(rows, texts, budget)):
+        for index, group in enumerate(claim_groups(rows, texts, budget, educational=educational)):
             packet = claim_packet(group, texts, request, derivations.keys())
             if educational:
                 packet["audience"] = request.get("audience", "")

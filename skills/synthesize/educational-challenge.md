@@ -16,6 +16,13 @@ change a condition that is fixed. Give the decisive evidence or missing
 condition in `reason` and the smallest scientifically valid replacement
 or qualification in `correction`.
 
+For a worked prediction, fill `variation_check` before deciding. Identify
+the input the source rule makes decisive, then say which given words fix
+it, or what could happen if it changes with the rest held fixed. The name,
+presence, or count of factors does not fix their magnitude. A prediction
+cannot be its own premise. If a computation fully specifies its inputs,
+say which inputs are fixed rather than inventing a different case.
+
 Use `citation_gap` only if the existing collected evidence supports the
 claim as written and the defect is only a missing reference. Name one
 unauthorized retained source in `gap_ids` and copy an exact supporting
@@ -29,3 +36,6 @@ Use `minor` for a supported nonessential improvement and `clear` for a
 valid simplification or a search with no surviving objection. They do
 not supply positive support. Use `uncertain` only when a material issue
 could not be resolved. Leave `correction` empty if no repair is needed.
+An accurate statement limiting what the collected sources establish is
+not an unsupported claim about the world; silence about a universal rule
+does not require a source explicitly denying that rule.

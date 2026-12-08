@@ -3,12 +3,29 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from briefgen.contracts import validate
+from briefgen.reviewer_dual import claim_groups, prerequisite_sources
 from briefgen.reviewer_v8 import review_bundle
 from briefgen.semantic import repair_plan_schema
 from test_reviewer_v8 import review_fixture
 
 
 class DualReviewerTests(TestCase):
+    def test_educational_batches_do_not_share_unauthorized_evidence(self):
+        packets = [{"id": f"facts/f{i}", "kind": "fact", "text": str(i), "authorized": [ref]}
+                   for i, ref in enumerate(("d1", "d2", "d1"))]
+        groups = list(claim_groups(packets, {"d1": "One", "d2": "Two"}, 100, educational=True))
+        self.assertEqual(groups, [[packets[0], packets[2]], [packets[1]]])
+
+    def test_step_inherits_only_explicit_prerequisite_sources(self):
+        content = {"introduction": {"fact_ids": ["f1"]}, "steps": [
+            {"fact_ids": ["f2"], "requires": ["intro"]},
+            {"fact_ids": ["f3"], "requires": []},
+        ], "conclusion": {"fact_ids": [], "requires": ["step-1"]}}
+        result = prerequisite_sources(content, {"f1": ["d1"], "f2": ["d2"], "f3": ["d3"]})
+        self.assertEqual(result["steps/0"], {"d1"})
+        self.assertEqual(result["steps/1"], set())
+        self.assertEqual(result["conclusion"], {"d1", "d2"})
+
     def test_two_independent_decisions_preserve_a_challenge_and_never_promote_uncertainty(self):
         for support_status, challenge_status, expected in (
             ("supported", "counterexample", "reject"),
