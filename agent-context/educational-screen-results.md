@@ -62,3 +62,36 @@ configuration or continue cycling prompts. At that point, the next
 informative comparison needs a stronger reference or a materially
 different inference setup with the same evidence and evaluation.
 No sealed packet is read on a screen failure.
+
+## Bounded replay result: `a3ee020`
+
+The screen still failed, **3/5** versus **2/5** for `31b0015`.
+The valid 28 control now passed alongside valid 01 and 08. The
+prerequisite evidence corrected the valid doorway inference without
+altering its bundle. Flawed 01 and flawed 28 both received `accept`,
+so one material error and one required citation repair escaped.
+There were no withholds or contract failures; no repair was attempted.
+
+- Flawed 01's challenge identified relative harmonic strength and
+  explained that negligible harmonics would weaken the brightness
+  contrast. It then asserted that this was not the given case,
+  although the setup fixes only the presence and frequencies of the
+  harmonics. Both semantic calls supported the conclusion, and the
+  aggregator preserved those incorrect judgments.
+- Flawed 28's `facts/f4` packet now gives only `d5-4-57` as authorized
+  and shows `d5-4-58` separately as uncited. The former ends with
+  “This enables all planes parallel to the picture plane to”; the
+  latter starts “retain their true size, shape, and proportions.”
+  Both semantic calls attributed the latter text to the authorized
+  excerpt and returned no citation objection.
+
+The replay took 92 timed calls, 4,934 call seconds, 199,303 prompt
+tokens, and 33,881 completion tokens. Compared with the first screen,
+the scoped context cost 38 additional calls and 876 additional call
+seconds while leaving the material miss unresolved. Without a matched
+raw completion endpoint, there is no stronger-model comparison.
+These are capability limits of the tested local reviewer stack; they
+do not isolate the base model from quantization, context, or decoding.
+The bounded replay is complete. Do not advance to the full gate,
+open the sealed controls, or start the saved-brief or story stages
+on these results. No additional same-stack prompt replay is queued.
