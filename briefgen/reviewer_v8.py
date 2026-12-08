@@ -31,6 +31,19 @@ def _skill_sha(relative):
     return hashlib.sha256((Path(__file__).resolve().parent.parent / relative).read_bytes()).hexdigest()
 
 
+def reviewer_fingerprint(profile):
+    """Bind a qualification to the reviewer's executable rules and prompts."""
+    names = ["reviewer_v8", "arithmetic", "contracts", "evidence_refs", "runtime"]
+    skills = [SKILL_FACTS, SKILL_PROSE]
+    if profile == "scoped":
+        names.extend(("reviewer_scoped", "proof_refs"))
+        skills = [f"skills/synthesize/{path.name}" for path in sorted(_synth().glob("scoped-*.md"))]
+    elif profile != "v8":
+        raise ValueError(f"unknown reviewer profile: {profile}")
+    files = [f"briefgen/{name}.py" for name in names] + skills
+    return digest({"profile": profile, "files": {name: _skill_sha(name) for name in files}})
+
+
 FINDING_V8 = obj(
     kind=choices("missing_evidence", "missing_step", "fidelity", "clarity", "capability", "editorial"),
     location={"type": "string", "minLength": 1, "maxLength": 160},

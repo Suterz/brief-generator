@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import check_brief, digest, read, save, verify_snapshots
-from briefgen.reviewer_v8 import review_bundle
+from briefgen.reviewer_v8 import review_bundle, reviewer_fingerprint
 from briefgen.runtime import Calls
 
 
@@ -30,7 +30,8 @@ def main():
 
     with Calls.for_tandem(out, args.tandem_root, lease).tandem(args.tandem_root) as call:
         config = {"model": call.identity, "cases": str(args.cases), "cases_sha256": digest(cases),
-                  "root": str(args.root), "budget": args.budget, "review_profile": args.profile}
+                  "root": str(args.root), "budget": args.budget, "review_profile": args.profile,
+                  "reviewer_sha256": reviewer_fingerprint(args.profile)}
         config_path = out / "config.json"
         if config_path.exists() and read(config_path) != config:
             raise ValueError("gate configuration changed; use a fresh run directory")

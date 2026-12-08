@@ -102,9 +102,15 @@ def main():
     cases = load(args.cases)
     only = {item for item in args.only.split(",") if item}
     labels = case_labels(cases, only)
+    configs = [load(path / "config.json") if (path / "config.json").exists() else {}
+               for path in (args.baseline, args.candidate)]
+    if all(configs) and any(configs[0].get(key) != configs[1].get(key)
+                            for key in ("model", "cases_sha256", "budget")):
+        parser.error("runs must use the same model runtime, manifest and budget")
     result = {
         "baseline": str(args.baseline),
         "candidate": str(args.candidate),
+        "configs": configs,
         "baseline_summary": run_summary(args.baseline, labels),
         "candidate_summary": run_summary(args.candidate, labels),
     }

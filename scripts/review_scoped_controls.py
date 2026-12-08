@@ -2,8 +2,8 @@
 from argparse import ArgumentParser
 from pathlib import Path
 
-from briefgen.contracts import read, save
-from briefgen.reviewer_v8 import review_bundle
+from briefgen.contracts import digest, read, save
+from briefgen.reviewer_v8 import review_bundle, reviewer_fingerprint
 from briefgen.runtime import Calls
 
 
@@ -28,12 +28,25 @@ def main():
     for name in ("root", "out", "cases"):
         parser.add_argument(f"--{name}", required=True, type=Path)
     parser.add_argument("--profile", choices=("scoped", "v8"), default="scoped")
+    parser.add_argument("--gate-config", type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
+    packets = read(args.cases)
     summary = {}
     with Calls.for_tandem(args.out, args.root, lease).tandem(args.root) as call:
-        for key, packet in sorted(read(args.cases).items()):
+        config = {
+            "model": call.identity, "review_profile": args.profile,
+            "reviewer_sha256": reviewer_fingerprint(args.profile),
+            "packets_sha256": digest(packets),
+        }
+        if args.gate_config:
+            gate_config = read(args.gate_config)
+            if any(config[key] != gate_config[key]
+                   for key in ("model", "review_profile", "reviewer_sha256")):
+                parser.error("control run must use the gate's exact reviewer and runtime")
+        save(args.out / "config.json", config)
+        for key, packet in sorted(packets.items()):
             request, evidence, brief = control_bundle(packet)
             receipt = review_bundle(args.out, call, request, {}, evidence, brief, key,
                                     profile=args.profile)

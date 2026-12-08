@@ -6,6 +6,9 @@ import re
 import sys
 from pathlib import Path
 
+from briefgen.contracts import digest
+from briefgen.reviewer_v8 import reviewer_fingerprint
+
 DEFECTS = {
     "01": ("worked example predicts a brighter tone from extra harmonics without amplitudes",
            [r"amplitude|strength|level|balance", r"bright|buzz|timbre|tone quality"]),
@@ -43,11 +46,20 @@ def main():
     cases = json.loads(args.cases.read_text())
     only = set(args.only.split(",")) if args.only else set()
     config = json.loads((args.out / "config.json").read_text())
-    report = {"cases": {}, "failures": []}
+    report = {"cases": {}, "failures": [], "config_sha256": digest(config)}
+    if not args.only and (
+            config.get("cases_sha256") != digest(cases) or
+            config.get("review_profile") not in {"scoped", "v8"} or
+            config.get("reviewer_sha256") != reviewer_fingerprint(config["review_profile"])):
+        report["failures"].append("Full gate does not bind to this manifest and reviewer")
     if not args.only and (len(cases["flawed"]) != 5 or len(cases["accepted"]) != 30):
         report["failures"].append("Full qualification requires 5 flawed and 30 accepted bundles")
     if not args.only and args.repeat_out is None:
         report["failures"].append("Core-case stability replay is missing")
+    if args.repeat_out:
+        repeat_config = args.repeat_out / "config.json"
+        if not repeat_config.exists() or json.loads(repeat_config.read_text()) != config:
+            report["failures"].append("Core repeat did not use the frozen gate configuration")
     for kind in ("flawed", "accepted"):
         expected = "reject" if kind == "flawed" else "accept"
         for topic in sorted(cases[kind]):
