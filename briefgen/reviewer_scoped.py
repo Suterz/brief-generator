@@ -146,25 +146,45 @@ def alternatives(call, prefix, skill, row, evidence, setup, previous=None):
     return status, detail
 
 
+_ARITHMETIC_NODES = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Name, ast.Load,
+                     ast.Add, ast.Sub, ast.Mult, ast.Div, ast.Pow, ast.UAdd, ast.USub)
+
+
+def arithmetic_expression(expression, variables):
+    """True only for scalar arithmetic over the declared variable names."""
+    try:
+        tree = ast.parse(expression.strip().replace("^", "**"), mode="eval")
+    except SyntaxError:
+        return False
+    for node in ast.walk(tree):
+        if not isinstance(node, _ARITHMETIC_NODES):
+            return False
+        if isinstance(node, ast.Constant) and type(node.value) not in (int, float):
+            return False
+        if isinstance(node, ast.Name) and node.id not in variables:
+            return False
+    return True
+
+
 def formal_call(call, name, skill, packet, key, shape, expression):
     schema = obj(**{key: {"anyOf": [shape, {"type": "null"}]}})
     for attempt in range(2):
         value = call(name if not attempt else f"{name}-contract", skill, packet, schema, 850)[key]
         if value is None:
             return None
+        variables = {variable["name"] for variable in value.get("variables", [])}
+        variables.update(variable["name"] for variable in packet.get("variables", [])
+                         if isinstance(variable, dict) and "name" in variable)
         expressions = [value[expression], *(comparison[side] for comparison in value["assumptions"]
                                             for side in ("left", "right"))]
-        try:
-            for term in expressions:
-                ast.parse(term.strip().replace("^", "**"), mode="eval")
-        except SyntaxError:
-            packet = {**packet, "contract_correction": {
-                "error": "Only computable arithmetic belongs in expressions and comparisons. Return the "
-                         "determined quantity as a right-hand-side expression, not an equation; move prose "
-                         "definitions into variables. Functions, units and relations are not arithmetic.",
-                "previous": value}}
-            continue
-        return value
+        if all(arithmetic_expression(term, variables) for term in expressions):
+            return value
+        packet = {**packet, "contract_correction": {
+            "error": "Only computable arithmetic over declared scalar variables belongs in expressions and "
+                     "comparisons. Return the determined quantity as a right-hand-side expression, not an "
+                     "equation; move prose definitions into variables. Functions, units, tuples, percentages "
+                     "and relations are not arithmetic.",
+            "previous": value}}
     return None
 
 
@@ -220,8 +240,13 @@ def dependencies(call, prefix, skill, row, evidence, setup, verified_texts=()):
         if rejected:
             detail["invalid_target_assumptions"] = rejected
             return "not_formalized", detail
-        witness = search_dependency(source["expression"], target["predictor"], target["relation"],
-                                    fixed=fixed, assumptions=[*source_assumptions, *target_assumptions])
+        try:
+            witness = search_dependency(source["expression"], target["predictor"], target["relation"],
+                                        fixed=fixed,
+                                        assumptions=[*source_assumptions, *target_assumptions])
+        except (ValueError, ArithmeticError) as error:
+            detail["witness_error"] = str(error)
+            return "not_formalized", detail
         detail["witness"] = witness
         fidelity = obj(status=choices("faithful", "unfaithful", "uncertain"), reason=TEXT)
         checked_target = call(f"{prefix}-target-fidelity{suffix}", skill("target-fidelity"),

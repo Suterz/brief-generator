@@ -3,8 +3,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from briefgen.reviewer_scoped import (
-    LAW, _normalize_audit, _scope, alternatives, brief_graph, dependencies, explicit_fixed,
-    formal_call, row_contract,
+    LAW, _normalize_audit, _scope, alternatives, arithmetic_expression, brief_graph,
+    dependencies, explicit_fixed, formal_call, row_contract,
 )
 from briefgen.reviewer_v8 import review_bundle
 from briefgen.runtime import ModelOutputLimit
@@ -91,6 +91,25 @@ class ScopedReviewerTests(unittest.TestCase):
             return {"law": {**law, "assumptions": [{"left": "x", "operator": "=", "right": "an hourly rate"}]}}
 
         self.assertEqual(formal_call(call, "law", None, {}, "law", LAW, "expression")["assumptions"], [])
+        self.assertEqual(calls, ["law", "law-contract"])
+
+    def test_only_scalar_arithmetic_over_declared_variables_is_formal(self):
+        self.assertTrue(arithmetic_expression("5.24 + 1.44*Mw", {"Mw"}))
+        self.assertTrue(arithmetic_expression("897934 / 41", set()))
+        self.assertFalse(arithmetic_expression("897,934 / 41", set()))
+        self.assertFalse(arithmetic_expression("P % 4", {"P"}))
+        self.assertFalse(arithmetic_expression("log(E) * 1.5", {"E"}))
+        self.assertFalse(arithmetic_expression("x * rate", {"x"}))
+
+    def test_unformalizable_law_returns_none_instead_of_raising(self):
+        calls = []
+
+        def call(name, skill, packet, schema, tokens):
+            calls.append(name)
+            return {"law": {"expression": "P % 4 = 0", "source_id": "s1",
+                            "variables": [{"name": "P", "meaning": "position"}], "assumptions": []}}
+
+        self.assertIsNone(formal_call(call, "law", None, {}, "law", LAW, "expression"))
         self.assertEqual(calls, ["law", "law-contract"])
 
     def test_fixed_input_requires_a_real_case_witness(self):

@@ -17,6 +17,10 @@ A claim that the evidence is "not proof of" or "does not establish" a
 proposition is a limitation, not a positive assertion requiring the
 source to negate that proposition.
 
+A sentence that only describes the brief's own purpose, organization, or
+what a later section will explain is `non_claim`; it is not a factual
+assertion about the world.
+
 Do not turn an ordinary geometric inference, a standard descriptive
 gloss, or a monotonic consequence of a stated mechanism into a demand
 for a verbatim source. A consequence is direct when no additional free
@@ -42,10 +46,12 @@ merely for its operations. Separate focused calls may confirm these
 checks. If wording contains unrelated concerns, name the decisive
 obstacle in `reason`.
 
-Flag `dependency` when the claim asserts proportionality, a quantitative
-direction, or sole dependence under fixed inputs. Flag `worked_result`
-for a particular predicted effect of a hypothetical case. Leave
-`challenge` at `none` otherwise.
+Flag `dependency` when the claim makes a quantitative prediction, a
+quantitative direction, or sole dependence under fixed inputs. A
+qualitative use of "proportional" as the name or description of an
+apportionment procedure, without a quantitative prediction, is not a
+dependency challenge. Flag `worked_result` for a particular predicted
+effect of a hypothetical case. Leave `challenge` at `none` otherwise.
 
 If the packet carries `contract_correction`, keep the semantic judgment
 and fix the response keys or evidence references indicated.
