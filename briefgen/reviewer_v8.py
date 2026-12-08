@@ -17,6 +17,7 @@ from .evidence_refs import quote_key as _quote_key, resolve_quote
 
 SKILL_FACTS = "skills/synthesize/semantic-review-facts-v2.md"
 SKILL_PROSE = "skills/synthesize/semantic-review-prose-v2.md"
+REVIEW_PROFILES = ("v8", "scoped", "dual")
 SYNTH = None  # resolved lazily from the installed package path
 
 
@@ -35,9 +36,11 @@ def reviewer_fingerprint(profile):
     """Bind a qualification to the reviewer's executable rules and prompts."""
     names = ["reviewer_v8", "arithmetic", "contracts", "evidence_refs", "runtime"]
     skills = [SKILL_FACTS, SKILL_PROSE]
-    if profile == "scoped":
+    if profile in {"scoped", "dual"}:
         names.extend(("reviewer_scoped", "proof_refs"))
-        skills = [f"skills/synthesize/{path.name}" for path in sorted(_synth().glob("scoped-*.md"))]
+        if profile == "dual":
+            names.append("reviewer_dual")
+        skills = [f"skills/synthesize/{path.name}" for path in sorted(_synth().glob(f"{profile}-*.md"))]
     elif profile != "v8":
         raise ValueError(f"unknown reviewer profile: {profile}")
     files = [f"briefgen/{name}.py" for name in names] + skills
@@ -626,6 +629,9 @@ def _resolved_witnesses(texts, assessments):
 def review_bundle(out, call, request, assignment, pack, brief, label, budget=18000, *, profile=None):
     """Run the v8 fact and prose audits. Returns a durable review record."""
     profile = profile or os.getenv("BRIEFGEN_REVIEW_PROFILE", "v8")
+    if profile == "dual":
+        from .reviewer_dual import review_dual
+        return review_dual(out, call, request, pack, brief, label, budget)
     if profile == "scoped":
         from .reviewer_scoped import review_scoped
         return review_scoped(out, call, request, pack, brief, label)

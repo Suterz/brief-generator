@@ -22,26 +22,23 @@ def case_labels(cases, only):
 
 
 def receipt_calls(directory, label):
-    calls, seconds, prompt_tokens, completion_tokens = 0, [], 0, 0
-    for path in directory.glob("*.json"):
-        if ".input." in path.name or ".response." in path.name:
+    seconds, responses, invalid, prompt_tokens, completion_tokens = [], 0, 0, 0, 0
+    attempts = list(directory.glob(f"*-{label}-*.input.json"))
+    for path in attempts:
+        stem = path.name.removesuffix(".input.json")
+        receipt = directory / f"{stem}.json"
+        raw = directory / f"{stem}.response.json"
+        if receipt.exists():
+            seconds.append(load(receipt)["wall_seconds"])
+        if not raw.exists():
             continue
-        try:
-            value = load(path)
-        except (ValueError, OSError):
-            continue
-        if not isinstance(value, dict) or "wall_seconds" not in value:
-            continue
-        if label not in path.name:
-            continue
-        calls += 1
-        seconds.append(value["wall_seconds"])
-        raw = path.with_suffix(".response.json")
-        if raw.exists():
-            usage = load(raw).get("usage") or {}
-            prompt_tokens += usage.get("prompt_tokens") or 0
-            completion_tokens += usage.get("completion_tokens") or 0
-    return {"calls": calls, "wall_seconds": round(sum(seconds), 3),
+        responses += 1
+        invalid += not receipt.exists()
+        usage = load(raw).get("usage") or {}
+        prompt_tokens += usage.get("prompt_tokens") or 0
+        completion_tokens += usage.get("completion_tokens") or 0
+    return {"calls": len(attempts), "raw_responses": responses, "unvalidated_responses": invalid,
+            "timed_calls": len(seconds), "wall_seconds": round(sum(seconds), 3),
             "median_call_seconds": round(statistics.median(seconds), 3) if seconds else None,
             "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
 
@@ -67,6 +64,8 @@ def run_summary(directory, labels):
             "defect_named": gate_case.get("defect_named"),
             "findings": len(record.get("findings", [])),
             "errors": len(record.get("errors", [])),
+            "response_contract_errors": sum(error["kind"] in {"response_contract", "reviewer_contract"}
+                                            for error in record.get("errors", [])),
             **cost,
         }
     total = len(rows)
@@ -83,6 +82,10 @@ def run_summary(directory, labels):
             "missing": sum(row["decision"] == "missing" for row in rows.values()),
             "defects_named": sum(row["defect_named"] is True for row in rows.values()),
             "model_calls": sum(row["calls"] for row in rows.values()),
+            "raw_responses": sum(row["raw_responses"] for row in rows.values()),
+            "unvalidated_responses": sum(row["unvalidated_responses"] for row in rows.values()),
+            "response_contract_errors": sum(row["response_contract_errors"] for row in rows.values()),
+            "timed_calls": sum(row["timed_calls"] for row in rows.values()),
             "total_wall_seconds": round(sum(seconds), 3),
             "median_case_seconds": round(statistics.median(seconds), 3) if seconds else None,
             "prompt_tokens": sum(row["prompt_tokens"] for row in rows.values()),

@@ -3,7 +3,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
-from briefgen.reviewer_v8 import review_bundle, reviewer_fingerprint
+from briefgen.reviewer_v8 import REVIEW_PROFILES, review_bundle, reviewer_fingerprint
 from briefgen.runtime import Calls
 
 
@@ -27,7 +27,7 @@ def main():
     parser = ArgumentParser(description=__doc__)
     for name in ("root", "out", "cases"):
         parser.add_argument(f"--{name}", required=True, type=Path)
-    parser.add_argument("--profile", choices=("scoped", "v8"), default="scoped")
+    parser.add_argument("--profile", choices=REVIEW_PROFILES, default="scoped")
     parser.add_argument("--gate-config", type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)

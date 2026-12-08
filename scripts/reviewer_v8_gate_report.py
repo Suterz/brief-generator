@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from briefgen.contracts import digest
-from briefgen.reviewer_v8 import reviewer_fingerprint
+from briefgen.reviewer_v8 import REVIEW_PROFILES, reviewer_fingerprint
 
 DEFECTS = {
     "01": ("worked example predicts a brighter tone from extra harmonics without amplitudes",
@@ -49,7 +49,7 @@ def main():
     report = {"cases": {}, "failures": [], "config_sha256": digest(config)}
     if not args.only and (
             config.get("cases_sha256") != digest(cases) or
-            config.get("review_profile") not in {"scoped", "v8"} or
+            config.get("review_profile") not in REVIEW_PROFILES or
             config.get("reviewer_sha256") != reviewer_fingerprint(config["review_profile"])):
         report["failures"].append("Full gate does not bind to this manifest and reviewer")
     if not args.only and (len(cases["flawed"]) != 5 or len(cases["accepted"]) != 30):

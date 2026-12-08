@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import check_brief, digest, read, save, verify_snapshots
-from briefgen.reviewer_v8 import review_bundle, reviewer_fingerprint
+from briefgen.reviewer_v8 import REVIEW_PROFILES, review_bundle, reviewer_fingerprint
 from briefgen.runtime import Calls
 
 
@@ -17,7 +17,7 @@ def main():
     parser.add_argument("--tandem-root", type=Path, required=True)
     parser.add_argument("--only", default="")
     parser.add_argument("--budget", type=int, default=18000)
-    parser.add_argument("--profile", choices=("v8", "scoped"), default="v8")
+    parser.add_argument("--profile", choices=REVIEW_PROFILES, default="v8")
     args = parser.parse_args()
 
     cases = read(args.cases)
