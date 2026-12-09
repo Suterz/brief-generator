@@ -17,6 +17,8 @@ class FixedFindingsTests(TestCase):
         material = parse_findings("MATERIAL|conclusion[0]|s1|Confuses the result.|Report the measured result.",
                                   self.packet)
         self.assertEqual(decide([{"verified": True, "findings": citation}]), "citation_repair")
+        self.assertEqual(decide([{"verified": True, "findings": citation + material}]), "withhold")
+        material[0]["location"] = "conclusion[1]"
         self.assertEqual(decide([{"verified": True, "findings": citation + material}]), "material_correction")
 
     def test_unverified_and_unresolved_tasks_are_not_acceptances(self):

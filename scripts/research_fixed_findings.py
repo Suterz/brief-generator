@@ -8,7 +8,7 @@ from briefgen.evidence_refs import resolve_quote
 from scripts.research_capacity import development_cases
 from scripts.research_focused_review import COMMON, TASKS
 from scripts.research_fixed_suite import FIXED_TASKS
-from scripts.research_holistic import run
+from scripts.research_holistic import run, verify_replay
 
 
 OUTPUT = """Use only these lines in your final answer (no markdown or additional commentary).
@@ -19,6 +19,11 @@ For a citation-only correction, one line per finding:
 CITATION|claim ID from citation_map|retained but unauthorized excerpt ID|short exact witness from that excerpt|why that binding is needed
 If a material question is unresolved, output WITHHOLD|specific reason.
 Do not report optional refinements or duplicate findings in the same task."""
+QUALITATIVE_SCOPE = (
+    "An isolated factual assertion is not a causal link or generalization. Leave checking its source "
+    "binding to the citation task. Do not infer falsehood from absence of support in its authorized "
+    "excerpt; require an identifiable erroneous inference before asking to rewrite a conclusion."
+)
 
 
 def parse_findings(text, packet):
@@ -62,7 +67,12 @@ def parse_findings(text, packet):
 def decide(task_results):
     if any(not row["verified"] for row in task_results):
         return "incomplete"
-    kinds = {finding["kind"] for row in task_results for finding in row["findings"]}
+    findings = [finding for row in task_results for finding in row["findings"]]
+    materials = {item["location"] for item in findings if item["kind"] == "material_correction"}
+    citations = {item["location"] for item in findings if item["kind"] == "citation_repair"}
+    if materials & citations:
+        return "withhold"
+    kinds = {finding["kind"] for finding in findings}
     for kind in ("withhold", "material_correction", "citation_repair"):
         if kind in kinds:
             return kind
@@ -80,6 +90,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "out", "development"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--qualitative-scope-replay", type=Path,
+                        help="Prior four-case routing screen; rerun only the role with the changed scope")
     args = parser.parse_args()
     commitments = read(Path(__file__).resolve().parents[1] / "benchmarks/holistic-commitments.json")
     development, key = development_cases(args.development, commitments["development"])
@@ -89,23 +101,42 @@ def main():
     packets = {case: development[case] for case in selected}
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "grading-key.json", selected)
-    save(args.out / "config.json", {"packets_sha256": digest(packets), "tasks": list(FIXED_TASKS),
-                                    "completion_limit": 11800, "context": 24576,
-                                    "reasoning_budget": 10000, "effort": "low",
-                                    "output_contract_sha256": digest(OUTPUT)})
+    config = {"packets_sha256": digest(packets), "tasks": list(FIXED_TASKS),
+              "completion_limit": 11800, "context": 24576, "reasoning_budget": 10000,
+              "effort": "low", "output_contract_sha256": digest(OUTPUT)}
+    if args.qualitative_scope_replay:
+        if read(args.qualitative_scope_replay / "config.json") != config:
+            raise ValueError("prior experiment does not match the frozen four-case configuration")
+        config["qualitative_scope_sha256"] = digest(QUALITATIVE_SCOPE)
+        config["reuse_from"] = str(args.qualitative_scope_replay)
+    save(args.out / "config.json", config)
     reports = {case: {} for case in packets}
     for task in FIXED_TASKS:
         active = {case: packet for case, packet in packets.items() if applicable(task, packet)}
         out = args.out / task
-        captures = run(args.root, out, "deepseek", 24576, active,
-                       instruction=f"{COMMON}\n\nVerification task: {TASKS[task]}\n\n{OUTPUT}",
-                       reasoning_budget=10000, completion_limit=11800, reasoning_effort="low") if active else {}
+        instruction = f"{COMMON}\n\nVerification task: {TASKS[task]}"
+        if args.qualitative_scope_replay and task == "qualitative_links":
+            instruction += f"\n{QUALITATIVE_SCOPE}"
+        instruction += f"\n\n{OUTPUT}"
+        reused = bool(active and args.qualitative_scope_replay and task != "qualitative_links")
+        if reused:
+            out = args.qualitative_scope_replay / task
+            verify_replay(out, active, instruction=instruction)
+            captures = read(out / "metrics.json")
+            if set(captures) != set(active):
+                raise ValueError("prior task's capture inventory does not match")
+        elif active:
+            captures = run(args.root, out, "deepseek", 24576, active, instruction=instruction,
+                           reasoning_budget=10000, completion_limit=11800, reasoning_effort="low")
+        else:
+            captures = {}
         for case, packet in packets.items():
             if case not in active:
                 result = {"verified": True, "skipped_not_applicable": True, "findings": [], "call_seconds": 0}
             else:
                 capture = captures[case]
-                result = {"verified": capture["scorable"], "findings": [], "call_seconds": capture.get("wall_seconds", 0)}
+                result = {"verified": capture["scorable"], "findings": [], "call_seconds": capture.get("wall_seconds", 0),
+                          "reused": reused}
                 if capture["scorable"]:
                     raw = read(out / f"{case}.response.json")["choices"][0]["message"]["content"]
                     try:
@@ -120,7 +151,9 @@ def main():
     save(args.out / "summary.json", {"dispositions": dispositions,
                                     "counts": dict(Counter(dispositions.values())),
                                     "call_seconds": sum(row["call_seconds"] for rows in reports.values()
-                                                        for row in rows.values())})
+                                                        for row in rows.values()),
+                                    "new_call_seconds": sum(row["call_seconds"] for rows in reports.values()
+                                                            for row in rows.values() if not row.get("reused"))})
 
 
 if __name__ == "__main__":
