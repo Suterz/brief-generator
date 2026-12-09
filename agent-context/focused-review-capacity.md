@@ -51,3 +51,29 @@ No new benchmark split, production reviewer, model download, paid
 inference, or media is part of this screen. Both holdouts remain
 closed until their existing gates. No production reintegration
 without the agreed report and approval checkpoint.
+
+## Offline repair-interface check
+
+The research guard in `scripts/research_repair_guard.py` binds a field
+to the brief revision hash, its stable owner ID, and the hash of the
+original value. It resolves the coordinate through the existing
+`semantic.field` parser. Citation-only verification checks a unique
+original witness in a retained passage, the specific appended binding,
+preserved wording, and unchanged evidence and request. This verifies
+effect and provenance, not semantic sufficiency.
+
+Read-only receipt replay confirmed both failure mechanisms:
+
+- Scoped run topic 05, `repair/content-brief-02.json`: the intended
+  stable `f4` resolves to `/facts/3/proposition`. The archived
+  `repair-route-02.json` instead requested `/facts/4/proposition` and
+  `/facts/4/evidence_ids/0`.
+- Scoped run topic 28: the proposed witness resolves in `d5-4-58`,
+  but the archived `outcome.json` fails the binding postcondition.
+  No retained bundle was edited to force a pass. A separate test
+  fixture shows that an exact binding-only change passes and that
+  wording changes in a citation-only patch do not.
+
+The guard is not wired into production. Any later integration must
+also demonstrate that changes from a real finding remove the decisive
+error and that the final re-review is independent of the initial audit.
