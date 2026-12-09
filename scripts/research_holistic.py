@@ -80,7 +80,7 @@ def frozen_cases(root, manifest, topics):
 
 
 @contextmanager
-def host_memory(out):
+def host_memory(out, runtime_pid=None):
     stopped = threading.Event()
     def record():
         with (out / "host-memory.jsonl").open("w") as stream:
@@ -94,6 +94,23 @@ def host_memory(out):
                     field, value = line.split()
                     if field in {"pswpin", "pswpout", "pgmajfault"}:
                         values[field] = int(value)
+                if runtime_pid is not None:
+                    process = Path(f"/proc/{runtime_pid}")
+                    for name, fields in (("status", {"VmRSS", "VmHWM", "VmSwap"}),
+                                         ("smaps_rollup", {"Pss"})):
+                        try:
+                            lines = (process / name).read_text().splitlines()
+                        except OSError:
+                            continue
+                        for line in lines:
+                            field, separator, value = line.partition(":")
+                            if separator and field in fields:
+                                values[field] = int(value.split()[0])
+                    try:
+                        stat = (process / "stat").read_text().rsplit(")", 1)[1].split()
+                        values["process_major_faults"] = int(stat[9])
+                    except OSError:
+                        pass
                 print(json.dumps({"epoch": time.time(), **values}), file=stream, flush=True)
                 stopped.wait(2)
     worker = threading.Thread(target=record)
@@ -153,12 +170,12 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
     with model_server(runtime, weights, lease, out / "model.log", flags, env,
                       root / "runtime/tandem/gpu-runtime-owner.json", context=context) as endpoint:
         call.endpoint = endpoint
+        call.runtime_pid = read(root / "runtime/tandem/gpu-runtime-owner.json")["pid"]
         save(out / "load.json", {"startup_seconds_including_weight_verification": time.monotonic() - started})
         yield call
 
 
-def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL_TOKENS,
-              reasoning_effort=None):
+def rendered_input(call, model, messages, reasoning_effort=None):
     rendered = api(call.endpoint, "/apply-template", {"messages": messages})["prompt"]
     active = (rendered.rstrip().endswith("<think>") if model != "oss" else
               "Reasoning: high" in rendered and "<|start|>assistant" in rendered)
@@ -170,12 +187,19 @@ def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL
         raise ValueError("rendered template did not honor requested native reasoning effort")
     prompt = len(api(call.endpoint, "/tokenize", {"content": rendered, "add_special": True,
                                                    "parse_special": True})["tokens"])
+    return {"rendered_sha256": digest(rendered), "rendered_tokens": prompt,
+            "rendered_reasoning_effort": rendered_effort}
+
+
+def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL_TOKENS,
+              reasoning_effort=None):
+    rendered = rendered_input(call, model, messages, reasoning_effort)
+    prompt = rendered["rendered_tokens"]
     reserve = context - prompt - completion_limit
     if reserve < HEADROOM:
         raise ValueError(f"whole packet requires {prompt} prompt tokens; full completion reserve does not fit")
-    return {"rendered_sha256": digest(rendered), "rendered_tokens": prompt,
-            "effective_context": context, "completion_limit": completion_limit, "reserved_headroom": reserve,
-            "rendered_reasoning_effort": rendered_effort}
+    return {**rendered, "effective_context": context, "completion_limit": completion_limit,
+            "reserved_headroom": reserve}
 
 
 def complete_capture(receipt, ready, model, *, reasoning_budget=BUDGET):
@@ -222,19 +246,23 @@ def utilization(receipt, ready, reasoning_budget):
 
 
 def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
-        reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS, reasoning_effort=None):
+        reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS, reasoning_effort=None,
+        sizing_packets=None):
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
               "packets_sha256": digest(packets), "reasoning_budget": reasoning_budget if model == "deepseek" else None,
               "completion_reserve": completion_limit}
     if reasoning_effort is not None:
         config["reasoning_effort"] = reasoning_effort
+    if sizing_packets is not None:
+        config["sizing_packets_sha256"] = digest(sizing_packets)
     if (path := out / "config.json").exists() and read(path) != config:
         raise ValueError("whole-brief research inputs changed; choose a fresh directory")
     save(path, config)
     save(out / "packets.json", packets)
     with serving(model, root, out, context, reasoning_budget=reasoning_budget,
-                 reasoning_effort=reasoning_effort) as call, sample_gpu(out), host_memory(out):
+                 reasoning_effort=reasoning_effort) as call, sample_gpu(out), host_memory(
+                     out, call.runtime_pid if sizing_packets is not None else None):
         props = api(call.endpoint, "/props")
         effective = props.get("default_generation_settings", {}).get("n_ctx")
         save(out / "runtime.json", {"model": call.identity, "props": props,
@@ -242,6 +270,16 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
                                     "effective_context_tokens": effective})
         if props.get("total_slots") != 1 or effective != context:
             raise ValueError(f"expected one {context}-token serving slot; server reports {effective}")
+        if sizing_packets is not None:
+            import math
+
+            sizing = {}
+            for label, packet in sizing_packets.items():
+                measured = rendered_input(call, model, messages_for(packet, instruction), reasoning_effort)
+                required = math.ceil(1.2 * measured["rendered_tokens"]) + completion_limit + HEADROOM
+                sizing[label] = {**measured, "required_for_20_percent_growth": required,
+                                 "growth_fits": required <= effective}
+            save(out / "sizing.json", sizing)
         metrics = {}
         for label, packet in packets.items():
             messages = messages_for(packet, instruction)

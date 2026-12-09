@@ -7,6 +7,7 @@ from unittest.mock import patch
 from briefgen.contracts import save
 from briefgen.runtime import sha
 from scripts.research_benchmark import make_bundle
+from scripts.research_capacity import development_cases
 from scripts.research_focused_review import utilization_summary
 from scripts.research_holistic import (
     complete_capture, messages_for, pinned_identity, preflight, utilization, verify_replay, whole_packet,
@@ -14,6 +15,13 @@ from scripts.research_holistic import (
 
 
 class HolisticResearchTests(TestCase):
+    def test_capacity_refuses_non_development_split_before_opening_packets(self):
+        with TemporaryDirectory() as root:
+            path = Path(root)
+            save(path / "commitment.json", {"split": "holdout"})
+            with self.assertRaisesRegex(ValueError, "only use the frozen development split"):
+                development_cases(path, {})
+
     def test_explicit_effort_must_be_present_in_the_native_render(self):
         messages = [{"role": "user", "content": "Whole brief."}]
         client = SimpleNamespace(endpoint="test")
