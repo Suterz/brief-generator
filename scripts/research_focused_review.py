@@ -103,12 +103,17 @@ def main():
     parser.add_argument("--context", choices=(16384, 18432, 24576, 32768, 65536), default=18432, type=int)
     parser.add_argument("--reasoning-budget", default=BUDGET, type=int)
     parser.add_argument("--completion-limit", default=BUDGET + FINAL_TOKENS, type=int)
+    parser.add_argument("--reasoning-effort", choices=("low", "high", "max"))
+    parser.add_argument("--effort-replay-from", type=Path,
+                        help="Previous receipt directory for the same single task")
     args = parser.parse_args()
     if not 0 < args.reasoning_budget < args.completion_limit:
         parser.error("completion must reserve space for reasoning and the final answer")
     tasks = args.task or list(DEFAULT_TASKS)
     if len(set(tasks)) != len(tasks):
         parser.error("duplicate task")
+    if args.effort_replay_from and (len(tasks) != 1 or args.reasoning_effort is None):
+        parser.error("a matched effort replay requires one task and an explicit effort")
     packets, key = frozen_cases(args.root, read(args.manifest), "01,02,05,16,28")
     topics = set(args.panel.split(","))
     if not topics <= {row["topic"] for row in key.values()}:
@@ -121,10 +126,18 @@ def main():
     save(args.out / "packets.json", packets)
     summaries, completion = {}, {label: True for label in packets}
     for task in tasks:
+        instruction = f"{COMMON}\n\nVerification task: {TASKS[task]}"
+        if args.effort_replay_from:
+            prior = read(args.effort_replay_from / "config.json")
+            if (prior["context_tokens"], prior["reasoning_budget"], prior["completion_reserve"]) != (
+                    args.context, args.reasoning_budget, args.completion_limit):
+                raise ValueError("matched effort replay cannot change context or token budgets")
+            verify_replay(args.effort_replay_from, packets, instruction=instruction)
         print(f"starting {task}", flush=True)
         records = run(args.root, args.out / task, "deepseek", args.context, packets,
-                      instruction=f"{COMMON}\n\nVerification task: {TASKS[task]}",
-                      reasoning_budget=args.reasoning_budget, completion_limit=args.completion_limit)
+                      instruction=instruction,
+                      reasoning_budget=args.reasoning_budget, completion_limit=args.completion_limit,
+                      reasoning_effort=args.reasoning_effort)
         summaries[task] = utilization_summary(records)
         completion = {label: done and records[label]["scorable"] for label, done in completion.items()}
         save(args.out / "summary.json", {

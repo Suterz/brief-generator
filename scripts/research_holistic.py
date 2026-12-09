@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import random
+import re
 import statistics
 import threading
 import time
@@ -115,7 +116,7 @@ def pinned_identity(weights):
 
 
 @contextmanager
-def serving(model, root, out, context, *, reasoning_budget=BUDGET):
+def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_effort=None):
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     started = time.monotonic()
     runtime = root / STOCK
@@ -139,6 +140,10 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET):
         paths = [str(runtime.parent), str(root / "runtime/toolchain/lib")]
         flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "on",
                  "--reasoning-format", "deepseek", "--reasoning-budget", str(reasoning_budget)]
+        if reasoning_effort is not None:
+            flags.extend(("--chat-template-kwargs", json.dumps({"reasoning_effort": reasoning_effort})))
+    elif reasoning_effort is not None:
+        raise ValueError("explicit DeepSeek reasoning effort is not portable to this model")
     env = {**os.environ, "LD_LIBRARY_PATH": os.pathsep.join(paths + [os.getenv("LD_LIBRARY_PATH", "")])}
     if model == "deepseek":
         env.update(LLAMA_MOE_SHARE_TUNE="0", LLAMA_MOE_ARENA_RESERVE_MIB="8192")
@@ -152,19 +157,25 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET):
         yield call
 
 
-def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL_TOKENS):
+def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL_TOKENS,
+              reasoning_effort=None):
     rendered = api(call.endpoint, "/apply-template", {"messages": messages})["prompt"]
     active = (rendered.rstrip().endswith("<think>") if model != "oss" else
               "Reasoning: high" in rendered and "<|start|>assistant" in rendered)
     if not active or any(message["content"] not in rendered for message in messages):
         raise ValueError("rendered template did not preserve the full input and native reasoning setting")
+    marker = re.search(r"Reasoning Effort: (\d+) \(range 1-100", rendered) if model == "deepseek" else None
+    rendered_effort = int(marker[1]) if marker else None
+    if reasoning_effort is not None and rendered_effort != {"low": 50, "high": 75, "max": 100}[reasoning_effort]:
+        raise ValueError("rendered template did not honor requested native reasoning effort")
     prompt = len(api(call.endpoint, "/tokenize", {"content": rendered, "add_special": True,
                                                    "parse_special": True})["tokens"])
     reserve = context - prompt - completion_limit
     if reserve < HEADROOM:
         raise ValueError(f"whole packet requires {prompt} prompt tokens; full completion reserve does not fit")
     return {"rendered_sha256": digest(rendered), "rendered_tokens": prompt,
-            "effective_context": context, "completion_limit": completion_limit, "reserved_headroom": reserve}
+            "effective_context": context, "completion_limit": completion_limit, "reserved_headroom": reserve,
+            "rendered_reasoning_effort": rendered_effort}
 
 
 def complete_capture(receipt, ready, model, *, reasoning_budget=BUDGET):
@@ -184,13 +195,13 @@ def messages_for(packet, instruction=INSTRUCTION):
             {"role": "user", "content": json.dumps(packet, ensure_ascii=False, indent=1)}]
 
 
-def verify_replay(reference, packets):
+def verify_replay(reference, packets, *, instruction=INSTRUCTION):
     originals = read(reference / "packets.json")
     for label, packet in packets.items():
         if packet != originals[label]:
             raise ValueError(f"{label}: frozen whole-brief packet changed")
         receipt = reference / f"{label}.input.json"
-        if receipt.exists() and messages_for(packet) != read(receipt)["request"]["messages"]:
+        if receipt.exists() and messages_for(packet, instruction) != read(receipt)["request"]["messages"]:
             raise ValueError(f"{label}: model-facing messages differ from the reference")
 
 
@@ -211,16 +222,19 @@ def utilization(receipt, ready, reasoning_budget):
 
 
 def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
-        reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS):
+        reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS, reasoning_effort=None):
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
               "packets_sha256": digest(packets), "reasoning_budget": reasoning_budget if model == "deepseek" else None,
               "completion_reserve": completion_limit}
+    if reasoning_effort is not None:
+        config["reasoning_effort"] = reasoning_effort
     if (path := out / "config.json").exists() and read(path) != config:
         raise ValueError("whole-brief research inputs changed; choose a fresh directory")
     save(path, config)
     save(out / "packets.json", packets)
-    with serving(model, root, out, context, reasoning_budget=reasoning_budget) as call, sample_gpu(out), host_memory(out):
+    with serving(model, root, out, context, reasoning_budget=reasoning_budget,
+                 reasoning_effort=reasoning_effort) as call, sample_gpu(out), host_memory(out):
         props = api(call.endpoint, "/props")
         effective = props.get("default_generation_settings", {}).get("n_ctx")
         save(out / "runtime.json", {"model": call.identity, "props": props,
@@ -232,7 +246,8 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         for label, packet in packets.items():
             messages = messages_for(packet, instruction)
             try:
-                ready = preflight(call, model, messages, effective, completion_limit=completion_limit)
+                ready = preflight(call, model, messages, effective, completion_limit=completion_limit,
+                                  reasoning_effort=reasoning_effort)
             except (ValueError, RuntimeError, OSError) as error:
                 metrics[label] = {"scorable": False, "status": "preflight_failure", "error": str(error)}
             else:

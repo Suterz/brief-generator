@@ -1,15 +1,33 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase
+from unittest.mock import patch
 
 from briefgen.contracts import save
 from briefgen.runtime import sha
 from scripts.research_benchmark import make_bundle
 from scripts.research_focused_review import utilization_summary
-from scripts.research_holistic import complete_capture, messages_for, pinned_identity, utilization, verify_replay, whole_packet
+from scripts.research_holistic import (
+    complete_capture, messages_for, pinned_identity, preflight, utilization, verify_replay, whole_packet,
+)
 
 
 class HolisticResearchTests(TestCase):
+    def test_explicit_effort_must_be_present_in_the_native_render(self):
+        messages = [{"role": "user", "content": "Whole brief."}]
+        client = SimpleNamespace(endpoint="test")
+        for effort, should_pass in ((50, True), (75, False)):
+            prompt = f"Reasoning Effort: {effort} (range 1-100)\nWhole brief.<think>"
+            with patch("scripts.research_holistic.api", side_effect=[{"prompt": prompt}, {"tokens": [1, 2]}]):
+                if should_pass:
+                    self.assertEqual(
+                        preflight(client, "deepseek", messages, 18432, reasoning_effort="low")[
+                            "rendered_reasoning_effort"], 50)
+                else:
+                    with self.assertRaisesRegex(ValueError, "did not honor"):
+                        preflight(client, "deepseek", messages, 18432, reasoning_effort="low")
+
     def test_capacity_pressure_is_independent_of_reasoning_and_completion_pressure(self):
         ready = {"effective_context": 18432, "rendered_tokens": 6404,
                  "completion_limit": 9800, "reserved_headroom": 2228}
