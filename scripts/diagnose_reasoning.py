@@ -52,9 +52,11 @@ def sample_gpu(out):
             sampler.wait()
 
 
-def transact(call, name, messages, schema=None, *, limit=6000):
+def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_prompt=None):
     path = call.out / f"{name}.json"
-    data = {"messages": messages, "temperature": 0, "seed": 437, "max_tokens": limit}
+    data = {"messages": messages, "temperature": 0, "seed": seed, "max_tokens": limit}
+    if cache_prompt is not None:
+        data["cache_prompt"] = cache_prompt
     if schema is not None:
         data["response_format"] = {"type": "json_schema",
                                    "json_schema": {"name": "result", "schema": generation_schema(schema)}}
@@ -93,8 +95,9 @@ def transact(call, name, messages, schema=None, *, limit=6000):
             pass
     status = "truncated" if choice.get("finish_reason") == "length" else "complete"
     receipt.update(status=status, finished_epoch=ended, wall_seconds=ended - started,
-                   usage=usage, reasoning_tokens=reasoning_tokens, reasoning_token_basis=reasoning_basis,
-                   reasoning_chars=len(reasoning), final_chars=len(content), finish_reason=choice.get("finish_reason"))
+                    usage=usage, reasoning_tokens=reasoning_tokens, reasoning_token_basis=reasoning_basis,
+                    reasoning_chars=len(reasoning), final_chars=len(content), finish_reason=choice.get("finish_reason"),
+                    server_truncated=bool(raw.get("truncated") or choice.get("truncated")))
     if schema is not None:
         try:
             receipt["parsed"] = validate(schema, json.loads(content))
