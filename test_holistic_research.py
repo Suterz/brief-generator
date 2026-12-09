@@ -1,0 +1,31 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from scripts.research_benchmark import make_bundle
+from scripts.research_holistic import complete_capture, whole_packet
+
+
+class HolisticResearchTests(TestCase):
+    def test_citation_pair_has_identical_wording_but_distinct_authorization(self):
+        row = ("local-transit", "citation", "When does the service end?",
+               "The route card lists the stops.", "The last service departs at dusk.",
+               "The last service departs at dusk.", "Only the timetable contains the last departure.")
+        with TemporaryDirectory() as root:
+            path = Path(root)
+            good = whole_packet(make_bundle(path / "good", row, True))
+            flawed = whole_packet(make_bundle(path / "flawed", row, False))
+        self.assertEqual(good["retained_excerpts"], flawed["retained_excerpts"])
+        self.assertEqual(good["complete_brief"]["conclusion"], flawed["complete_brief"]["conclusion"])
+        self.assertEqual(good["citation_map"]["facts/f2"]["direct"], ["s2"])
+        self.assertEqual(flawed["citation_map"]["facts/f2"]["direct"], ["s1"])
+        self.assertNotIn("s2", flawed["citation_map"]["conclusion[0]"]["direct"])
+
+    def test_valid_transport_requires_reasoning_and_full_input_and_output(self):
+        ready = {"rendered_tokens": 1000, "completion_limit": 7300}
+        receipt = {"status": "complete", "finish_reason": "stop", "reasoning_chars": 50,
+                   "final_chars": 30, "reasoning_tokens": 90,
+                   "usage": {"prompt_tokens": 1001, "completion_tokens": 110}}
+        self.assertTrue(complete_capture(receipt, ready, "deepseek"))
+        self.assertFalse(complete_capture({**receipt, "reasoning_chars": 0}, ready, "deepseek"))
+        self.assertFalse(complete_capture({**receipt, "server_truncated": True}, ready, "deepseek"))

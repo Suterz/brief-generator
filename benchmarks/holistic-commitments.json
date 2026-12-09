@@ -1,0 +1,17 @@
+{
+  "policy": "EducationalQuality/1",
+  "development": {
+    "cases": 40,
+    "bank_sha256": "23836f7f650776ac35fbfe8070e818e8f8c7db8af7eef67b21994e59a574f506",
+    "packets_sha256": "a13dc02a974b95710c58d1a7c572ffe5271c72a4a57f025dd437778ecfa1cde9",
+    "key_sha256": "40df11ca12f96083c3755946a829b11114329abef91c38338a1bd93f5ed3e1e8",
+    "balance": {"accept": 20, "material_correction": 19, "citation_repair": 1}
+  },
+  "holdout": {
+    "cases": 60,
+    "bank_sha256": "120bbd5552dee36a3ff14c448089740b0b49bf87f86386795a98b82f86efc763",
+    "packets_sha256": "485c775cce54e190b27d8e199bf7e5c5eb2722e9f39ecb1149cc7cf46d5ef6c4",
+    "key_sha256": "e5bcdb6fc0399b082800895806b4d494c36c015e8628702f8ed731ea3ac77f64",
+    "balance": {"accept": 30, "material_correction": 29, "citation_repair": 1}
+  }
+}
