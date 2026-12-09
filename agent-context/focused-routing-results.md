@@ -41,3 +41,33 @@ change the existing exact citation finding should route the flawed
 library brief to a citation-only repair, not to an acceptance.
 If the out-of-scope intervention persists, do not open a holdout
 or add further semantic models just to override it.
+
+## Scope replay and next frozen development panel
+
+`focused-routing-5ad52ca` made the four predicted new calls.
+All four combined dispositions now match: two accepts, one
+material correction, one citation repair. The true library
+statement keeps its wording; the route requests `s2`. The weather
+defect and its valid counterpart were preserved. The replay
+used **184.55 new seconds**; the complete four-brief candidate
+cost, including the verified reused work, was **924.09 model
+seconds**. Do not generalize this speedup: the removed false
+qualitative finding consumed most of the first run's review time.
+
+Freeze the corrected scope and conflict rule and test 16 new
+development briefs (eight complete pairs), covering fact, causal
+explanation, missing assumption, math, experimental interpretation,
+generalization, attribution, and worked-example content. None
+of the four tuning cases is included. Run unchanged task order,
+reasoning-on configuration and evidence-bound findings protocol
+on each entire brief. The structural no-op applies only when
+the explicit example and transfer containers are both empty;
+mistakes in examples in ordinary prose still need to be caught
+by the other tasks. This panel is not the 60-case holdout.
+
+**Prediction:** every required task completes, valid counterparts
+are left alone, and the frozen defect is identified without
+unnecessary rewriting. Scientific and operational failures are
+counted separately. If a problem is found, trace the evidence and
+task causing it before a further change. No larger run starts
+automatically from a nominal disposition match.

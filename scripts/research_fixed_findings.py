@@ -24,6 +24,10 @@ QUALITATIVE_SCOPE = (
     "binding to the citation task. Do not infer falsehood from absence of support in its authorized "
     "excerpt; require an identifiable erroneous inference before asking to rewrite a conclusion."
 )
+DEVELOPMENT_PANEL = {
+    "history", "engineering", "gardening", "physics", "agriculture",
+    "ecology", "urban-geography", "cartography",
+}
 
 
 def parse_findings(text, packet):
@@ -92,12 +96,17 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--qualitative-scope-replay", type=Path,
                         help="Prior four-case routing screen; rerun only the role with the changed scope")
+    parser.add_argument("--development-screen", action="store_true",
+                        help="Run the frozen eight-pair development panel with narrowed qualitative scope")
     args = parser.parse_args()
+    if args.development_screen and args.qualitative_scope_replay:
+        parser.error("the new development panel cannot reuse the four-case screen")
     commitments = read(Path(__file__).resolve().parents[1] / "benchmarks/holistic-commitments.json")
     development, key = development_cases(args.development, commitments["development"])
-    selected = {case: row for case, row in key.items() if row["subject"] in {"weather", "library-science"}}
-    if len(selected) != 4:
-        raise ValueError("expected two complete development pairs")
+    subjects = DEVELOPMENT_PANEL if args.development_screen else {"weather", "library-science"}
+    selected = {case: row for case, row in key.items() if row["subject"] in subjects}
+    if any(sum(row["subject"] == subject for row in selected.values()) != 2 for subject in subjects):
+        raise ValueError("expected complete pairs on every selected development subject")
     packets = {case: development[case] for case in selected}
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "grading-key.json", selected)
@@ -109,13 +118,15 @@ def main():
             raise ValueError("prior experiment does not match the frozen four-case configuration")
         config["qualitative_scope_sha256"] = digest(QUALITATIVE_SCOPE)
         config["reuse_from"] = str(args.qualitative_scope_replay)
+    if args.development_screen:
+        config["qualitative_scope_sha256"] = digest(QUALITATIVE_SCOPE)
     save(args.out / "config.json", config)
     reports = {case: {} for case in packets}
     for task in FIXED_TASKS:
         active = {case: packet for case, packet in packets.items() if applicable(task, packet)}
         out = args.out / task
         instruction = f"{COMMON}\n\nVerification task: {TASKS[task]}"
-        if args.qualitative_scope_replay and task == "qualitative_links":
+        if config.get("qualitative_scope_sha256") and task == "qualitative_links":
             instruction += f"\n{QUALITATIVE_SCOPE}"
         instruction += f"\n\n{OUTPUT}"
         reused = bool(active and args.qualitative_scope_replay and task != "qualitative_links")
