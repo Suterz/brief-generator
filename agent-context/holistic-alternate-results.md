@@ -32,3 +32,27 @@ retaining all repository-relative paths in the identity receipt. Rerun
 Qwen only, with identical packets and inference settings. This is a
 loader repair, not a semantic change, and does not count as an
 inference failure or as a software fallback to reasoning-off.
+
+## Qwen crossover after the loader repair
+
+`holistic-qwen-6c2e616` loaded the verified UD-IQ4_XS shards and completed
+native preflight for all six same-message requests at 18,432 context
+with 38 CPU MoE layers. The single complete capture, flawed 28, used
+7,002 reasoning tokens and asked for a material correction because
+it treated a 75-second **video target** as a length limit on the
+source brief. It did not identify the missing continuation binding.
+The five other requests exhausted 9,800 completion tokens; four
+had empty final answers and corrected 01 had only a partial answer.
+
+Overall **0/6 matched, 0/1 scorable matched**, with one missed
+citation repair and five nonverdicts. There is no scored evidence
+that this Qwen stack accepts valid counterparts or detects material
+defects. Across six calls: 33,225 prompt tokens, 56,223 generated
+tokens (53,970 reasoning), 2,528.20 seconds total call time, 437.11
+seconds median, and 18,028 MiB sampled peak VRAM. Native reasoning
+was present; the format-free request did not impose a JSON schema,
+even though the sole completed answer chose to return a JSON object.
+
+The installed whole-brief stacks did not reach the research
+development bar. Do not keep raising their budgets or run the
+development or holdout cohorts with these configurations.
