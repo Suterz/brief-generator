@@ -49,3 +49,37 @@ context, original seed and exact messages, with up to 10,000 total
 completion tokens. Keep the original outputs and note the budget
 change in all comparisons. No other claim and no held-out case is
 rerun for this intervention.
+
+## Capped-only replay and combined diagnostic
+
+`capability-capped-b4d053f` produced all three previously missing
+complete captures with the original prompts and seeds. Reasoning use:
+6,063 and 6,931 tokens in the primary, 6,171 in the repeat; none reached
+the 8,000-token cap. The calls took 1,640.45 seconds. Counting the first
+run, the investigation made 20 calls and used 6,247.51 call seconds;
+17 responses now qualify as the complete 10+7 capture set. Keep the
+three capped responses in the cost and failure receipts.
+
+- Corrected 02 explained `EI` and why the changed `y` or section modulus
+  matters. It judged the original positive valid at its teaching scope;
+  the extra terminology suggestions were not material.
+- Both complete flawed 05 answers identified the single test animal
+  and supplied a sufficient replacement. They also distinguished what
+  the authorized excerpt establishes from the experimental description;
+  that was not an independent basis to count an additional material
+  error in the frozen benchmark.
+
+Combined primary outcomes, keeping the 8,000-token replacements marked:
+**4/4 material defects recognized**, **3/4 material patches clear the
+defect without leaving an unsupported qualification**, **0/1 citation
+defects recognized**, **4/5 valid dispositions** on the frozen key.
+Both repeats still missed the crucial source-boundary test when it
+was presented (28 flawed fails on primary and repeat). The 16 flawed
+repeat additionally offers a viable alternative while also retaining a
+contradictory “typically first” suggestion. No model configuration was
+selected from this isolated probe.
+
+The next ablation is one free-form whole-brief call, with 16,384 context
+and an 8,000-token native trace budget to avoid the observed operational
+limit. Because the base probe contexts and budgets differ, report any
+improvement as a system comparison, not a pure context-only effect.
