@@ -5,10 +5,23 @@ from unittest import TestCase
 from briefgen.contracts import save
 from briefgen.runtime import sha
 from scripts.research_benchmark import make_bundle
-from scripts.research_holistic import complete_capture, messages_for, pinned_identity, verify_replay, whole_packet
+from scripts.research_focused_review import utilization_summary
+from scripts.research_holistic import complete_capture, messages_for, pinned_identity, utilization, verify_replay, whole_packet
 
 
 class HolisticResearchTests(TestCase):
+    def test_capacity_pressure_is_independent_of_reasoning_and_completion_pressure(self):
+        ready = {"effective_context": 18432, "rendered_tokens": 6404,
+                 "completion_limit": 9800, "reserved_headroom": 2228}
+        receipt = {"status": "complete", "scorable": False, "reasoning_tokens": 8000,
+                   "usage": {"prompt_tokens": 6404, "completion_tokens": 8170}}
+        record = utilization(receipt, ready, 8000)
+        result = utilization_summary({"brief-01": {**receipt, "utilization": record}})
+        self.assertEqual(result["reasoning_near_limit"], 1)
+        self.assertEqual(result["completion_near_limit"], 0)
+        self.assertEqual(result["minimum_reserved_headroom"], 2228)
+        self.assertEqual(record["generated_minus_reasoning_tokens"], 170)
+
     def test_pin_resolves_repository_subdirectory_but_requires_exact_local_hash(self):
         with TemporaryDirectory() as root:
             path = Path(root)

@@ -89,6 +89,10 @@ def host_memory(out):
                     field, value = line.split(":", 1)
                     if field in {"MemTotal", "MemAvailable", "SwapTotal", "SwapFree"}:
                         values[field] = int(value.split()[0])
+                for line in Path("/proc/vmstat").read_text().splitlines():
+                    field, value = line.split()
+                    if field in {"pswpin", "pswpout", "pgmajfault"}:
+                        values[field] = int(value)
                 print(json.dumps({"epoch": time.time(), **values}), file=stream, flush=True)
                 stopped.wait(2)
     worker = threading.Thread(target=record)
@@ -111,7 +115,7 @@ def pinned_identity(weights):
 
 
 @contextmanager
-def serving(model, root, out, context):
+def serving(model, root, out, context, *, reasoning_budget=BUDGET):
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     started = time.monotonic()
     runtime = root / STOCK
@@ -134,7 +138,7 @@ def serving(model, root, out, context):
         runtime = root / "runtime/tandem/bin/llama-server"
         paths = [str(runtime.parent), str(root / "runtime/toolchain/lib")]
         flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "on",
-                 "--reasoning-format", "deepseek", "--reasoning-budget", str(BUDGET)]
+                 "--reasoning-format", "deepseek", "--reasoning-budget", str(reasoning_budget)]
     env = {**os.environ, "LD_LIBRARY_PATH": os.pathsep.join(paths + [os.getenv("LD_LIBRARY_PATH", "")])}
     if model == "deepseek":
         env.update(LLAMA_MOE_SHARE_TUNE="0", LLAMA_MOE_ARENA_RESERVE_MIB="8192")
@@ -148,7 +152,7 @@ def serving(model, root, out, context):
         yield call
 
 
-def preflight(call, model, messages, context):
+def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL_TOKENS):
     rendered = api(call.endpoint, "/apply-template", {"messages": messages})["prompt"]
     active = (rendered.rstrip().endswith("<think>") if model != "oss" else
               "Reasoning: high" in rendered and "<|start|>assistant" in rendered)
@@ -156,26 +160,27 @@ def preflight(call, model, messages, context):
         raise ValueError("rendered template did not preserve the full input and native reasoning setting")
     prompt = len(api(call.endpoint, "/tokenize", {"content": rendered, "add_special": True,
                                                    "parse_special": True})["tokens"])
-    limit = min(BUDGET + FINAL_TOKENS, context - prompt - HEADROOM)
-    if limit < BUDGET + FINAL_TOKENS:
+    reserve = context - prompt - completion_limit
+    if reserve < HEADROOM:
         raise ValueError(f"whole packet requires {prompt} prompt tokens; full completion reserve does not fit")
-    return {"rendered_sha256": digest(rendered), "rendered_tokens": prompt, "completion_limit": limit}
+    return {"rendered_sha256": digest(rendered), "rendered_tokens": prompt,
+            "effective_context": context, "completion_limit": completion_limit, "reserved_headroom": reserve}
 
 
-def complete_capture(receipt, ready, model):
+def complete_capture(receipt, ready, model, *, reasoning_budget=BUDGET):
     prompt = receipt.get("usage", {}).get("prompt_tokens", 0)
     generated = receipt.get("usage", {}).get("completion_tokens", 0)
     reasoning = receipt.get("reasoning_tokens") or 0
     return (receipt.get("status") == "complete" and receipt.get("finish_reason") == "stop"
             and not receipt.get("server_truncated") and receipt.get("reasoning_chars", 0) > 0
             and receipt.get("final_chars", 0) > 0 and reasoning > 0
-            and (model != "deepseek" or reasoning < BUDGET - 16)
+            and (model != "deepseek" or reasoning < reasoning_budget - 16)
             and abs(prompt - ready["rendered_tokens"]) <= 16
             and 0 < generated < ready["completion_limit"])
 
 
-def messages_for(packet):
-    return [{"role": "system", "content": INSTRUCTION},
+def messages_for(packet, instruction=INSTRUCTION):
+    return [{"role": "system", "content": instruction},
             {"role": "user", "content": json.dumps(packet, ensure_ascii=False, indent=1)}]
 
 
@@ -189,36 +194,61 @@ def verify_replay(reference, packets):
             raise ValueError(f"{label}: model-facing messages differ from the reference")
 
 
-def run(root, out, model, context, packets):
+def utilization(receipt, ready, reasoning_budget):
+    usage = receipt.get("usage", {})
+    prompt, generated = usage.get("prompt_tokens"), usage.get("completion_tokens")
+    reasoning = receipt.get("reasoning_tokens")
+    return {
+        **ready, "actual_prompt_tokens": prompt, "generated_tokens": generated,
+        "reasoning_tokens": reasoning, "reasoning_budget": reasoning_budget,
+        "generated_minus_reasoning_tokens": generated - reasoning
+        if generated is not None and reasoning is not None and generated >= reasoning else None,
+        "reasoning_fraction": reasoning / reasoning_budget
+        if reasoning is not None and reasoning_budget else None,
+        "completion_fraction": generated / ready["completion_limit"] if generated is not None else None,
+        "used_context_tokens": prompt + generated if prompt is not None and generated is not None else None,
+    }
+
+
+def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
+        reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS):
     out.mkdir(parents=True, exist_ok=True)
-    config = {"model": model, "context_tokens": context, "instruction_sha256": digest(INSTRUCTION),
-              "packets_sha256": digest(packets), "reasoning_budget": BUDGET,
-              "completion_reserve": BUDGET + FINAL_TOKENS}
+    config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
+              "packets_sha256": digest(packets), "reasoning_budget": reasoning_budget if model == "deepseek" else None,
+              "completion_reserve": completion_limit}
     if (path := out / "config.json").exists() and read(path) != config:
         raise ValueError("whole-brief research inputs changed; choose a fresh directory")
     save(path, config)
     save(out / "packets.json", packets)
-    with serving(model, root, out, context) as call, sample_gpu(out), host_memory(out):
+    with serving(model, root, out, context, reasoning_budget=reasoning_budget) as call, sample_gpu(out), host_memory(out):
         props = api(call.endpoint, "/props")
+        effective = props.get("default_generation_settings", {}).get("n_ctx")
         save(out / "runtime.json", {"model": call.identity, "props": props,
-                                    "instruction": INSTRUCTION, "packets_sha256": digest(packets)})
+                                    "instruction": instruction, "packets_sha256": digest(packets),
+                                    "effective_context_tokens": effective})
+        if props.get("total_slots") != 1 or effective != context:
+            raise ValueError(f"expected one {context}-token serving slot; server reports {effective}")
         metrics = {}
         for label, packet in packets.items():
-            messages = messages_for(packet)
+            messages = messages_for(packet, instruction)
             try:
-                ready = preflight(call, model, messages, context)
+                ready = preflight(call, model, messages, effective, completion_limit=completion_limit)
             except (ValueError, RuntimeError, OSError) as error:
                 metrics[label] = {"scorable": False, "status": "preflight_failure", "error": str(error)}
             else:
                 save(out / f"{label}.preflight.json", ready)
                 result = transact(call, label, messages, limit=ready["completion_limit"], cache_prompt=False)
-                metrics[label] = {**result, "scorable": complete_capture(result, ready, model)}
+                metrics[label] = {
+                    **result, "scorable": complete_capture(result, ready, model, reasoning_budget=reasoning_budget),
+                    "utilization": utilization(result, ready, config["reasoning_budget"]),
+                }
             save(out / "metrics.json", metrics)
             print(label, metrics[label]["status"], metrics[label]["scorable"], flush=True)
         durations = [row["wall_seconds"] for row in metrics.values() if "wall_seconds" in row]
         save(out / "summary.json", {"selected": len(packets), "scorable": sum(row["scorable"] for row in metrics.values()),
                                     "median_call_seconds": statistics.median(durations) if durations else None,
                                     "total_call_seconds": sum(durations)})
+    return metrics
 
 
 def main():
