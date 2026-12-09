@@ -37,7 +37,20 @@ TASKS = {
         "original binding and the needed source for citation-only repair. Do not request an added "
         "citation for an accurate inference from already authorized evidence."
     ),
+    "worked_examples": (
+        "Check only predictions in the worked example and the transfer application. Start at their "
+        "stated result or answer, then use the complete brief and authorized evidence to identify "
+        "the conditions that fix that result. Is a result-changing input left open? "
+        "Do not inventory the facts, source excerpts or general explanation. "
+        "If neither application makes a prediction, report no finding in this task."
+    ),
+    "mechanisms": (
+        "Check only general explanations, mechanisms, causal links and generalizations outside "
+        "the worked example and transfer application. Use the rest of the brief for context, "
+        "but do not re-evaluate those applications or audit reference bookkeeping."
+    ),
 }
+DEFAULT_TASKS = ("facts", "explanations", "attribution")
 
 
 def utilization_summary(records):
@@ -71,7 +84,7 @@ def main():
     args = parser.parse_args()
     if not 0 < args.reasoning_budget < args.completion_limit:
         parser.error("completion must reserve space for reasoning and the final answer")
-    tasks = args.task or list(TASKS)
+    tasks = args.task or list(DEFAULT_TASKS)
     if len(set(tasks)) != len(tasks):
         parser.error("duplicate task")
     packets, key = frozen_cases(args.root, read(args.manifest), "01,02,05,16,28")
