@@ -74,7 +74,7 @@ def prepare(root, manifest):
     return packets, key
 
 
-def runtime_check(call, messages):
+def runtime_check(call, messages, reasoning_budget, max_completion):
     rendered = api(call.endpoint, "/apply-template", {"messages": messages})["prompt"]
     if not rendered.rstrip().endswith("<think>"):
         raise ValueError("native reasoning template did not open a reasoning block")
@@ -82,13 +82,13 @@ def runtime_check(call, messages):
         raise ValueError("native chat template did not preserve the complete diagnostic messages")
     tokens = len(api(call.endpoint, "/tokenize", {"content": rendered, "add_special": True,
                                                    "parse_special": True})["tokens"])
-    limit = min(MAX_COMPLETION, CONTEXT - tokens - HEADROOM)
-    if limit < REASONING_BUDGET + 1200:
+    limit = min(max_completion, CONTEXT - tokens - HEADROOM)
+    if limit < reasoning_budget + 1200:
         raise ValueError(f"complete input requires {tokens} tokens and does not leave the planned reasoning budget")
     return {"rendered_tokens": tokens, "rendered_sha256": digest(rendered), "max_completion": limit}
 
 
-def assess_capture(receipt, preflight):
+def assess_capture(receipt, preflight, reasoning_budget=REASONING_BUDGET):
     usage = receipt.get("usage", {})
     tokens = receipt.get("reasoning_tokens")
     limit = preflight["max_completion"]
@@ -96,26 +96,28 @@ def assess_capture(receipt, preflight):
     return (receipt.get("status") == "complete" and receipt.get("finish_reason") == "stop"
             and not receipt.get("server_truncated", False)
             and receipt.get("reasoning_chars", 0) > 0 and receipt.get("final_chars", 0) > 0
-            and tokens is not None and 0 < tokens < REASONING_BUDGET - 16
+            and tokens is not None and 0 < tokens < reasoning_budget - 16
             and 0 < prompt <= CONTEXT - limit and abs(prompt - preflight["rendered_tokens"]) <= 16
             and (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0) == 0
             and 0 < usage.get("completion_tokens", 0) < limit)
 
 
-def run(out, root, packets, names, *, seed):
+def run(out, root, packets, names, *, seed, reasoning_budget, max_completion):
     out.mkdir(exist_ok=True)
+    if not names:
+        return {}
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     with Calls.for_tandem(out, root, lease).tandem(
-            root, reasoning="on", reasoning_format="deepseek", reasoning_budget=REASONING_BUDGET) as call:
+            root, reasoning="on", reasoning_format="deepseek", reasoning_budget=reasoning_budget) as call:
         props = api(call.endpoint, "/props")
         save(out / "runtime.json", {"model": call.identity, "props": props})
-        preflight = {name: runtime_check(call, packets[name]) for name in names}
+        preflight = {name: runtime_check(call, packets[name], reasoning_budget, max_completion) for name in names}
         save(out / "preflight.json", preflight)
         metrics = {}
         for name in names:
             limit = preflight[name]["max_completion"]
             receipt = transact(call, name, packets[name], limit=limit, seed=seed, cache_prompt=False)
-            metrics[name] = {**receipt, "scorable": assess_capture(receipt, preflight[name])}
+            metrics[name] = {**receipt, "scorable": assess_capture(receipt, preflight[name], reasoning_budget)}
             save(out / "metrics.json", metrics)
             print(name, "scorable", metrics[name]["scorable"], "reasoning_tokens",
                   receipt.get("reasoning_tokens"), "seconds", round(receipt["wall_seconds"], 1), flush=True)
@@ -129,29 +131,51 @@ def overview(records):
             "completion_tokens": sum(row.get("usage", {}).get("completion_tokens", 0) for row in rows),
             "reasoning_tokens": sum(row.get("reasoning_tokens") or 0 for row in rows),
             "total_call_seconds": round(sum(row["wall_seconds"] for row in rows), 2),
-            "median_call_seconds": round(statistics.median(row["wall_seconds"] for row in rows), 2)}
+            "median_call_seconds": round(statistics.median(row["wall_seconds"] for row in rows), 2) if rows else None}
+
+
+def capped_cases(previous, packets, key):
+    config = read(previous / "config.json")
+    if digest(packets) != config["packets_sha256"] or digest(key) != config["key_sha256"]:
+        raise ValueError("Retry must use exactly the original blinded packets and grading key")
+    selections = {}
+    for stage, names in (("primary", list(packets)),
+                         ("repeat", [name for name in reversed(packets) if key[name]["repeat"]])):
+        records = read(previous / stage / "metrics.json")
+        if set(records) != set(names):
+            raise ValueError("The original capture inventory is incomplete")
+        selections[stage] = [name for name in names if not records[name]["scorable"]
+                             and (records[name].get("reasoning_tokens") or 0) >= config["reasoning_budget"] - 16]
+    return selections
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "cases", "out"):
         parser.add_argument(f"--{name}", required=True, type=Path)
+    parser.add_argument("--retry-capped-from", type=Path,
+                        help="Only repeat responses that saturated the reasoning budget")
     args = parser.parse_args()
     os.environ["BRIEFGEN_TANDEM_CONTEXT"] = str(CONTEXT)
     manifest = read(args.cases)
     packets, key = prepare(args.root, manifest)
+    settings = {"reasoning_budget": 8000, "max_completion": 10000} if args.retry_capped_from else {
+        "reasoning_budget": REASONING_BUDGET, "max_completion": MAX_COMPLETION}
+    names = (capped_cases(args.retry_capped_from, packets, key) if args.retry_capped_from else
+             {"primary": list(packets), "repeat": [name for name in reversed(packets) if key[name]["repeat"]]})
     args.out.mkdir(parents=True, exist_ok=True)
     config = {"cases_sha256": digest(manifest), "packets_sha256": digest(packets), "key_sha256": digest(key),
-              "context": CONTEXT, "reasoning_budget": REASONING_BUDGET, "max_completion": MAX_COMPLETION}
+              "context": CONTEXT, **settings, "selected": names}
+    if args.retry_capped_from:
+        config["retry_of_sha256"] = digest(read(args.retry_capped_from / "config.json"))
     path = args.out / "config.json"
     if path.exists() and read(path) != config:
         raise ValueError("capability inputs changed; use a fresh output directory")
     save(path, config)
     save(args.out / "evaluation-key.json", key)
     save(args.out / "packets.json", packets)
-    primary = run(args.out / "primary", args.root, packets, list(packets), seed=437)
-    repeats = run(args.out / "repeat", args.root, packets,
-                  [name for name in reversed(packets) if key[name]["repeat"]], seed=659)
+    primary = run(args.out / "primary", args.root, packets, names["primary"], seed=437, **settings)
+    repeats = run(args.out / "repeat", args.root, packets, names["repeat"], seed=659, **settings)
     save(args.out / "summary.json", {"primary": overview(primary), "independent_repeat": overview(repeats)})
 
 
