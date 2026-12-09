@@ -46,8 +46,17 @@ TASKS = {
     ),
     "mechanisms": (
         "Check only general explanations, mechanisms, causal links and generalizations outside "
-        "the worked example and transfer application. Use the rest of the brief for context, "
-        "but do not re-evaluate those applications or audit reference bookkeeping."
+        "the worked example and transfer application. Start at the overall conclusion and test "
+        "its decisive explanatory links against the stated conditions and sources. Use the rest "
+        "of the brief for context, but do not inventory every fact or audit reference bookkeeping."
+    ),
+    "declared_fact_bindings": (
+        "Check only the source bindings of the entries in complete_brief.facts. Use all other "
+        "brief fields for context without independently rechecking their prose. For each material "
+        "finding, determine what the fact's authorized excerpts establish before considering any "
+        "uncited excerpt. A correct statement can still have an incomplete binding; if a retained "
+        "excerpt fills that gap, identify the precise clause and the passage ID to bind. No "
+        "finding is needed for a paraphrase or inference grounded in the existing citations."
     ),
 }
 DEFAULT_TASKS = ("facts", "explanations", "attribution")
