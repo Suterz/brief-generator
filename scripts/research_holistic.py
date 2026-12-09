@@ -170,6 +170,12 @@ def complete_capture(receipt, ready, model):
 
 def run(root, out, model, context, packets):
     out.mkdir(parents=True, exist_ok=True)
+    config = {"model": model, "context_tokens": context, "instruction_sha256": digest(INSTRUCTION),
+              "packets_sha256": digest(packets), "completion_reserve": BUDGET + FINAL_TOKENS}
+    if (path := out / "config.json").exists() and read(path) != config:
+        raise ValueError("whole-brief research inputs changed; choose a fresh directory")
+    save(path, config)
+    save(out / "packets.json", packets)
     with serving(model, root, out, context) as call, sample_gpu(out), host_memory(out):
         props = api(call.endpoint, "/props")
         save(out / "runtime.json", {"model": call.identity, "props": props,
