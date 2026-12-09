@@ -4,11 +4,63 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from briefgen.contracts import digest, save
+from briefgen.contracts import digest, read, save
+from briefgen.reviewer_dual import claim_rows
 from scripts import evaluate_brief_workflow as workflow
+from scripts.validate_brief_workflow import freeze_fixture, verify_full_run
 
 
 class BriefWorkflowEvaluationTests(TestCase):
+    def test_unseen_fixture_adapter_preserves_claim_citations_and_unverified_context(self):
+        fixture = {"target_claim": "The latch was armed.", "stipulated_assumptions": [],
+                   "unverified_context_only": ["An unchecked note says it was armed."],
+                   "evidence": [{"id": "s1", "quote": "The latch was inspected."},
+                                {"id": "s2", "quote": "The latch was armed."}],
+                   "authorized_evidence_ids": ["s1"]}
+        with TemporaryDirectory() as location:
+            root = Path(location) / "fixture"
+            freeze_fixture(root, fixture)
+            bundle = read(root / "bundle.json")
+            rows, texts, _ = claim_rows(bundle["evidence"], bundle["brief"], educational=True)
+            fact = rows[0]
+            self.assertEqual(fact["text"], fixture["target_claim"])
+            self.assertEqual(fact["authorized"], ["s1"])
+            self.assertEqual(texts["s2"], fixture["evidence"][1]["quote"])
+            self.assertNotIn("lead-1", texts)
+            self.assertIn(fixture["unverified_context_only"][0], bundle["request"]["question"])
+
+    def test_focused_success_cannot_open_sealed_validation(self):
+        with TemporaryDirectory() as location:
+            root = Path(location)
+            save(root / "config.json", {})
+            save(root / "summary.json", {"complete": True, "passed": True})
+            with self.assertRaisesRegex(ValueError, "passing full autonomous workflow"):
+                verify_full_run(root, {"accepted": {"01": "some-path"}, "flawed": {}}, {})
+
+    def test_retry_selects_final_failures_without_rerunning_accepted_pairs_or_initial_disagreements(self):
+        cases = [
+            ("01-flawed", "flawed/01", "reject"), ("01-accepted", "accepted/01", "accept"),
+            ("05-flawed", "flawed/05", "reject"), ("08-accepted", "accepted/08", "accept"),
+            ("28-flawed", "flawed/28", "repair"),
+        ]
+        config = {"schema_version": "AutonomousBriefEvaluation/1", "benchmarks_sha256": "v2",
+                  "evaluation_policy_sha256": "policy", "cases": [item[0] for item in cases[:4]]}
+        correct = {"released": True, "final_assessment": "correct", "final_clarity": "clear"}
+        report = {"config_sha256": digest(config), "cases": {
+            "01-flawed": {**correct, "final_assessment": "material_defect"},
+            "01-accepted": {**correct, "initial_decision": "reject"},
+            "05-flawed": {**correct, "released": False},
+        }}
+        with TemporaryDirectory() as location:
+            root = Path(location)
+            save(root / "config.json", config)
+            save(root / "summary.json", report)
+            selected, source = workflow.pending_cases(root, cases, "v2", "policy")
+            self.assertEqual([row[0] for row in selected], ["01-flawed", "05-flawed", "08-accepted"])
+            self.assertEqual(source, digest(report))
+            with self.assertRaisesRegex(ValueError, "frozen benchmark"):
+                workflow.pending_cases(root, cases, "v1", "policy")
+
     def test_unchanged_frozen_flaw_stays_a_false_release_even_if_auditor_misses_it(self):
         outcome = self.exercise(initial="accept", expected="reject")
         self.assertEqual(outcome["blind_audit"], "correct")

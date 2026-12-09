@@ -41,3 +41,24 @@ itself authorize story intake. A screen failure preserves the original,
 each draft, findings, snapshots, audit, and final verdict. Sealed
 controls are not read by this experiment. The original strict gates and
 their receipts stay unchanged. There is no media generation.
+
+## Failure-focused development and final validation
+
+Use `evaluate_brief_workflow.py --retry-from <prior-run-directory>` in a
+fresh output directory. It uses the prior run's hash-bound final
+outcomes to select exact unresolved variants, including withheld and
+incomplete cases. A clear and correct release is excluded even if the
+initial reviewer disagreed with the label. Re-run a previously successful
+neighbor only when needed to check a suspected regression. Targeted
+reports are development evidence and cannot authorize validation.
+
+After those failures are resolved, run the same candidate on **all 35
+bundles in a fresh directory**, without any selection flag. Only a
+passing complete run may invoke `validate_brief_workflow.py`. That
+command verifies the cases, outcome hashes, runtime and exact reviewer
+and auditor before accessing the existing sealed packets. It adapts
+each synthetic claim and original excerpt into a normal frozen brief
+fixture without changing its evidence or granting extra citations.
+Unverified context remains labeled background, not evidence. The same
+review–repair–re-review and final audit run before the scoring key is
+opened. Initial reviewer scores stay diagnostic in the sealed run too.

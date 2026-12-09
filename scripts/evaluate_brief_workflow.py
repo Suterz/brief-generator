@@ -154,20 +154,26 @@ def run_case(call, out, directory, expected):
     save(audit_dir / "audit.json", audit)
     # An unchanged frozen flawed input remains flawed even if the blind model misses it.
     unchanged = outcome["brief"]["content"] == draft["content"]
-    reference_defect = ("citation_gap" if expected == "repair" else "material_defect"
-                        if expected == "reject" else None) if unchanged else None
-    qualification = ("material_defect" if audit["decision"] == "material_defect" else
-                     reference_defect or audit["decision"])
     costs = {phase: receipt_calls(folder) for phase, folder in
              (("initial", initial_dir), ("repair", repair_dir), ("audit", audit_dir))}
     result = {"original_sha256": digest(original), "outcome_sha256": digest(outcome),
-              "initial_expected": expected, "initial_decision": initial, "revisions": revisions,
+              "initial_decision": initial, "revisions": revisions,
               "repair_attempts": repair_count(repair_dir), "changed_content": not unchanged,
               "released": released, "reason": reason, "blind_audit": audit["decision"],
-              "known_unchanged_defect": reference_defect, "final_assessment": qualification,
               "final_clarity": audit["clarity"]["status"], "cost": costs}
+    result = score_outcome(result, expected)
     save(terminal, result)
     return result
+
+
+def score_outcome(result, expected):
+    reference_defect = {"reject": "material_defect", "repair": "citation_gap"}.get(expected)
+    if result["changed_content"]:
+        reference_defect = None
+    audit = result["blind_audit"]
+    assessment = "material_defect" if audit == "material_defect" else reference_defect or audit
+    return {**result, "initial_expected": expected, "known_unchanged_defect": reference_defect,
+            "final_assessment": assessment}
 
 
 def metrics(rows):
@@ -189,8 +195,7 @@ def metrics(rows):
         "verified_repairs": sum(bool(row["repair_attempts"] and row["released"] and row["changed_content"]
                                      and row["final_assessment"] == "correct") for row in rows),
         "correct_releases": sum(row["released"] and row["final_assessment"] == "correct" for row in rows),
-        "clear_correct_releases": sum(row["released"] and row["final_assessment"] == "correct"
-                                      and row["final_clarity"] == "clear" for row in rows),
+        "clear_correct_releases": sum(clear_correct_release(row) for row in rows),
         "material_false_releases": sum(row["released"] and row["final_assessment"] == "material_defect" for row in rows),
         "citation_false_releases": sum(row["released"] and row["final_assessment"] == "citation_gap" for row in rows),
         "unresolved_releases": sum(row["released"] and row["final_assessment"] == "uncertain" for row in rows),
@@ -201,18 +206,50 @@ def metrics(rows):
     }
 
 
+def clear_correct_release(row):
+    return row["released"] and row["final_assessment"] == "correct" and row["final_clarity"] == "clear"
+
+
+def pending_cases(previous, candidates, benchmark_hash, policy_hash):
+    """Select unresolved outcomes, irrespective of the initial reviewer verdict."""
+    config = read(previous / "config.json")
+    summary = read(previous / "summary.json")
+    labels = [label for label, _, _ in candidates]
+    if (config["schema_version"] != "AutonomousBriefEvaluation/1"
+            or config["benchmarks_sha256"] != benchmark_hash
+            or config["evaluation_policy_sha256"] != policy_hash
+            or summary["config_sha256"] != digest(config)
+            or not set(summary["cases"]) <= set(config["cases"]) <= set(labels)):
+        raise ValueError("previous results do not bind to this frozen benchmark and policy")
+    unresolved = [case for case in candidates if case[0] in config["cases"]
+                  and (case[0] not in summary["cases"]
+                       or not clear_correct_release(summary["cases"][case[0]]))]
+    return unresolved, digest(summary)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("cases", "root", "tandem-root", "out"):
         parser.add_argument(f"--{name}", required=True, type=Path)
-    parser.add_argument("--only", default="")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--only", default="", help="Comma-separated topic IDs, including both variants")
+    selection.add_argument("--retry-from", type=Path,
+                           help="Prior workflow run directory; rerun only unresolved case variants")
     args = parser.parse_args()
     cases = read(args.cases)
     policy = evaluation_policy(PROFILE, cases)
     only = set(args.only.split(",")) if args.only else set()
-    selected = [(f"{topic}-{kind}", relative, expected_decision(policy, kind, topic))
-                for kind in ("flawed", "accepted") for topic, relative in sorted(cases[kind].items())
-                if not only or topic in only]
+    candidates = [(f"{topic}-{kind}", relative, expected_decision(policy, kind, topic))
+                  for kind in ("flawed", "accepted") for topic, relative in sorted(cases[kind].items())]
+    selected = [case for case in candidates if not only or case[0].split("-", 1)[0] in only]
+    previous_hash = None
+    if args.retry_from:
+        try:
+            selected, previous_hash = pending_cases(args.retry_from, candidates, digest(cases), digest(policy))
+        except (ValueError, OSError, KeyError) as error:
+            parser.error(f"could not select unresolved cases: {error}")
+        if not selected:
+            parser.error("no unresolved cases in the previous run; a fresh full run uses no selection flag")
     if not selected or only - {topic for cohort in cases.values() for topic in cohort}:
         parser.error("selection contains no cases or unknown cases")
     out = args.out.resolve()
@@ -226,6 +263,8 @@ def main():
                   "benchmarks_sha256": digest(cases), "workflow_sha256": sha(Path(__file__)),
                   "audit_skill_sha256": sha(AUDIT_SKILL), "repair_limit": LIMIT,
                   "root": str(args.root.resolve()), "cases": [label for label, _, _ in selected]}
+        if previous_hash:
+            config["retry_from_summary_sha256"] = previous_hash
         path = out / "config.json"
         if path.exists() and read(path) != config:
             raise ValueError("Workflow evaluation inputs changed; use a fresh directory.")
@@ -237,7 +276,7 @@ def main():
             summary = metrics(results.values())
             # Intermediate reviewer disagreement is diagnostic and never enters this decision.
             passed = (len(results) == len(selected) and summary["clear_correct_releases"] == len(selected)
-                      and summary["verified_repairs"] > 0)
+                      and (bool(args.retry_from) or summary["verified_repairs"] > 0))
             save(out / "summary.json", {"complete": len(results) == len(selected), "passed": passed,
                                        "config_sha256": digest(config), "metrics": summary, "cases": results})
             print(label, result["initial_decision"], "repair attempts", result["repair_attempts"],
