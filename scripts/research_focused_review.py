@@ -71,6 +71,25 @@ TASKS = {
         "to its authorized original evidence. Do not inventory unrelated facts, mechanisms or "
         "stylistic details. If there is no reported result, report no finding in this task."
     ),
+    "plain_facts": (
+        "Check ordinary factual statements and definitions for statements that are materially wrong. "
+        "Start with the assertions the brief teaches. Do not re-evaluate experimental results, "
+        "worked predictions, causal inferences or isolated citation bookkeeping in this task."
+    ),
+    "qualitative_links": (
+        "Check only the brief's nonquantitative causal explanations and generalizations. Start "
+        "with the decisive outcome and ask if the stated relationship could produce it as described, "
+        "or if the conclusion overreaches the stated conditions. Do not re-evaluate formulas, "
+        "worked predictions, measurement attribution, or citation bookkeeping."
+    ),
+    "prose_bindings": (
+        "Check only substantive evidence-backed assertions in the explanation and conclusion for "
+        "authorization and support. Use the declared facts and prerequisites as context, but do "
+        "not separately inventory their bindings. An inference grounded in the authorized passages "
+        "is acceptable, even without identical wording. If the required support is available only "
+        "in a retained but unauthorized passage, name the claim and passage to bind, preserving "
+        "the accurate wording. Do not demand citations for restated questions or stated assumptions."
+    ),
 }
 DEFAULT_TASKS = ("facts", "explanations", "attribution")
 

@@ -247,7 +247,7 @@ def utilization(receipt, ready, reasoning_budget):
 
 def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS, reasoning_effort=None,
-        sizing_packets=None):
+        sizing_packets=None, sample_process=False):
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
               "packets_sha256": digest(packets), "reasoning_budget": reasoning_budget if model == "deepseek" else None,
@@ -262,7 +262,7 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
     save(out / "packets.json", packets)
     with serving(model, root, out, context, reasoning_budget=reasoning_budget,
                  reasoning_effort=reasoning_effort) as call, sample_gpu(out), host_memory(
-                     out, call.runtime_pid if sizing_packets is not None else None):
+                     out, call.runtime_pid if sizing_packets is not None or sample_process else None):
         props = api(call.endpoint, "/props")
         effective = props.get("default_generation_settings", {}).get("n_ctx")
         save(out / "runtime.json", {"model": call.identity, "props": props,

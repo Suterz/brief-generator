@@ -43,3 +43,51 @@ the new pair adds evidence about task transfer. Do not test 32K or
 64K if this is sufficient or rerun closed holdouts. A larger slot
 does not resolve tracing or semantic failure by itself. This is
 not a complete multi-task reviewer test or a production change.
+
+## Measured result
+
+The runtime verified one 24,576-token slot. All 75 non-holdout
+packets fit the sizing envelope. The longest quantitative-task
+render was 8,787 tokens (historical corrected 15); with 20% input
+growth, 11,800 output, and 192 safety, it needs 22,537 tokens.
+That leaves 2,039 tokens at the tested rung. No 32K or 64K allocation
+is warranted by these packets. By contrast, the largest actual
+generation in this run had only 5,765 prompt tokens. Sizing
+demonstrates fit, not live reasoning on the longest brief.
+
+| Actual review | Reasoning tokens | Call seconds | Independent result |
+| --- | ---: | ---: | --- |
+| 02 valid, exact replay | 6,160 | 531.29 | Naturally completed; correctly accepted the scope of the stiffness/stress explanation. |
+| Development discount, flawed | 378 | 60.73 | Corrected additive 40% to compounded 36%, leaving 64 units. |
+| Development discount, valid | 725 | 77.86 | Accepted the correctly compounded result. |
+
+All three were correct and verified **within the quantitative task**.
+The exact 02 render hash matched the 18,432 prior and the trace used
+more reasoning at 24K, not less. This provides a repeat acceptance
+and capacity check, not proof that context expansion improved
+reasoning or speed. Total model-call time was 669.88 seconds.
+Peak sampled GPU use was 13,814 MiB; peak RSS and PSS were
+approximately 58.30 GiB and sampled process swap 135 MiB.
+Process major faults rose by 17,552 during the sample window
+while host available memory remained at least about 10.18 GiB.
+These measurements are for the tested serial load; RSS includes
+model-backed pages and is not an estimate of anonymous memory use.
+
+## Next bounded screen
+
+At the same verified 24K settings, run declared-fact binding review
+on the longest sized historical brief and three independent
+development pairs. None is in a holdout:
+
+| Restricted task | Frozen pair | Predicted discrimination |
+| --- | --- | --- |
+| Ordinary facts and definitions | Geography | Reject the incorrect factual statement, preserve the accurate explanation. |
+| Qualitative links | Weather | Identify the misleading causal link, preserve the supported mechanism. |
+| Explanation and conclusion source bindings | Library science | Route the missing evidence to citation repair, accept when it is already bound. |
+
+The longest-brief request checks live headroom and the prior
+binding task's transfer, not end-to-end accuracy on topic 15.
+The development checks are candidate responsibilities that still
+lack verified coverage. Do not rerun the discount pair or raise
+context further. No runner is promoted to a complete reviewer
+until these components and their combination are evaluated.
