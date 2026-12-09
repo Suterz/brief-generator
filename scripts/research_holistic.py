@@ -100,6 +100,16 @@ def host_memory(out):
         worker.join()
 
 
+def pinned_identity(weights):
+    directory = weights.parent
+    pin = read(directory / "pinned-files.json")
+    hashes = {row["path"]: row["lfs"]["oid"] for row in pin["files"]}
+    matches = [pinned for path, pinned in hashes.items() if Path(path).name == weights.name]
+    if len(matches) != 1 or not (directory / "verified").is_file() or sha(weights) != matches[0]:
+        raise ValueError(f"{weights.name}: weights do not match their installed verification receipt")
+    return {"revision": pin["revision"], "shards": hashes}
+
+
 @contextmanager
 def serving(model, root, out, context):
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
@@ -109,12 +119,8 @@ def serving(model, root, out, context):
         directory = root / "models" / model
         suffix = "*-00001-of-00006.gguf" if model == "deepseek" else "*-00001-of-00003.gguf"
         weights, = directory.glob(suffix)
-        pin = read(directory / "pinned-files.json")
-        hashes = {row["path"]: row["lfs"]["oid"] for row in pin["files"]}
-        if not (directory / "verified").is_file() or sha(weights) != hashes[weights.name]:
-            raise ValueError(f"{model} weights do not match their installed verification receipt")
+        weight_identity = pinned_identity(weights)
         setting = ["-ncmoe", "38", "--reasoning", "on", "--reasoning-format", "deepseek"]
-        weight_identity = {"revision": pin["revision"], "shards": hashes}
     else:
         weights = root / "models/gpt-oss-120b-MXFP4.gguf"
         if sha(weights) != OSS_SHA:

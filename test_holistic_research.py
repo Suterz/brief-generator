@@ -3,11 +3,26 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from briefgen.contracts import save
+from briefgen.runtime import sha
 from scripts.research_benchmark import make_bundle
-from scripts.research_holistic import complete_capture, messages_for, verify_replay, whole_packet
+from scripts.research_holistic import complete_capture, messages_for, pinned_identity, verify_replay, whole_packet
 
 
 class HolisticResearchTests(TestCase):
+    def test_pin_resolves_repository_subdirectory_but_requires_exact_local_hash(self):
+        with TemporaryDirectory() as root:
+            path = Path(root)
+            weights = path / "model.gguf"
+            weights.write_bytes(b"pinned fixture")
+            (path / "verified").touch()
+            key = f"UD-IQ4_XS/{weights.name}"
+            save(path / "pinned-files.json",
+                 {"revision": "frozen", "files": [{"path": key, "lfs": {"oid": sha(weights)}}]})
+            self.assertEqual(pinned_identity(weights)["shards"][key], sha(weights))
+            weights.write_bytes(b"changed")
+            with self.assertRaisesRegex(ValueError, "do not match"):
+                pinned_identity(weights)
+
     def test_replay_rejects_equal_packet_with_different_model_facing_order(self):
         with TemporaryDirectory() as root:
             path = Path(root)
