@@ -3,12 +3,12 @@ import argparse
 from contextlib import closing
 import os
 from pathlib import Path
+import re
 import sqlite3
 
 from briefgen import semantic
-from briefgen.contracts import TEXT, check_brief, choices, digest, obj, read, save, verify_snapshots
+from briefgen.contracts import TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
 from briefgen.educational_quality import evaluation_policy, expected_decision
-from briefgen.evidence_refs import resolve_quote
 from briefgen.repair_budget import ENVIRONMENT_KEY, LIMIT
 from briefgen.reviewer_dual import claim_groups, claim_packet, claim_rows
 from briefgen.reviewer_v8 import _synth, review_bundle, reviewer_fingerprint
@@ -18,10 +18,12 @@ from scripts.compare_reviewer_runs import receipt_calls
 
 PROFILE = "educational"
 AUDIT_SKILL = _synth() / "brief-outcome-audit.md"
-AUDIT_ROW = obj(status=choices("correct", "non_claim", "material_defect", "citation_gap", "uncertain"),
-                source_id={"type": "string", "maxLength": 120},
-                quote={"type": "string", "maxLength": 340}, reason=TEXT)
 COVERAGE = obj(status=choices("clear", "materially_unclear", "uncertain"), reason=TEXT)
+
+
+def repair_fingerprint():
+    files = (Path(semantic.__file__), _synth() / "semantic-repair.md", _synth() / "semantic-patch.md")
+    return digest({path.name: sha(path) for path in files})
 
 
 def isolated(call, out):
@@ -29,6 +31,32 @@ def isolated(call, out):
     worker = Calls(out, call.runtime, call.weights, call.lease)
     worker.identity, worker.endpoint = call.identity, call.endpoint
     return worker
+
+
+def source_fragments(texts):
+    """Assign stable offsets before the audit; the model selects IDs instead of recopying text."""
+    fragments = {}
+    for source, text in sorted(texts.items()):
+        words = list(re.finditer(r"\S+", text))
+        for i in range(0, len(words), 72):
+            start = words[max(0, i - 10)].start()
+            end = words[min(len(words), i + 82) - 1].end()
+            fragments[f"{source}:{i // 72 + 1}"] = {
+                "span": source, "start": start, "end": end, "quote": text[start:end],
+            }
+    return fragments
+
+
+def audit_schema(group, fragments, uncited):
+    schemas = {}
+    for row in group:
+        authorized = [key for key, part in fragments.items() if part["span"] in row["authorized"]]
+        schemas[row["id"]] = obj(
+            status=choices("correct", "non_claim", "material_defect", "citation_gap", "uncertain"),
+            anchors=seq(choices(*authorized) if authorized else TEXT, 0, min(2, len(authorized))),
+            uncited_sources=seq(choices(*uncited) if uncited else TEXT, 0, min(2, len(uncited))),
+            reason=TEXT)
+    return schemas
 
 
 def blind_audit(call, bundle):
@@ -42,7 +70,9 @@ def blind_audit(call, bundle):
     for i, group in enumerate(claim_groups(rows, texts, 18000, educational=True)):
         packet = claim_packet(group, texts, bundle["request"], calculations)
         packet["audience"] = bundle["request"].get("audience", "")
-        schemas = {row["id"]: AUDIT_ROW for row in group}
+        fragments = source_fragments(packet.pop("authorized_excerpts") | packet.pop("checked_arithmetic"))
+        packet["authorized_fragments"] = fragments
+        schemas = audit_schema(group, fragments, sorted(packet["uncited_search_index"]))
         if not coverage_requested and any(row["id"].startswith("conclusion[") for row in group):
             packet["answer_for_clarity"] = answer
             schemas["answer_clarity"] = COVERAGE
@@ -57,14 +87,13 @@ def blind_audit(call, bundle):
         for row in group:
             loc = row["id"]
             judgment = response[loc]
-            source = judgment["source_id"]
             if judgment["status"] == "correct":
-                offsets = resolve_quote(texts[source], judgment["quote"]) if source in row["authorized"] else None
-                if offsets is None:
-                    errors.append({"location": loc, "reason": "Correct verdict lacks an exact authorized witness."})
-                else:
-                    start, end = offsets
-                    judgment = {**judgment, "start": start, "end": end}
+                if not judgment["anchors"]:
+                    errors.append({"location": loc, "reason": "Correct verdict lacks an authorized anchor."})
+                judgment = {**judgment, "witnesses": [fragments[key] for key in judgment["anchors"]]}
+            elif judgment["status"] == "citation_gap" and not judgment["uncited_sources"]:
+                errors.append({"location": loc, "reason": "Citation objection did not name a retained uncited source."})
+                judgment = {**judgment, "status": "uncertain", "reported_status": "citation_gap"}
             elif judgment["status"] == "non_claim" and row["kind"] == "fact":
                 errors.append({"location": loc, "reason": "A declared fact cannot bypass factual audit."})
             assessments[loc] = judgment
@@ -83,7 +112,7 @@ def repair_count(out):
         return connection.execute("SELECT COUNT(*) FROM repairs").fetchone()[0]
 
 
-def run_case(call, out, directory, expected):
+def run_case(call, out, directory, expected, *, profile=PROFILE):
     out.mkdir(exist_ok=True)
     original = read(directory / "bundle.json")
     initial_dir, repair_dir, audit_dir = (out / step for step in ("initial", "repair", "audit"))
@@ -103,7 +132,7 @@ def run_case(call, out, directory, expected):
     def assess(run_out, worker, packet, candidate, label):
         if "reconsideration" in packet:
             raise semantic.Stop("reviewer_dispute", "Automated repair may not override an unresolved objection.")
-        decision = review_bundle(run_out, worker, request, assignment, evidence, candidate, label, profile=PROFILE)
+        decision = review_bundle(run_out, worker, request, assignment, evidence, candidate, label, profile=profile)
         revisions.append({"label": label, "brief_sha256": digest(candidate), "decision": decision["decision"]})
         return decision
 
@@ -235,7 +264,12 @@ def main():
     selection.add_argument("--only", default="", help="Comma-separated topic IDs, including both variants")
     selection.add_argument("--retry-from", type=Path,
                            help="Prior workflow run directory; rerun only unresolved case variants")
+    parser.add_argument("--variant", choices=("accepted", "flawed"),
+                        help="Restrict a development retry to one variant type")
+    parser.add_argument("--review-profile", choices=("educational", "scoped"), default=PROFILE)
     args = parser.parse_args()
+    if args.variant and not args.retry_from:
+        parser.error("--variant requires --retry-from")
     cases = read(args.cases)
     policy = evaluation_policy(PROFILE, cases)
     only = set(args.only.split(",")) if args.only else set()
@@ -248,6 +282,8 @@ def main():
             selected, previous_hash = pending_cases(args.retry_from, candidates, digest(cases), digest(policy))
         except (ValueError, OSError, KeyError) as error:
             parser.error(f"could not select unresolved cases: {error}")
+        if args.variant:
+            selected = [case for case in selected if case[0].endswith(f"-{args.variant}")]
         if not selected:
             parser.error("no unresolved cases in the previous run; a fresh full run uses no selection flag")
     if not selected or only - {topic for cohort in cases.values() for topic in cohort}:
@@ -259,9 +295,11 @@ def main():
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     with Calls.for_tandem(out, args.tandem_root, lease).tandem(args.tandem_root) as call:
         config = {"schema_version": "AutonomousBriefEvaluation/1", "model": call.identity,
-                  "reviewer_sha256": reviewer_fingerprint(PROFILE), "evaluation_policy_sha256": digest(policy),
+                  "review_profile": args.review_profile, "reviewer_sha256": reviewer_fingerprint(args.review_profile),
+                  "evaluation_policy_sha256": digest(policy),
                   "benchmarks_sha256": digest(cases), "workflow_sha256": sha(Path(__file__)),
-                  "audit_skill_sha256": sha(AUDIT_SKILL), "repair_limit": LIMIT,
+                  "audit_skill_sha256": sha(AUDIT_SKILL), "repair_sha256": repair_fingerprint(),
+                  "repair_limit": LIMIT,
                   "root": str(args.root.resolve()), "cases": [label for label, _, _ in selected]}
         if previous_hash:
             config["retry_from_summary_sha256"] = previous_hash
@@ -271,7 +309,7 @@ def main():
         save(path, config)
         results = {}
         for label, relative, expected in selected:
-            result = run_case(call, out / label, args.root / relative, expected)
+            result = run_case(call, out / label, args.root / relative, expected, profile=args.review_profile)
             results[label] = result
             summary = metrics(results.values())
             # Intermediate reviewer disagreement is diagnostic and never enters this decision.

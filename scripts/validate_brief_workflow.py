@@ -20,9 +20,11 @@ def verify_full_run(directory, cases, policy):
     if (len(labels) != 35 or config.get("schema_version") != "AutonomousBriefEvaluation/1"
             or config.get("benchmarks_sha256") != digest(cases)
             or config.get("evaluation_policy_sha256") != digest(policy)
-            or config.get("reviewer_sha256") != reviewer_fingerprint(workflow.PROFILE)
+            or config.get("review_profile") not in {"educational", "scoped"}
+            or config.get("reviewer_sha256") != reviewer_fingerprint(config["review_profile"])
             or config.get("workflow_sha256") != sha(Path(workflow.__file__))
             or config.get("audit_skill_sha256") != sha(workflow.AUDIT_SKILL)
+            or config.get("repair_sha256") != workflow.repair_fingerprint()
             or config.get("repair_limit") != LIMIT
             or report.get("config_sha256") != digest(config) or set(config["cases"]) != labels
             or not report["passed"] or not report["complete"] or set(report["cases"]) != labels
@@ -122,7 +124,7 @@ def main():
         for label, packet in sorted(packets.items()):
             directory = out / "fixtures" / label
             freeze_fixture(directory, packet)
-            outcomes[label] = workflow.run_case(call, out / label, directory, None)
+            outcomes[label] = workflow.run_case(call, out / label, directory, None, profile=config["review_profile"])
     key = read(args.reserved / "evaluation-key.json")
     if digest(key) != commitment["key_sha256"] or set(key) != set(outcomes):
         raise ValueError("unseen key does not match the commitment and completed case set")

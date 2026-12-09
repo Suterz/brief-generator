@@ -37,6 +37,17 @@ class BriefWorkflowEvaluationTests(TestCase):
             with self.assertRaisesRegex(ValueError, "passing full autonomous workflow"):
                 verify_full_run(root, {"accepted": {"01": "some-path"}, "flawed": {}}, {})
 
+    def test_audit_witness_ids_resolve_to_original_offsets_and_are_claim_local(self):
+        sources = {"s1": " ".join(f"word{i}" for i in range(90)), "s2": "Other source."}
+        fragments = workflow.source_fragments(sources)
+        self.assertGreater(len(fragments), len(sources))
+        for part in fragments.values():
+            self.assertEqual(part["quote"], sources[part["span"]][part["start"]:part["end"]])
+        schema = workflow.audit_schema([{"id": "claim", "authorized": ["s1"]}], fragments, ["s3"])
+        fields = schema["claim"]["properties"]
+        self.assertEqual(fields["anchors"]["items"]["enum"], ("s1:1", "s1:2"))
+        self.assertEqual(fields["uncited_sources"]["items"]["enum"], ("s3",))
+
     def test_retry_selects_final_failures_without_rerunning_accepted_pairs_or_initial_disagreements(self):
         cases = [
             ("01-flawed", "flawed/01", "reject"), ("01-accepted", "accepted/01", "accept"),
