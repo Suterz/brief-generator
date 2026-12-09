@@ -58,6 +58,19 @@ TASKS = {
         "excerpt fills that gap, identify the precise clause and the passage ID to bind. No "
         "finding is needed for a paraphrase or inference grounded in the existing citations."
     ),
+    "quantitative_relationships": (
+        "Check only conclusions that the brief draws from an equation, a proportional relationship, "
+        "or an explicit comparison of quantities in its general explanation. Start at that inference. "
+        "Which quantities are fixed, which change, and does the relationship support the conclusion? "
+        "Use the complete brief and original excerpts for context, without auditing other prose or "
+        "worked examples. If there is no such inference, report no finding in this task."
+    ),
+    "experimental_outcomes": (
+        "Check only measured results attributed to a described experiment or observation. Start with "
+        "the reported result, then match its study, subject or population, measured outcome and scope "
+        "to its authorized original evidence. Do not inventory unrelated facts, mechanisms or "
+        "stylistic details. If there is no reported result, report no finding in this task."
+    ),
 }
 DEFAULT_TASKS = ("facts", "explanations", "attribution")
 
