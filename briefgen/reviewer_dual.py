@@ -117,51 +117,56 @@ def prerequisite_sources(content, fact_origins):
     return inherited
 
 
-def review_dual(out, call, request, pack, brief, label, budget, *, educational=False):
+def claim_rows(pack, brief, *, educational):
     content = brief["content"]
     texts = _span_texts(pack)
+    brief_graph(brief)
+    derivations = {}
+    for entry in content.get("derivations", ()):
+        check_equation(entry["expression"], entry["result"], allow_powers=True)
+        derivations[entry["id"]] = set(entry["operands"])
+        texts[entry["id"]] = f'{entry["expression"]}; recomputed result: {entry["result"]}'
+
+    def row(loc, text, allowed, kind, case=None):
+        refs = set(allowed).intersection(texts)
+        refs.update(ref for ref, operands in derivations.items() if operands and operands <= refs)
+        claim = {"id": loc, "kind": kind, "text": text, "authorized": sorted(refs)}
+        if case:
+            claim["case"] = case
+        return claim
+
+    fact_origins = {fact["id"]: fact["evidence_ids"] for fact in content["facts"]}
+    prerequisites = prerequisite_sources(content, fact_origins) if educational else {}
+    rows = [row(f"facts/{fact['id']}", fact["proposition"], fact["evidence_ids"], "fact")
+            for fact in content["facts"]]
+    example = content.get("example") or {}
+    example_case = {k: example[k] for k in ("scenario", "assumptions") if example.get(k)}
+    transfer = content.get("transfer") or {}
+    for section in sections_for(brief):
+        loc = section["location"]
+        allowed = set(section["origin_ids"])
+        for fact_id in section["fact_ids"]:
+            allowed.update(fact_origins[fact_id])
+        case = (example_case if loc in {"example/result", "example/limits"} else
+                {"question": transfer["question"]} if loc in {"transfer/answer", "transfer/reasoning"} else None)
+        inherited = prerequisites.get(loc, set()) - allowed
+        for i, text in enumerate(section["sentences"]):
+            item = row(f"{loc}[{i}]", text, allowed | inherited, "prose", case)
+            if inherited:
+                item["prerequisite_evidence_ids"] = sorted(inherited.intersection(item["authorized"]))
+            rows.append(item)
+    return rows, texts, set(derivations)
+
+
+def review_dual(out, call, request, pack, brief, label, budget, *, educational=False):
     findings, errors, uncertain, facts, prose, witness_rows = [], [], [], {}, [], []
     profile = "educational" if educational else "dual"
     skills = {name: _synth() / f"{profile}-{name}.md" for name in ("support", "challenge")}
     try:
-        brief_graph(brief)
-        derivations = {}
-        for entry in content.get("derivations", ()):
-            check_equation(entry["expression"], entry["result"], allow_powers=True)
-            derivations[entry["id"]] = set(entry["operands"])
-            texts[entry["id"]] = f'{entry["expression"]}; recomputed result: {entry["result"]}'
-
-        def row(loc, text, allowed, kind, case=None):
-            refs = set(allowed).intersection(texts)
-            refs.update(ref for ref, operands in derivations.items() if operands and operands <= refs)
-            claim = {"id": loc, "kind": kind, "text": text, "authorized": sorted(refs)}
-            if case:
-                claim["case"] = case
-            return claim
-
-        fact_origins = {fact["id"]: fact["evidence_ids"] for fact in content["facts"]}
-        prerequisites = prerequisite_sources(content, fact_origins) if educational else {}
-        rows = [row(f"facts/{fact['id']}", fact["proposition"], fact["evidence_ids"], "fact")
-                for fact in content["facts"]]
-        example = content.get("example") or {}
-        example_case = {k: example[k] for k in ("scenario", "assumptions") if example.get(k)}
-        transfer = content.get("transfer") or {}
-        for section in sections_for(brief):
-            loc = section["location"]
-            allowed = set(section["origin_ids"])
-            for fact_id in section["fact_ids"]:
-                allowed.update(fact_origins[fact_id])
-            case = (example_case if loc in {"example/result", "example/limits"} else
-                    {"question": transfer["question"]} if loc in {"transfer/answer", "transfer/reasoning"} else None)
-            inherited = prerequisites.get(loc, set()) - allowed
-            for i, text in enumerate(section["sentences"]):
-                item = row(f"{loc}[{i}]", text, allowed | inherited, "prose", case)
-                if inherited:
-                    item["prerequisite_evidence_ids"] = sorted(inherited.intersection(item["authorized"]))
-                rows.append(item)
+        rows, texts, calculation_ids = claim_rows(pack, brief, educational=educational)
 
         for index, group in enumerate(claim_groups(rows, texts, budget, educational=educational)):
-            packet = claim_packet(group, texts, request, derivations.keys())
+            packet = claim_packet(group, texts, request, calculation_ids)
             if educational:
                 packet["audience"] = request.get("audience", "")
             judgments = {}

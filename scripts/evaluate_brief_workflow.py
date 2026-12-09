@@ -1,0 +1,248 @@
+"""Measure autonomous review and repair of frozen briefs, then blind-audit the outcome."""
+import argparse
+from contextlib import closing
+import os
+from pathlib import Path
+import sqlite3
+
+from briefgen import semantic
+from briefgen.contracts import TEXT, check_brief, choices, digest, obj, read, save, verify_snapshots
+from briefgen.educational_quality import evaluation_policy, expected_decision
+from briefgen.evidence_refs import resolve_quote
+from briefgen.repair_budget import ENVIRONMENT_KEY, LIMIT
+from briefgen.reviewer_dual import claim_groups, claim_packet, claim_rows
+from briefgen.reviewer_v8 import _synth, review_bundle, reviewer_fingerprint
+from briefgen.runtime import Calls, sha
+from scripts.compare_reviewer_runs import receipt_calls
+
+
+PROFILE = "educational"
+AUDIT_SKILL = _synth() / "brief-outcome-audit.md"
+AUDIT_ROW = obj(status=choices("correct", "non_claim", "material_defect", "citation_gap", "uncertain"),
+                source_id={"type": "string", "maxLength": 120},
+                quote={"type": "string", "maxLength": 340}, reason=TEXT)
+COVERAGE = obj(status=choices("clear", "materially_unclear", "uncertain"), reason=TEXT)
+
+
+def isolated(call, out):
+    out.mkdir(exist_ok=True)
+    worker = Calls(out, call.runtime, call.weights, call.lease)
+    worker.identity, worker.endpoint = call.identity, call.endpoint
+    return worker
+
+
+def blind_audit(call, bundle):
+    rows, texts, calculations = claim_rows(bundle["evidence"], bundle["brief"], educational=True)
+    assessments, errors = {}, []
+    coverage = {"status": "uncertain", "reason": "No complete explanation was audited."}
+    content = bundle["brief"]["content"]
+    answer = [content["introduction"]["explanation"], *[step["explanation"] for step in content["steps"]],
+              content["conclusion"]["explanation"]]
+    coverage_requested = False
+    for i, group in enumerate(claim_groups(rows, texts, 18000, educational=True)):
+        packet = claim_packet(group, texts, bundle["request"], calculations)
+        packet["audience"] = bundle["request"].get("audience", "")
+        schemas = {row["id"]: AUDIT_ROW for row in group}
+        if not coverage_requested and any(row["id"].startswith("conclusion[") for row in group):
+            packet["answer_for_clarity"] = answer
+            schemas["answer_clarity"] = COVERAGE
+            coverage_requested = True
+        try:
+            response = call(f"outcome-{i:02}", AUDIT_SKILL, packet, obj(**schemas), 2600)
+        except (ValueError, RuntimeError, OSError) as error:
+            errors.append({"group": i, "reason": str(error)})
+            continue
+        if "answer_clarity" in response:
+            coverage = response["answer_clarity"]
+        for row in group:
+            loc = row["id"]
+            judgment = response[loc]
+            source = judgment["source_id"]
+            if judgment["status"] == "correct":
+                offsets = resolve_quote(texts[source], judgment["quote"]) if source in row["authorized"] else None
+                if offsets is None:
+                    errors.append({"location": loc, "reason": "Correct verdict lacks an exact authorized witness."})
+                else:
+                    start, end = offsets
+                    judgment = {**judgment, "start": start, "end": end}
+            elif judgment["status"] == "non_claim" and row["kind"] == "fact":
+                errors.append({"location": loc, "reason": "A declared fact cannot bypass factual audit."})
+            assessments[loc] = judgment
+    statuses = {row["status"] for row in assessments.values()}
+    decision = next((status for status in ("material_defect", "citation_gap") if status in statuses),
+                    "uncertain" if errors or not assessments or "uncertain" in statuses else "correct")
+    return {"decision": decision, "clarity": coverage, "assessments": assessments, "errors": errors,
+            "bundle_sha256": digest(bundle), "model": call.identity, "skill_sha256": sha(AUDIT_SKILL)}
+
+
+def repair_count(out):
+    ledger = out / "repair-ledger.sqlite3"
+    if not ledger.exists():
+        return 0
+    with closing(sqlite3.connect(f"{ledger.as_uri()}?mode=ro", uri=True)) as connection:
+        return connection.execute("SELECT COUNT(*) FROM repairs").fetchone()[0]
+
+
+def run_case(call, out, directory, expected):
+    out.mkdir(exist_ok=True)
+    original = read(directory / "bundle.json")
+    initial_dir, repair_dir, audit_dir = (out / step for step in ("initial", "repair", "audit"))
+    terminal = out / "result.json"
+    if terminal.exists():
+        result = read(terminal)
+        if result["original_sha256"] != digest(original) or (
+                result["outcome_sha256"] != digest(read(out / "outcome.json"))):
+            raise ValueError(f"{out.name}: saved outcome changed")
+        return result
+    request, evidence, assignment, draft = (original[key] for key in ("request", "evidence", "assignment", "brief"))
+    verify_snapshots(evidence, directory / "retrieval")
+    check_brief(request, evidence, draft, mechanical_only=True)
+    initial_call = isolated(call, initial_dir)
+    revisions = []
+
+    def assess(run_out, worker, packet, candidate, label):
+        if "reconsideration" in packet:
+            raise semantic.Stop("reviewer_dispute", "Automated repair may not override an unresolved objection.")
+        decision = review_bundle(run_out, worker, request, assignment, evidence, candidate, label, profile=PROFILE)
+        revisions.append({"label": label, "brief_sha256": digest(candidate), "decision": decision["decision"]})
+        return decision
+
+    def review_revision(run_out, worker, packet, candidate, label):
+        receipt = assess(run_out, worker, packet, candidate, label)
+        if receipt["decision"] not in {"accept", "reject", "repair"}:
+            raise semantic.Stop(receipt["decision"], "Revised brief received no content verdict.")
+        return receipt["findings"]
+
+    initial = "reviewer_error"
+    outcome = original
+    released = False
+    reason = ""
+    try:
+        first = assess(initial_dir, initial_call, {}, draft, "initial")
+        initial = first["decision"]
+        if initial == "accept":
+            released = True
+        elif initial in {"reject", "repair"} and first["findings"]:
+            repair_call = isolated(call, repair_dir)
+            retrieval = repair_dir / "retrieval"
+            if not retrieval.is_symlink():
+                retrieval.symlink_to((directory / "retrieval").resolve(), target_is_directory=True)
+            if retrieval.resolve() != (directory / "retrieval").resolve():
+                raise ValueError("Repair attempted to change the original retrieval snapshots.")
+            outcome = semantic.run(repair_dir, repair_call, request, assignment, first["findings"],
+                                   previous=original, candidate_reviewer=review_revision, frozen_research=True)
+            if (any(outcome[key] != original[key] for key in ("request", "assignment", "evidence"))
+                    or not revisions or revisions[-1]["decision"] != "accept"
+                    or revisions[-1]["brief_sha256"] != digest(outcome["brief"])):
+                raise ValueError("Release requires frozen evidence and a fresh acceptance of the repaired brief.")
+            released = True
+        else:
+            reason = initial
+    except (semantic.Stop, ValueError, RuntimeError, OSError) as error:
+        reason = str(error)
+    if not released:
+        drafts = sorted(repair_dir.glob("content-brief-*.json"))
+        outcome = {**original, "brief": read(drafts[-1])} if drafts else original
+    save(out / "outcome.json", outcome)
+    audit_call = isolated(call, audit_dir)
+    try:
+        check_brief(request, evidence, outcome["brief"], mechanical_only=True)
+        audit = blind_audit(audit_call, outcome)
+    except (ValueError, RuntimeError, OSError) as error:
+        audit = {"decision": "uncertain", "clarity": {"status": "uncertain", "reason": str(error)},
+                 "errors": [str(error)], "bundle_sha256": digest(outcome)}
+    save(audit_dir / "audit.json", audit)
+    # An unchanged frozen flawed input remains flawed even if the blind model misses it.
+    unchanged = outcome["brief"]["content"] == draft["content"]
+    reference_defect = ("citation_gap" if expected == "repair" else "material_defect"
+                        if expected == "reject" else None) if unchanged else None
+    qualification = ("material_defect" if audit["decision"] == "material_defect" else
+                     reference_defect or audit["decision"])
+    costs = {phase: receipt_calls(folder) for phase, folder in
+             (("initial", initial_dir), ("repair", repair_dir), ("audit", audit_dir))}
+    result = {"original_sha256": digest(original), "outcome_sha256": digest(outcome),
+              "initial_expected": expected, "initial_decision": initial, "revisions": revisions,
+              "repair_attempts": repair_count(repair_dir), "changed_content": not unchanged,
+              "released": released, "reason": reason, "blind_audit": audit["decision"],
+              "known_unchanged_defect": reference_defect, "final_assessment": qualification,
+              "final_clarity": audit["clarity"]["status"], "cost": costs}
+    save(terminal, result)
+    return result
+
+
+def metrics(rows):
+    phases = ("initial", "repair", "audit")
+    totals = ("calls", "timed_calls", "unvalidated_responses", "wall_seconds", "prompt_tokens", "completion_tokens")
+    return {
+        "cases": len(rows),
+        "initial_matches": sum(row["initial_decision"] == row["initial_expected"] for row in rows),
+        "initial_material_false_accepts": sum(row["initial_decision"] == "accept"
+                                             and row["initial_expected"] == "reject" for row in rows),
+        "initial_unnecessary_rejections": sum(row["initial_decision"] in {"reject", "repair"}
+                                               and row["initial_expected"] == "accept" for row in rows),
+        "initial_withholds": sum(row["initial_decision"] == "withhold" for row in rows),
+        "initial_reviewer_errors": sum(row["initial_decision"] == "reviewer_error" for row in rows),
+        "repair_cases": sum(row["repair_attempts"] > 0 for row in rows),
+        "repair_attempts": sum(row["repair_attempts"] for row in rows),
+        "converged_repairs": sum(bool(row["repair_attempts"] and row["released"] and row["changed_content"])
+                                 for row in rows),
+        "verified_repairs": sum(bool(row["repair_attempts"] and row["released"] and row["changed_content"]
+                                     and row["final_assessment"] == "correct") for row in rows),
+        "correct_releases": sum(row["released"] and row["final_assessment"] == "correct" for row in rows),
+        "clear_correct_releases": sum(row["released"] and row["final_assessment"] == "correct"
+                                      and row["final_clarity"] == "clear" for row in rows),
+        "material_false_releases": sum(row["released"] and row["final_assessment"] == "material_defect" for row in rows),
+        "citation_false_releases": sum(row["released"] and row["final_assessment"] == "citation_gap" for row in rows),
+        "unresolved_releases": sum(row["released"] and row["final_assessment"] == "uncertain" for row in rows),
+        "withheld": sum(not row["released"] for row in rows),
+        "unnecessary_withholds": sum(not row["released"] and row["final_assessment"] == "correct" for row in rows),
+        "cost": {phase: {key: round(sum(row["cost"][phase][key] for row in rows), 3)
+                         for key in totals} for phase in phases},
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("cases", "root", "tandem-root", "out"):
+        parser.add_argument(f"--{name}", required=True, type=Path)
+    parser.add_argument("--only", default="")
+    args = parser.parse_args()
+    cases = read(args.cases)
+    policy = evaluation_policy(PROFILE, cases)
+    only = set(args.only.split(",")) if args.only else set()
+    selected = [(f"{topic}-{kind}", relative, expected_decision(policy, kind, topic))
+                for kind in ("flawed", "accepted") for topic, relative in sorted(cases[kind].items())
+                if not only or topic in only]
+    if not selected or only - {topic for cohort in cases.values() for topic in cohort}:
+        parser.error("selection contains no cases or unknown cases")
+    out = args.out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    os.environ.pop(ENVIRONMENT_KEY, None)
+    os.environ["BRIEFGEN_REPAIR_LIMIT"] = str(LIMIT)
+    lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
+    with Calls.for_tandem(out, args.tandem_root, lease).tandem(args.tandem_root) as call:
+        config = {"schema_version": "AutonomousBriefEvaluation/1", "model": call.identity,
+                  "reviewer_sha256": reviewer_fingerprint(PROFILE), "evaluation_policy_sha256": digest(policy),
+                  "benchmarks_sha256": digest(cases), "workflow_sha256": sha(Path(__file__)),
+                  "audit_skill_sha256": sha(AUDIT_SKILL), "repair_limit": LIMIT,
+                  "root": str(args.root.resolve()), "cases": [label for label, _, _ in selected]}
+        path = out / "config.json"
+        if path.exists() and read(path) != config:
+            raise ValueError("Workflow evaluation inputs changed; use a fresh directory.")
+        save(path, config)
+        results = {}
+        for label, relative, expected in selected:
+            result = run_case(call, out / label, args.root / relative, expected)
+            results[label] = result
+            summary = metrics(results.values())
+            # Intermediate reviewer disagreement is diagnostic and never enters this decision.
+            passed = (len(results) == len(selected) and summary["clear_correct_releases"] == len(selected)
+                      and summary["verified_repairs"] > 0)
+            save(out / "summary.json", {"complete": len(results) == len(selected), "passed": passed,
+                                       "config_sha256": digest(config), "metrics": summary, "cases": results})
+            print(label, result["initial_decision"], "repair attempts", result["repair_attempts"],
+                  "released", result["released"], "final", result["final_assessment"], flush=True)
+
+
+if __name__ == "__main__":
+    main()
