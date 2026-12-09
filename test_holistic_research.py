@@ -2,11 +2,22 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from briefgen.contracts import save
 from scripts.research_benchmark import make_bundle
-from scripts.research_holistic import complete_capture, whole_packet
+from scripts.research_holistic import complete_capture, messages_for, verify_replay, whole_packet
 
 
 class HolisticResearchTests(TestCase):
+    def test_replay_rejects_equal_packet_with_different_model_facing_order(self):
+        with TemporaryDirectory() as root:
+            path = Path(root)
+            packet = {"scope": "complete", "excerpt": "frozen"}
+            save(path / "packets.json", {"brief-01": packet})
+            save(path / "brief-01.input.json", {"request": {"messages": messages_for(packet)}})
+            verify_replay(path, {"brief-01": packet})
+            with self.assertRaisesRegex(ValueError, "model-facing messages"):
+                verify_replay(path, {"brief-01": {"excerpt": "frozen", "scope": "complete"}})
+
     def test_citation_pair_has_identical_wording_but_distinct_authorization(self):
         row = ("local-transit", "citation", "When does the service end?",
                "The route card lists the stops.", "The last service departs at dusk.",

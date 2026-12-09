@@ -168,6 +168,21 @@ def complete_capture(receipt, ready, model):
             and 0 < generated < ready["completion_limit"])
 
 
+def messages_for(packet):
+    return [{"role": "system", "content": INSTRUCTION},
+            {"role": "user", "content": json.dumps(packet, ensure_ascii=False, indent=1)}]
+
+
+def verify_replay(reference, packets):
+    originals = read(reference / "packets.json")
+    for label, packet in packets.items():
+        if packet != originals[label]:
+            raise ValueError(f"{label}: frozen whole-brief packet changed")
+        receipt = reference / f"{label}.input.json"
+        if receipt.exists() and messages_for(packet) != read(receipt)["request"]["messages"]:
+            raise ValueError(f"{label}: model-facing messages differ from the reference")
+
+
 def run(root, out, model, context, packets):
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(INSTRUCTION),
@@ -183,8 +198,7 @@ def run(root, out, model, context, packets):
                                     "instruction": INSTRUCTION, "packets_sha256": digest(packets)})
         metrics = {}
         for label, packet in packets.items():
-            messages = [{"role": "system", "content": INSTRUCTION},
-                        {"role": "user", "content": json.dumps(packet, ensure_ascii=False, indent=1)}]
+            messages = messages_for(packet)
             try:
                 ready = preflight(call, model, messages, context)
             except (ValueError, RuntimeError, OSError) as error:
@@ -209,15 +223,27 @@ def main():
     source.add_argument("--manifest", type=Path)
     source.add_argument("--packets", type=Path)
     parser.add_argument("--topics", default="01,02,05,16,28")
+    parser.add_argument("--panel", help="Run a subset of the frozen topics without changing opaque case IDs")
+    parser.add_argument("--replay-from", type=Path, help="Check packets and messages against a prior research run")
     parser.add_argument("--model", choices=("deepseek", "qwen", "oss"), default="deepseek")
-    parser.add_argument("--context", type=int, choices=(8192, CONTEXT, 16384), default=CONTEXT)
+    parser.add_argument("--context", type=int, choices=(8192, CONTEXT, 16384, 18432), default=CONTEXT)
     args = parser.parse_args()
     if args.manifest:
         packets, key = frozen_cases(args.root, read(args.manifest), args.topics)
+        if args.panel:
+            selected = set(args.panel.split(","))
+            if not selected <= {item["topic"] for item in key.values()}:
+                parser.error("panel must be a subset of the frozen topics")
+            packets = {label: packet for label, packet in packets.items() if key[label]["topic"] in selected}
+            key = {label: item for label, item in key.items() if label in packets}
         args.out.mkdir(parents=True, exist_ok=True)
         save(args.out / "grading-key.json", key)
     else:
+        if args.panel:
+            parser.error("--panel requires a frozen manifest")
         packets = read(args.packets)
+    if args.replay_from:
+        verify_replay(args.replay_from, packets)
     run(args.root, args.out, args.model, args.context, packets)
 
 
