@@ -38,3 +38,30 @@ the installed DeepSeek IQ2 stack before changing weights. Distinguish
 operational completion from semantic errors. No holdout, credential
 exposure, large download or production reintegration follows
 automatically.
+
+## Follow-up frozen before submission
+
+The first batch verified 17/26 ordinary responses (all 10 historical;
+7/16 development). Nine short development completions reported zero
+reasoning despite `high`, so their answers are descriptive only.
+The new policy recovered both original valid controls and their
+defective twins, but 05 and 16 still received blocking corrections on
+the benchmark positives. The two self-critiques suggest distinguishing
+an incorrectly expanded reading from a correct reading subjected to
+an excessively strict materiality threshold.
+
+Compare exact current policy with one intervention that makes the
+contextual learner reading explicit. Keep every user message, native
+effort, completion allowance and mode equal between arms. Use four
+fresh development pairs (music, transport, ergonomics, urban geography)
+and both historical 05 and 16 pairs, with independent exact repeats.
+The readable learner inference also helps adjudicate whether a remaining
+historical disagreement is a genuine benchmark ambiguity. Assess
+correct disposition and required correction sufficiency separately.
+An intervention that suppresses true findings is a regression.
+The fresh cases are frozen development, small and authored; they
+are not analogous to a private validation result.
+
+Reserve at the full extended-retention input rate for this follow-up;
+raise the bound for the first batch retroactively using its recorded
+preflight counts and input margins before reserving a second batch.

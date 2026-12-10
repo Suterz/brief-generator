@@ -12,11 +12,12 @@ from scripts.inspect_openai_r1 import standard_cost
 from scripts.research_capacity import development_cases
 from scripts.research_holistic import frozen_cases, messages_for, run
 from scripts.research_openai_r1 import (
-    INPUT_RESERVE, MODEL, OUTPUT_LIMIT, credential, estimate, final_text, payload_for, request,
+    INPUT_MARGIN, MODEL, OUTPUT_LIMIT, OUTPUT_RATE, credential, final_text, payload_for, request,
 )
 
 
 BUDGET = 50_000_000  # millionths of one USD, additional to the completed scope experiment
+INPUT_RESERVE = 20  # bound even extended-retention cache writes
 INSTRUCTION = (
     "Review the complete educational brief for its original topic question, audience, and learning objective. "
     "The generated assignment is planning context. Judge each assertion with the scope, qualifications and "
@@ -96,6 +97,10 @@ def verify_scope_continuity(packets, key, prior):
                  if candidate["split"] == "historical" and candidate["bundle_sha256"] == row["bundle_sha256"])
         if messages_for(packets[case], INSTRUCTION)[1] != requests[label]["input"][1]:
             raise ValueError("an existing scope-control user message changed")
+
+
+def estimate(tokens, limit):
+    return INPUT_RESERVE * (tokens + INPUT_MARGIN) + OUTPUT_RATE * limit
 
 
 def reserve_and_run(ledger_path, out, jobs):
