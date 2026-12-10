@@ -3,31 +3,9 @@ import argparse
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
-from scripts.evaluate_brief_workflow import source_fragments
-from scripts.research_fixed_findings import OUTPUT, decide, parse_findings
+from scripts.research_fixed_findings import FRAGMENT_OUTPUT, OUTPUT, PROSE_SCOPE, decide, parse_findings, with_fragments
 from scripts.research_focused_review import COMMON, TASKS
 from scripts.research_holistic import frozen_cases, run
-
-
-PROSE_SCOPE = (
-    "Before asking for a material rewrite, state which substantive conclusion or scope relevant to "
-    "the original educational question would be wrong. Do not require a more literal source phrase "
-    "when the existing wording is an accurate educational simplification."
-)
-FRAGMENT_OUTPUT = OUTPUT.replace("short exact witness from that excerpt",
-                                 "exact fragment ID from that excerpt's provided fragments")
-
-
-def with_fragments(packet):
-    excerpts = packet["retained_excerpts"]
-    fragments = source_fragments({row["id"]: row["quote"] for row in excerpts})
-    transformed = {**packet, "retained_excerpts": [
-        {**{key: value for key, value in row.items() if key != "quote"},
-         "fragments": [{"id": ref, "quote": fragment["quote"]}
-                       for ref, fragment in fragments.items() if fragment["span"] == row["id"]]}
-        for row in excerpts
-    ]}
-    return transformed, fragments
 
 
 def main():

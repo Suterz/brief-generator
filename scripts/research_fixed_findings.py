@@ -5,6 +5,7 @@ from pathlib import Path
 
 from briefgen.contracts import digest, read, save
 from briefgen.evidence_refs import resolve_quote
+from scripts.evaluate_brief_workflow import source_fragments
 from scripts.research_capacity import development_cases
 from scripts.research_focused_review import COMMON, TASKS
 from scripts.research_fixed_suite import FIXED_TASKS
@@ -24,10 +25,29 @@ QUALITATIVE_SCOPE = (
     "binding to the citation task. Do not infer falsehood from absence of support in its authorized "
     "excerpt; require an identifiable erroneous inference before asking to rewrite a conclusion."
 )
+PROSE_SCOPE = (
+    "Before asking for a material rewrite, state which substantive conclusion or scope relevant to "
+    "the original educational question would be wrong. Do not require a more literal source phrase "
+    "when the existing wording is an accurate educational simplification."
+)
+FRAGMENT_OUTPUT = OUTPUT.replace("short exact witness from that excerpt",
+                                 "exact fragment ID from that excerpt's provided fragments")
 DEVELOPMENT_PANEL = {
     "history", "engineering", "gardening", "physics", "agriculture",
     "ecology", "urban-geography", "cartography",
 }
+
+
+def with_fragments(packet):
+    excerpts = packet["retained_excerpts"]
+    fragments = source_fragments({row["id"]: row["quote"] for row in excerpts})
+    transformed = {**packet, "retained_excerpts": [
+        {**{key: value for key, value in row.items() if key != "quote"},
+         "fragments": [{"id": ref, "quote": fragment["quote"]}
+                       for ref, fragment in fragments.items() if fragment["span"] == row["id"]]}
+        for row in excerpts
+    ]}
+    return transformed, fragments
 
 
 def authorized_source(source, authorized, excerpts):
@@ -118,6 +138,8 @@ def main():
     parser.add_argument("--development", type=Path)
     parser.add_argument("--historical-manifest", type=Path)
     parser.add_argument("--historical-topics", default="28")
+    parser.add_argument("--historical-source-guard", action="store_true",
+                        help="Use validated citation fragments and the historical materiality instruction")
     parser.add_argument("--qualitative-scope-replay", type=Path,
                         help="Prior four-case routing screen; rerun only the role with the changed scope")
     development_mode = parser.add_mutually_exclusive_group()
@@ -128,6 +150,8 @@ def main():
     args = parser.parse_args()
     if bool(args.development) == bool(args.historical_manifest):
         parser.error("select either frozen development packets or a historical manifest")
+    if args.historical_source_guard and not args.historical_manifest:
+        parser.error("historical source guard requires the historical manifest")
     if args.historical_manifest and (args.development_screen or args.development_remainder_from
                                      or args.qualitative_scope_replay):
         parser.error("historical screen cannot be combined with development selection or replay")
@@ -160,6 +184,8 @@ def main():
         config["qualitative_scope_sha256"] = digest(QUALITATIVE_SCOPE)
     if args.historical_manifest:
         config["historical_manifest_sha256"] = digest(read(args.historical_manifest))
+    if args.historical_source_guard:
+        config.update(prose_scope_sha256=digest(PROSE_SCOPE), fragment_output_sha256=digest(FRAGMENT_OUTPUT))
     if args.development_remainder_from:
         previous = args.development_remainder_from
         prior_key = {case: row for case, row in key.items() if row["subject"] in DEVELOPMENT_PANEL}
@@ -178,7 +204,16 @@ def main():
         instruction = f"{COMMON}\n\nVerification task: {TASKS[task]}"
         if config.get("qualitative_scope_sha256") and task == "qualitative_links":
             instruction += f"\n{QUALITATIVE_SCOPE}"
-        instruction += f"\n\n{OUTPUT}"
+        if args.historical_source_guard and task == "prose_bindings":
+            instruction += f"\n{PROSE_SCOPE}"
+        if args.historical_source_guard and task == "declared_fact_bindings":
+            prepared = {case: with_fragments(packet) for case, packet in active.items()}
+            presented = {case: value[0] for case, value in prepared.items()}
+            fragments = {case: value[1] for case, value in prepared.items()}
+            instruction += f"\n\n{FRAGMENT_OUTPUT}"
+        else:
+            presented, fragments = active, {}
+            instruction += f"\n\n{OUTPUT}"
         reused = bool(active and args.qualitative_scope_replay and task != "qualitative_links")
         if reused:
             out = args.qualitative_scope_replay / task
@@ -187,7 +222,7 @@ def main():
             if set(captures) != set(active):
                 raise ValueError("prior task's capture inventory does not match")
         elif active:
-            captures = run(args.root, out, "deepseek", 24576, active, instruction=instruction,
+            captures = run(args.root, out, "deepseek", 24576, presented, instruction=instruction,
                            reasoning_budget=10000, completion_limit=11800, reasoning_effort="low")
         else:
             captures = {}
@@ -201,7 +236,7 @@ def main():
                 if capture["scorable"]:
                     raw = read(out / f"{case}.response.json")["choices"][0]["message"]["content"]
                     try:
-                        result["findings"] = parse_findings(raw, packet)
+                        result["findings"] = parse_findings(raw, packet, fragments=fragments.get(case))
                     except ValueError as error:
                         result.update(verified=False, error=str(error))
                 else:

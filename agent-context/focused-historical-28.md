@@ -50,3 +50,29 @@ the overall pair. It is a regression/contract diagnosis on tuned
 controls, not fresh benchmark evidence. No larger historical run,
 repair, production integration, or holdout access is justified by
 an automatic terminal label alone.
+
+## Measured replay and next historical pair
+
+`focused-history-c7b6798` produced four complete new calls.
+Both prose calls returned `CLEAR`. The fact-binding task left
+the corrected brief alone, and on the flawed brief named
+`facts/f4`, `d5-4-58`, and exact fragment `d5-4-58:1`. Python
+validated the original source offsets. The final research
+dispositions were **2/2** (accept and citation repair), versus
+the preserved 1/2 initial canary. The new work cost 894.00
+seconds; the revised full-pair cost including reused work was
+2,165.02 seconds. No citation was actually applied to a final
+brief. The result used tuned canary inputs, not held-out data.
+
+Use exactly these two role-specific adjustments in the complete
+fixed reviewer on historical 02, with all other instructions,
+full packets, and 24K native settings unchanged. This pair
+previously exposed an omitted bending-stress variable and
+occasional cap exhaustion in the valid quantitative task.
+**Prediction:** all applicable calls complete; the flawed brief
+gets a sufficient material correction and the valid brief does
+not get rejected. Run only this pair, with no automatic retries,
+and compare exact findings to the frozen evidence before opening
+any broader benchmark. The adjusted role prompts have not been
+verified across the prior 40 development cases; keep those
+scores tied to their actual configuration.
