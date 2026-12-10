@@ -1,10 +1,67 @@
 # Astra complete-brief reference research
 
-The complete-brief instruction corrected both original false
+**Decision: freeze the simplest complete-brief instruction as the
+provisional Astra reference.** It corrected both original false
 rejections while preserving the defects in their matched flawed
-briefs. It did not qualify on the wider panel. The main remaining
-question is whether a contextual learner reading improves the
-materiality decision without losing decisive corrections.
+briefs. The wider checks did not qualify it. The explicit
+contextual-reading intervention did not improve the historical
+decisions and verified reasoning on fewer fresh cases. The exact
+installed DeepSeek replay is the next comparison.
+
+## Controlled follow-up: `openai-reading-8385e0a`
+
+| Arm and split | API completed | Verified reasoning | Correct dispositions | Valid accepts | Material found |
+|---|---:|---:|---:|---:|---:|
+| Exact repeat, historical | 4/4 | 4/4 | 2/4 | 0/2 | 2/2 |
+| Contextual reading, historical | 4/4 | 4/4 | 2/4 | 0/2 | 2/2 |
+| Exact instruction, fresh development | 8/8 | 4/8 | 4/8 | 3/4 | 1/4 |
+| Contextual reading, fresh development | 8/8 | 2/8 | 2/8 | 1/4 | 1/4 |
+
+There were no citation-only controls in this particular follow-up,
+no unsafe accepts and no explicit withholds. Both arms made both
+historical false-rejection calls under the frozen benchmark. All
+verified required corrections addressed the designated defect. The
+exact arm reproduced the four historical dispositions (4/4 agreement
+on 05 and 16); stable classification includes repeating both errors.
+It removed 16's unsupported printing order in the flawed case
+without also demanding the one-color qualification there, while
+demanding it on the valid twin. The contextual-reading arm found
+both in the flawed case. On 05 the adapted arm articulated the
+right lesson and still blocked on “alone.” On 16 it gave the
+correct registration lesson and also inferred a one-to-one rule at
+the detailed process level. These traces provide concrete evidence
+about what the response judged; the tutoring critiques alone could
+not establish it.
+
+All ten nonverified calls completed with zero reported reasoning
+tokens. Their answers were directionally correct on inspection but
+are not counted. Actual usage matched preflight counts for all 24
+calls (1,077–5,117 tokens); no context truncation or output cap.
+Estimated generation: $0.265370 exact, $0.450378 contextual, for
+$0.715748 total. Across both additional research batches, estimated
+generation was **$1.981650**, with no ambiguous submissions and a
+conservative cumulative reservation of **$38.631560** including
+input-count and full output bounds. This excludes prior, separately
+authorized R1 and scope runs.
+
+Stop paid experimentation here: the most informative remaining
+issue is the local stack's ability to complete and match the
+whole-brief judgment. Further prompt variations on the same two
+historical disagreements would not give independent validation.
+For 05, a prospective evidence-layer experiment could bind the
+actual acoustic-control methods; for 16, an independently adjudicated
+typical-vs-universal process pair would test the observed ambiguity.
+Neither can turn the current archived positives into wins or replace
+sealed qualification. [VeriScore](https://aclanthology.org/2024.findings-emnlp.552/)
+also found factual evaluation performance differed by text task and
+fact density. The success on compact controls should therefore not
+be treated as evidence of reliability on production-length briefs.
+
+`reference-decision.json` pins the selected requests and grading
+key by hash in XPS `qualification-receipts/openai-baseline-98320cd/`.
+The matched local comparison uses both original 01 and 28 variants
+from that exact reference. Its purpose is to measure the stack gap;
+it cannot assign causality to quantization.
 
 ## First pass: `openai-baseline-98320cd`
 
