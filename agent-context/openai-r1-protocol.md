@@ -43,3 +43,12 @@ that loses a valid finding remains a failure for that arm.
 Partial or truncated answers stay unscored. The stronger
 reference may succeed, fail, or expose a formulation ambiguity;
 none of those outcomes alone isolates quantization.
+
+The neutral access request returned `gpt-6.2-astra`, verified
+`effort: high`, and the correct answer. It used zero reasoning
+tokens for the trivial calculation and the first runner stopped
+before token counting or any benchmark submission. Reuse that
+receipt, without another smoke call, only after checking the
+exact same frozen request inventory and that no panel reservation
+or submission exists. The benchmark capture gate still checks
+positive reported reasoning usage and the echoed high effort.

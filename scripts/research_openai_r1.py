@@ -129,20 +129,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "manifest", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--continue-after-smoke", action="store_true",
+                        help="Use an existing smoke receipt only if benchmark submission never began")
     args = parser.parse_args()
     os.umask(0o077)
     jobs, grading = freeze(args.root, read(args.manifest), args.root / "reviewer-v8")
-    args.out.mkdir(parents=True, exist_ok=False)
-    save(args.out / "grading-key.json", grading)
-    save(args.out / "requests.json", jobs)
     key = credential()
-    smoke = payload_for([{"role": "user", "content": "Reply with only the number: what is 2 + 3?"}], 512)
-    smoke_id, smoke_response = request("responses", smoke, key)
-    save(args.out / "smoke.json", {"request_id": smoke_id, "response": smoke_response})
+    if args.continue_after_smoke:
+        if (read(args.out / "requests.json") != jobs or read(args.out / "grading-key.json") != grading
+                or (args.out / "reservation.json").exists() or any(args.out.glob("*.submitted.json"))):
+            raise ValueError("cannot reuse smoke after the frozen requests changed or a panel was reserved")
+        smoke_response = read(args.out / "smoke.json")["response"]
+    else:
+        args.out.mkdir(parents=True, exist_ok=False)
+        save(args.out / "grading-key.json", grading)
+        save(args.out / "requests.json", jobs)
+        smoke = payload_for([{"role": "user", "content": "Reply with only the number: what is 2 + 3?"}], 512)
+        smoke_id, smoke_response = request("responses", smoke, key)
+        save(args.out / "smoke.json", {"request_id": smoke_id, "response": smoke_response})
     model = smoke_response.get("model", "")
     if (not (model == MODEL or model.startswith(MODEL + "-"))
             or smoke_response.get("status") != "completed" or final_text(smoke_response).strip() != "5"
-            or not smoke_response.get("usage", {}).get("output_tokens_details", {}).get("reasoning_tokens")):
+            or smoke_response.get("reasoning", {}).get("effort") != "high"):
         raise ValueError("Astra access smoke did not verify a completed high-reasoning answer")
     print(f"verified {model} high-reasoning access", flush=True)
     incoming = {}
@@ -169,7 +177,8 @@ def main():
             save(args.out / f"{label}.response.json", raw)
             receipt = {"status": raw.get("status"), "request_id": request_id, "model": raw.get("model"),
                        "usage": raw.get("usage") or {}, "scorable": raw.get("status") == "completed"
-                       and raw.get("model") == model and bool(final_text(raw).strip())
+                       and raw.get("model") == model and raw.get("reasoning", {}).get("effort") == "high"
+                       and bool(final_text(raw).strip())
                        and bool((raw.get("usage") or {}).get("output_tokens_details", {}).get("reasoning_tokens"))}
         receipt["wall_seconds"] = round(time.monotonic() - started, 3)
         save(args.out / f"{label}.capture.json", receipt)
