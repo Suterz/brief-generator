@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
-from scripts.research_holistic import messages_for, run
+from scripts.research_holistic import messages_for, run, verify_replay
 
 
 def matched_cases(reference, decision):
@@ -41,9 +41,22 @@ def main():
     for name in ("root", "reference", "decision", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--model", choices=("deepseek", "qwen"), default="deepseek")
+    parser.add_argument("--compare-stock", type=Path, metavar="TANDEM_RECEIPTS")
     args = parser.parse_args()
     decision = read(args.decision)
     instruction, packets, key = matched_cases(args.reference, decision)
+    comparison = {}
+    if args.compare_stock:
+        if args.model != "deepseek":
+            parser.error("--compare-stock requires the verified DeepSeek tandem baseline")
+        key = {label: row for label, row in key.items() if row["topic"] == "01"}
+        if len(key) != 2:
+            raise ValueError("the installed-runtime comparison requires the matched acoustics pair")
+        packets = {label: packets[label] for label in key}
+        verify_replay(args.compare_stock, packets, instruction=instruction)
+        comparison = {"deepseek_runtime": "stock-tandem-base", "reference_preflights": {
+            label: read(args.compare_stock / f"{label}.preflight.json") for label in key
+        }}
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "reference.json", {"path": str(args.reference), **decision})
     save(args.out / "grading-key.json", key)
@@ -52,7 +65,7 @@ def main():
         if args.model == "deepseek" else {"completion_limit": 16384}
     )
     run(args.root, args.out, args.model, 24576, packets, instruction=instruction,
-        temperature=1.0, sample_process=True, **settings)
+        temperature=1.0, sample_process=True, **settings, **comparison)
 
 
 if __name__ == "__main__":

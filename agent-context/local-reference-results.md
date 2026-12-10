@@ -108,3 +108,43 @@ matched DeepSeek replay. Compare completed verdicts, correction
 sufficiency and resource use before interpreting any gap. Changes
 in model, runtime and native budget remain clear confounders for a
 precision claim.
+
+## Installed Qwen alternate: `local-qwen-04f5de0`
+
+**2/4 correct.** Both valid briefs passed. Qwen accepted the same
+flawed acoustics example DeepSeek missed, and misrouted the projection
+citation repair to a material claim about interior doorways. The
+cited passages concern exterior faces, and the audience description
+does not independently establish that the example is about an
+interior doorway. The proposed wording does not fix the missing
+binding. Material detection/sufficient correction 0/1, citation
+repair 0/1, unsafe accepts 1, no false rejections of positives and no
+withholds. The incorrect disposition on the citation-only negative
+is a separate routing error.
+
+All four answers completed with verified native reasoning
+(3,805–7,678 reasoning tokens) and no caps. One accept is the
+unexplained word `ACCEPT`; acceptance does not require a rewrite or an
+unsolicited rationale in this protocol. Preflight and actual prompt
+counts matched (5,081–7,197) and at least 995 context tokens remained
+after reserving the full 16,384-token generation allowance. The
+screen took 1,170.39s before 32.72s startup; peak GPU use was 18,176
+MiB and process RSS 46.8 GiB. The improved completion relative to the
+older run reflects changes to prompt/settings together; it does not
+rescue semantic accuracy.
+
+## Installed same-weight runtime comparison
+
+Before making a purchase or proposing an IQ3 trial, compare the
+acoustics pair under `stock-tandem-base` on the installed IQ2_XS
+weights. Keep the verified expert routing, same source packets,
+template rendering, 24,576 context, effort 50, temperature 1.0,
+seed 437, 10,000 reasoning cap and 11,800 completion allowance.
+Check exact rendered-prompt hash and preflight budget equality
+before either call. Keep the existing serial GPU lease. A repeat
+of the same miss would weigh against blaming the tandem engine
+alone; a changed result motivates a bounded confirmation because
+the tandem run itself established that a valid twin's disposition
+can vary even at the same settings. A loading or preflight failure
+is an operational compatibility result and does not establish a
+semantic difference.

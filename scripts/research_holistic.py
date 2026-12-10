@@ -133,7 +133,8 @@ def pinned_identity(weights):
 
 
 @contextmanager
-def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_effort=None):
+def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_effort=None,
+            deepseek_runtime="tandem"):
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     started = time.monotonic()
     runtime = root / STOCK
@@ -153,7 +154,7 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
     paths = [str(runtime.parent), *(str(path) for path in (root / "runtime").iterdir()
                                    if path.is_dir() and "cuda" in path.name)]
     if model == "deepseek":
-        runtime = root / "runtime/tandem/bin/llama-server"
+        runtime = root / "runtime" / deepseek_runtime / "bin/llama-server"
         paths = [str(runtime.parent), str(root / "runtime/toolchain/lib")]
         flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "on",
                  "--reasoning-format", "deepseek", "--reasoning-budget", str(reasoning_budget)]
@@ -247,7 +248,8 @@ def utilization(receipt, ready, reasoning_budget):
 
 def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS, reasoning_effort=None,
-        sizing_packets=None, sample_process=False, temperature=0):
+        sizing_packets=None, sample_process=False, temperature=0, deepseek_runtime="tandem",
+        reference_preflights=None):
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
               "packets_sha256": digest(packets), "reasoning_budget": reasoning_budget if model == "deepseek" else None,
@@ -258,12 +260,16 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         config["temperature"] = temperature
     if sizing_packets is not None:
         config["sizing_packets_sha256"] = digest(sizing_packets)
+    if deepseek_runtime != "tandem":
+        config["deepseek_runtime"] = deepseek_runtime
+    if reference_preflights is not None:
+        config["reference_preflights_sha256"] = digest(reference_preflights)
     if (path := out / "config.json").exists() and read(path) != config:
         raise ValueError("whole-brief research inputs changed; choose a fresh directory")
     save(path, config)
     save(out / "packets.json", packets)
     with serving(model, root, out, context, reasoning_budget=reasoning_budget,
-                 reasoning_effort=reasoning_effort) as call, sample_gpu(out), host_memory(
+                 reasoning_effort=reasoning_effort, deepseek_runtime=deepseek_runtime) as call, sample_gpu(out), host_memory(
                      out, call.runtime_pid if sizing_packets is not None or sample_process else None):
         props = api(call.endpoint, "/props")
         effective = props.get("default_generation_settings", {}).get("n_ctx")
@@ -288,6 +294,8 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
             try:
                 ready = preflight(call, model, messages, effective, completion_limit=completion_limit,
                                   reasoning_effort=reasoning_effort)
+                if reference_preflights is not None and ready != reference_preflights[label]:
+                    raise ValueError("rendered prompt or token reservation differs from the runtime reference")
             except (ValueError, RuntimeError, OSError) as error:
                 metrics[label] = {"scorable": False, "status": "preflight_failure", "error": str(error)}
             else:
