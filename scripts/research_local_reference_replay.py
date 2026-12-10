@@ -40,15 +40,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "reference", "decision", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--model", choices=("deepseek", "qwen"), default="deepseek")
     args = parser.parse_args()
     decision = read(args.decision)
     instruction, packets, key = matched_cases(args.reference, decision)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "reference.json", {"path": str(args.reference), **decision})
     save(args.out / "grading-key.json", key)
-    run(args.root, args.out, "deepseek", 24576, packets, instruction=instruction,
-        reasoning_budget=10000, completion_limit=11800, reasoning_effort="low",
-        temperature=1.0, sample_process=True)
+    settings = (
+        {"reasoning_budget": 10000, "completion_limit": 11800, "reasoning_effort": "low"}
+        if args.model == "deepseek" else {"completion_limit": 16384}
+    )
+    run(args.root, args.out, args.model, 24576, packets, instruction=instruction,
+        temperature=1.0, sample_process=True, **settings)
 
 
 if __name__ == "__main__":

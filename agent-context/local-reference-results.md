@@ -56,3 +56,55 @@ a compatible precision/model comparison. No broad GPU sweep or
 precision download follows automatically.
 
 Local replay receipts: XPS `qualification-receipts/local-reference-626385c/`.
+
+## Premise check result: `local-premises-e56a6c7`
+
+Eight of eight calls completed with verified reasoning at the fixed
+settings. At least 6,196 context tokens remained beyond the full
+completion reservation; no reasoning or generation caps. Holistic
+repeat plus transfer took 1,084.91s for four calls; the fixed premise
+task took 939.41s for four calls. Reasoning counts ranged 185–6,423
+and 817–4,812 respectively.
+
+| Arm | Verified | Correct decisions within task | Sufficient material corrections | False accepts or clears | False positives |
+|---|---:|---:|---:|---:|---:|
+| Holistic | 4/4 | 2/4 | 0/2 | 1 | 1 |
+| Premises only | 4/4 | 4/4 | 1/2 | 0 | 0 |
+
+The holistic repeat again accepted the flawed acoustics brief and
+changed the valid twin from ACCEPT to CITATION REPAIR (one of two
+exact dispositions reproduced, the unsafe one). It asked to delete
+a reasonable illustrative inference about bow contact or add a new
+literal source, rather than identify a missing retained binding.
+The targeted arm correctly fixed the missing harmonic amplitude,
+and cleared the valid acoustics and shuttle cases. No call withheld.
+
+Both arms diagnosed the flawed shuttle comparison: full shuttles
+need not have equal capacity, and driving speed does not fix cycle
+time. The holistic replacement still stated a false necessity that
+higher driving speed must cause the trip-rate advantage; shuttles
+with unequal capacity can have higher throughput even at a lower
+trip rate. The scoped replacement still made an incorrect
+“only when” assertion about capacities, loading and trips. A
+sufficient general replacement compares the products (riders per
+trip × trips per hour), or explicitly restricts the answer to
+equal capacities and a higher completed trip rate without additional
+necessity claims. No proposed edits were applied or tested.
+
+The scoped task is a useful premise detector, with an unresolved
+correction-quality issue. Adding it to the holistic pass could
+catch the observed false acceptance, but it cannot rescue the
+repeat's false citation rejection. Do not promote this union as a
+qualified reviewer.
+
+Run one available alternate stack before requesting weights: the
+installed Qwen3.5-122B-A10B UD-IQ4_XS, stock runtime, exact same
+four provisional-reference prompts. Its previous run with an older
+semantic instruction and 9,800-token completion budget had 1/6
+verifiable finals. Use an effective 24,576-token slot, native
+reasoning and a 16,384-token total output budget; verify room for
+every input before generation. Temperature is 1.0, as in the
+matched DeepSeek replay. Compare completed verdicts, correction
+sufficiency and resource use before interpreting any gap. Changes
+in model, runtime and native budget remain clear confounders for a
+precision claim.
