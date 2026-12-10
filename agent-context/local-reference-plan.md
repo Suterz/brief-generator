@@ -1,0 +1,59 @@
+# Local reviewer: matched replay and precision feasibility
+
+## The first comparison
+
+Replay the frozen Astra system and user messages byte for byte on the
+installed DeepSeek IQ2_XS tandem stack. Begin with both variants of 01
+and 28, which separate premise handling from citation routing. These are
+known diagnostics, not new validation. Use effort 50 with native thinking
+on, temperature 1.0, a 10,000-token reasoning cap, 11,800-token total
+generation allowance and one measured 24,576-token slot. These settings
+have produced complete calls in prior studies; DeepSeek effort 50 is not
+equivalent to Astra `high`. The harness saves the rendered-input counts,
+actual generation use, cap status, runtime identity and memory samples.
+
+A cap blocks semantic scoring. If the trace spends most of the allowance
+on redundant audits, test one fixed decomposition driven by the observed
+failure, with full context in each call. A complete, incorrect verdict
+instead warrants evidence-level diagnosis. On the same weights, the
+installed `stock-tandem-base` build is a closer runtime comparison than
+switching engines and model formats together. The stock and tandem
+executables both advertise native reasoning budget and MoE cache controls.
+Check load, rendered prompts, tokenizer counts and output budgets before
+scoring either. Preserve the six-trained-expert routing throughout.
+
+## What fits
+
+The workstation check on 2026-12-10 showed approximately 1.1 TiB free on
+the model filesystem, 61 GiB system RAM, 4 GiB swap and a 24,564 MiB RTX
+4090. Prior 24K tandem runs on the installed quant used about 58.3 GiB
+process RSS/PSS, peaked at about 13.5 GiB VRAM, and incurred major faults.
+That is evidence of a paging-dependent working set.
+
+- [ISTA-DASLab's model card](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF)
+  documents the installed 155.23 GB backbone plus 110.60 GB shared
+  IQ4_NL Engram. The smaller IQ2_XXS shares the same Engram and slightly
+  outscored IQ2_XS on one of three published benchmarks. Those results are
+  at effort 50, outside educational review; nominal bit width does not
+  establish the direction of any reviewer change.
+- [Unsloth's model card and linked mixing guide](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF)
+  document a same-base `UD-IQ3_XXS` (~395 GB including the publisher's
+  Engram; ~233.5 GB backbone) and larger Q4/Q8 alternatives. Reusing the
+  verified IQ4_NL Engram is a plausible way to avoid confounding lookup
+  precision. Prove matching tensor names, layout, base revision, tokenizer,
+  and loader compatibility before requesting the backbone. Even with
+  Engram reused, that backbone exceeds combined RAM and VRAM, so an
+  SSD-backed trial would have to measure cold start, paging and actual
+  token throughput; none of those figures can be inferred from disk space.
+  Cross-publisher allocation and calibration still differ, so describe
+  this as a comparison of builds at different precision.
+- [Qwen3.8-27B GGUF](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF)
+  is a manageable alternative if the installed weights fail. UD-Q5_K_M
+  (~19.87 GB on disk, ~18.5 GiB) leaves about 5.5 GiB of physical VRAM
+  before KV/cache/runtime overhead; confirm the 24K slot under load.
+  Q8 (~29.05 GB) needs partial offload even before overhead. The publisher
+  recommends native thinking with temperature 1.0 and top-p 0.95.
+  Its reviewer capability is unmeasured. Any download needs approval.
+
+Use clean serial GPU ownership. No weights or hardware are changed by
+this plan. Record speed as an observation after checking correctness.
