@@ -64,3 +64,31 @@ That is evidence of a paging-dependent working set.
 
 Use clean serial GPU ownership. No weights or hardware are changed by
 this plan. Record speed as an observation after checking correctness.
+
+## Precision compatibility check
+
+Inspected installed headers and fewer than 5.8 MB of public GGUF
+metadata using bounded byte ranges, against Unsloth revision
+`dfcee0ec8d6b874c6663eca0fc55d90ab32534c8`. Main architecture and
+expert metadata match (`deepseek41`, 384 routed, 6 active, 1 shared);
+token vocabulary, merges, token types, special token IDs and tokenizer
+preprocessing fields match by hash. The embedded chat templates
+differ. Both Engram shards declare the single
+`per_layer_token_embd.weight` tensor with shape `[256, 768022850]`.
+The shipped quant types differ (`IQ4_NL` vs `Q6_K`) and split metadata
+is six vs seven shards. A compatible controlled trial could use a
+separate restamped copy of the installed Engram and the original
+rendered input, but metadata agreement is not a load or inference
+test. With restamping a full copy, allow about 110.6 GB extra working
+disk space on top of the ~233.5 GB backbone. Keep the installed verified
+shard unchanged. The additional DSpark metadata references an
+[optional drafter](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF/blob/dfcee0ec8d6b874c6663eca0fc55d90ab32534c8/dspark/README.md);
+leave speculation disabled for a controlled precision comparison.
+
+For a lower-resource alternate, Qwen3.8-27B publisher revision
+`4af51b3542f775b0a8e4b310bfb3f17e01c306c9` lists
+`UD-Q5_K_M` at **19,870,878,624 bytes** and `Q8_0` at
+**29,047,086,048 bytes**, with independent LFS SHA-256 identifiers.
+The choice between them is review quality versus offload overhead,
+to be measured at identical prompts and fixed context/reasoning
+settings if a download is authorized.
