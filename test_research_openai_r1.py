@@ -4,11 +4,26 @@ from unittest import TestCase
 
 from briefgen.contracts import digest, save
 from scripts.inspect_openai_r1 import standard_cost
+from scripts.research_openai_baseline import INSTRUCTION, verify_scope_continuity
 from scripts.research_openai_r1 import estimate, final_text, payload_for
 from scripts.research_openai_scope import freeze
+from scripts.research_holistic import messages_for
 
 
 class OpenAIR1Tests(TestCase):
+    def test_new_campaign_requires_exact_prior_user_message(self):
+        with TemporaryDirectory() as folder:
+            prior = Path(folder)
+            packet = {"complete_brief": {"conclusion": "An unchanged teaching result."}}
+            packets = {"historic": packet}
+            key = {"historic": {"bundle_sha256": "known", "split": "historical"}}
+            save(prior / "grading-key.json", {"scope-01": {"bundle_sha256": "known"}})
+            save(prior / "requests.json", {"scope-01": {"input": messages_for(packet, INSTRUCTION)}})
+            verify_scope_continuity(packets, key, prior)
+            packet["complete_brief"]["conclusion"] = "An altered result."
+            with self.assertRaisesRegex(ValueError, "user message changed"):
+                verify_scope_continuity(packets, key, prior)
+
     def test_scope_panel_changes_only_system_instruction_and_excludes_focused_inputs(self):
         with TemporaryDirectory() as folder:
             out = Path(folder)

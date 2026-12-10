@@ -1,0 +1,40 @@
+# Astra reference campaign: complete-brief educational policy
+
+This campaign uses the separately approved **$50 cumulative API cap**,
+after the completed four-call scope experiment. The first batch is
+26 stateless holistic reviews and two answer-informed critiques.
+No hidden controls, downloads, or production changes.
+
+**Prediction:** applying the explicit complete-brief policy will
+preserve both material and citation findings and avoid grading
+valid facts as unqualified standalone narration. Check the five
+historical pairs plus eight predetermined development pairs.
+The latter cover ordinary factual errors, causal links, assumptions,
+mathematics, experimental scope, generalization, citation-only
+repair, and examples. The policies for brief review and independent
+final narration verification remain distinct. No optional wording
+suggestion is a reason to reject.
+
+Record frozen prompt bytes, raw answers, reasoning evidence, and
+all costs. Existing scope-control user messages must match exactly;
+the instruction is the specified intervention. Separate actual
+semantic accuracy, decisive correction quality, and execution
+completion. A model's answer-informed explanation is a hypothesis,
+not a verified trace or benchmark result. The panel and instruction
+are fixed before those diagnoses; any follow-up must disclose
+changes and prove transfer on other cases.
+
+Use a shared $50 ledger, locked during budget reservation. Count
+input preflight conservatively, reserve the full billable output
+for every call, preserve ambiguous submissions and make no automatic
+retry. The sum of reserved run ceilings must never exceed approval,
+even if metered generation costs much less.
+
+Stop spending when there is a reliable formulation or no informative
+intervention remains. Preserve the best result as **provisional**
+if it has not demonstrated reliable transfer and repeatability.
+Replay the selected instruction and complete historical packets on
+the installed DeepSeek IQ2 stack before changing weights. Distinguish
+operational completion from semantic errors. No holdout, credential
+exposure, large download or production reintegration follows
+automatically.
