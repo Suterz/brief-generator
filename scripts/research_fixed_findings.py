@@ -30,6 +30,17 @@ DEVELOPMENT_PANEL = {
 }
 
 
+def authorized_source(source, authorized, excerpts):
+    if source == "-" or source in authorized:
+        return source
+    # A document identifier is usable only when it cannot select among excerpts.
+    retained_ids = {row["id"] for row in excerpts}
+    matches = [row["id"] for row in excerpts if row.get("source_id") == source]
+    if source not in retained_ids and len(matches) == 1 and matches[0] in authorized:
+        return matches[0]
+    raise ValueError("material finding uses an unauthorized or ambiguous source")
+
+
 def parse_findings(text, packet):
     lines = text.strip().splitlines()
     if lines == ["CLEAR"]:
@@ -49,10 +60,11 @@ def parse_findings(text, packet):
             raise ValueError("unknown claim location")
         authorized = set().union(*binding.values())
         if kind == "MATERIAL":
-            if source != "-" and source not in authorized:
-                raise ValueError("material finding uses an unauthorized source")
-            item = {"kind": "material_correction", "location": location, "source": source,
+            bound = authorized_source(source, authorized, packet["retained_excerpts"])
+            item = {"kind": "material_correction", "location": location, "source": bound,
                     "reason": first, "replacement": last}
+            if source != bound:
+                item["reported_source"] = source
         elif kind == "CITATION":
             retained = [row["quote"] for row in packet["retained_excerpts"] if row["id"] == source]
             if source in authorized or len(retained) != 1:
@@ -96,14 +108,20 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--qualitative-scope-replay", type=Path,
                         help="Prior four-case routing screen; rerun only the role with the changed scope")
-    parser.add_argument("--development-screen", action="store_true",
-                        help="Run the frozen eight-pair development panel with narrowed qualitative scope")
+    development_mode = parser.add_mutually_exclusive_group()
+    development_mode.add_argument("--development-screen", action="store_true",
+                                  help="Run the frozen eight-pair development panel with narrowed qualitative scope")
+    development_mode.add_argument("--development-remainder-from", type=Path,
+                                  help="Run remaining development cases after the verified eight-pair screen")
     args = parser.parse_args()
-    if args.development_screen and args.qualitative_scope_replay:
+    if (args.development_screen or args.development_remainder_from) and args.qualitative_scope_replay:
         parser.error("the new development panel cannot reuse the four-case screen")
     commitments = read(Path(__file__).resolve().parents[1] / "benchmarks/holistic-commitments.json")
     development, key = development_cases(args.development, commitments["development"])
-    subjects = DEVELOPMENT_PANEL if args.development_screen else {"weather", "library-science"}
+    if args.development_remainder_from:
+        subjects = {row["subject"] for row in key.values()} - DEVELOPMENT_PANEL
+    else:
+        subjects = DEVELOPMENT_PANEL if args.development_screen else {"weather", "library-science"}
     selected = {case: row for case, row in key.items() if row["subject"] in subjects}
     if any(sum(row["subject"] == subject for row in selected.values()) != 2 for subject in subjects):
         raise ValueError("expected complete pairs on every selected development subject")
@@ -118,8 +136,18 @@ def main():
             raise ValueError("prior experiment does not match the frozen four-case configuration")
         config["qualitative_scope_sha256"] = digest(QUALITATIVE_SCOPE)
         config["reuse_from"] = str(args.qualitative_scope_replay)
-    if args.development_screen:
+    if args.development_screen or args.development_remainder_from:
         config["qualitative_scope_sha256"] = digest(QUALITATIVE_SCOPE)
+    if args.development_remainder_from:
+        previous = args.development_remainder_from
+        prior_key = {case: row for case, row in key.items() if row["subject"] in DEVELOPMENT_PANEL}
+        prior_packets = {case: development[case] for case in prior_key}
+        prior_config = {**config, "packets_sha256": digest(prior_packets)}
+        if (read(previous / "config.json") != prior_config
+                or read(previous / "grading-key.json") != prior_key
+                or set(read(previous / "summary.json")["dispositions"]) != set(prior_key)):
+            raise ValueError("prior screen is not the completed, matching eight-pair run")
+        config["remainder_of_sha256"] = digest(read(previous / "summary.json"))
     save(args.out / "config.json", config)
     reports = {case: {} for case in packets}
     for task in FIXED_TASKS:

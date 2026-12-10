@@ -24,7 +24,7 @@ class FixedFindingsTests(TestCase):
     def test_unverified_and_unresolved_tasks_are_not_acceptances(self):
         with self.assertRaisesRegex(ValueError, "not uniquely present"):
             parse_findings("CITATION|conclusion[0]|s2|closed on Tuesdays|Use the notice.", self.packet)
-        with self.assertRaisesRegex(ValueError, "unauthorized source"):
+        with self.assertRaisesRegex(ValueError, "unauthorized or ambiguous source"):
             parse_findings("MATERIAL|conclusion[0]|s2|Wrong scope.|Use the recorded scope.", self.packet)
         self.assertEqual(decide([{"verified": False, "findings": []}]), "incomplete")
         self.assertEqual(decide([{"verified": True, "findings": parse_findings("WITHHOLD|Unknown comparator.",
@@ -33,3 +33,19 @@ class FixedFindingsTests(TestCase):
         self.assertTrue(applicable("quantitative_relationships", self.packet))
         self.packet["complete_brief"]["transfer"] = {"question": "What changes?"}
         self.assertTrue(applicable("worked_examples", self.packet))
+
+    def test_document_alias_cannot_choose_between_or_authorize_excerpts(self):
+        packet = {
+            "citation_map": {"conclusion[0]": {"direct": ["s1"]}},
+            "retained_excerpts": [{"id": "s1", "source_id": "record-s1", "quote": "Original scale."}],
+        }
+        response = "MATERIAL|conclusion[0]|record-s1|The map scale changed.|Use the doubled distance."
+        finding, = parse_findings(response, packet)
+        self.assertEqual((finding["source"], finding["reported_source"]), ("s1", "record-s1"))
+        packet["retained_excerpts"].append({"id": "s2", "source_id": "record-s1", "quote": "Other text."})
+        with self.assertRaisesRegex(ValueError, "unauthorized or ambiguous"):
+            parse_findings(response, packet)
+        packet["retained_excerpts"].pop()
+        packet["citation_map"]["conclusion[0]"]["direct"] = []
+        with self.assertRaisesRegex(ValueError, "unauthorized or ambiguous"):
+            parse_findings(response, packet)
