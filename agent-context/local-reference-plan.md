@@ -37,16 +37,23 @@ That is evidence of a paging-dependent working set.
   at effort 50, outside educational review; nominal bit width does not
   establish the direction of any reviewer change.
 - [Unsloth's model card and linked mixing guide](https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF)
-  document a same-base `UD-IQ3_XXS` (~395 GB including the publisher's
-  Engram; ~233.5 GB backbone) and larger Q4/Q8 alternatives. Reusing the
-  verified IQ4_NL Engram is a plausible way to avoid confounding lookup
-  precision. Prove matching tensor names, layout, base revision, tokenizer,
-  and loader compatibility before requesting the backbone. Even with
-  Engram reused, that backbone exceeds combined RAM and VRAM, so an
-  SSD-backed trial would have to measure cold start, paging and actual
-  token throughput; none of those figures can be inferred from disk space.
-  Cross-publisher allocation and calibration still differ, so describe
-  this as a comparison of builds at different precision.
+  document a same-base `UD-IQ3_XXS` (~394.8 GB with the publisher's
+  161.3 GB Q6_K Engram; ~233.5 GB backbone) and larger Q4/Q8 alternatives.
+  The guide permits alternate lookup formats but its example changes
+  the Engram split index, so cross-publisher reuse is not established
+  by linking the shipped shard. Reusing the verified IQ4_NL lookup
+  would lower new data to ~233.5 GB and avoid changing lookup precision.
+  Check tensor names, layouts, tokenizer, base revision and loader
+  compatibility without modifying the installed verified table.
+  The backbone alone would exceed combined RAM and VRAM by well over
+  130 GB. The publisher's 3-bit resident sizing is 256–290 GB RAM plus
+  VRAM. An SSD-backed trial would have to measure cold start, faults,
+  and actual token throughput. For reference, nine earlier capped
+  IQ2_XS whole-brief calls generated 11.4–12.8 tokens/second including
+  prompt processing, with 8,000 reasoning tokens per call; no throughput
+  figure is established for IQ3 on this host. Cross-publisher allocation
+  and calibration would still differ, so interpret any result as a
+  comparison of builds at different precision.
 - [Qwen3.8-27B GGUF](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF)
   is a manageable alternative if the installed weights fail. UD-Q5_K_M
   (~19.87 GB on disk, ~18.5 GiB) leaves about 5.5 GiB of physical VRAM
