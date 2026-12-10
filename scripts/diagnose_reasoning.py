@@ -52,7 +52,8 @@ def sample_gpu(out):
             sampler.wait()
 
 
-def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_prompt=None, temperature=0):
+def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_prompt=None,
+             temperature=0, timeout_seconds=1200):
     path = call.out / f"{name}.json"
     data = {"messages": messages, "temperature": temperature, "seed": seed, "max_tokens": limit}
     if cache_prompt is not None:
@@ -71,7 +72,7 @@ def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_p
     receipt = {"fingerprint": fingerprint, "started_at": datetime.now(timezone.utc).isoformat(),
                "started_epoch": started}
     try:
-        raw = completion(call.endpoint, data, 1200)
+        raw = completion(call.endpoint, data, timeout_seconds)
     except (RuntimeError, TimeoutError, OSError) as error:
         receipt.update(status="runtime_error", error=str(error), wall_seconds=time.time() - started)
         save(path, receipt)

@@ -42,7 +42,10 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--model", choices=("deepseek", "qwen"), default="deepseek")
     parser.add_argument("--compare-stock", type=Path, metavar="TANDEM_RECEIPTS")
+    parser.add_argument("--stock-timeout", type=int, choices=(1200, 4200), default=1200)
     args = parser.parse_args()
+    if args.stock_timeout != 1200 and not args.compare_stock:
+        parser.error("--stock-timeout applies only to the stock runtime comparison")
     decision = read(args.decision)
     instruction, packets, key = matched_cases(args.reference, decision)
     comparison = {}
@@ -54,9 +57,11 @@ def main():
             raise ValueError("the installed-runtime comparison requires the matched acoustics pair")
         packets = {label: packets[label] for label in key}
         verify_replay(args.compare_stock, packets, instruction=instruction)
-        comparison = {"deepseek_runtime": "stock-tandem-base", "reference_preflights": {
-            label: read(args.compare_stock / f"{label}.preflight.json") for label in key
-        }}
+        comparison = {
+            "deepseek_runtime": "stock-tandem-base",
+            "reference_preflights": {label: read(args.compare_stock / f"{label}.preflight.json") for label in key},
+            "timeout_seconds": args.stock_timeout,
+        }
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "reference.json", {"path": str(args.reference), **decision})
     save(args.out / "grading-key.json", key)

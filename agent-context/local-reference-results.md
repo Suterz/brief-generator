@@ -148,3 +148,15 @@ the tandem run itself established that a valid twin's disposition
 can vary even at the same settings. A loading or preflight failure
 is an operational compatibility result and does not establish a
 semantic difference.
+
+The first stock run (`local-stock-fd40a5b`) loaded and reproduced
+both rendered prompt hashes and reservations. Neither request
+returned a final: the 1,200s client deadline canceled them during
+generation (about 2,300–2,400 tokens generated, with no indication
+of context truncation). The runtime logged the first 100 generated
+tokens about 12–13 minutes after each request began, and the flawed
+case was decoding near 5 tokens/s at cancellation. This establishes
+an operational throughput difference; there is no stock semantic
+score yet. One fixed repeat increases only the client deadline to
+4,200s, enough for about 13 minutes of prefill and 11,800 tokens
+at a conservative 3.5 tokens/s. Keep both earlier timeout receipts.

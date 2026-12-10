@@ -249,7 +249,7 @@ def utilization(receipt, ready, reasoning_budget):
 def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS, reasoning_effort=None,
         sizing_packets=None, sample_process=False, temperature=0, deepseek_runtime="tandem",
-        reference_preflights=None):
+        reference_preflights=None, timeout_seconds=1200):
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
               "packets_sha256": digest(packets), "reasoning_budget": reasoning_budget if model == "deepseek" else None,
@@ -264,6 +264,8 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         config["deepseek_runtime"] = deepseek_runtime
     if reference_preflights is not None:
         config["reference_preflights_sha256"] = digest(reference_preflights)
+    if timeout_seconds != 1200:
+        config["timeout_seconds"] = timeout_seconds
     if (path := out / "config.json").exists() and read(path) != config:
         raise ValueError("whole-brief research inputs changed; choose a fresh directory")
     save(path, config)
@@ -301,7 +303,7 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
             else:
                 save(out / f"{label}.preflight.json", ready)
                 result = transact(call, label, messages, limit=ready["completion_limit"],
-                                  cache_prompt=False, temperature=temperature)
+                                   cache_prompt=False, temperature=temperature, timeout_seconds=timeout_seconds)
                 metrics[label] = {
                     **result, "scorable": complete_capture(result, ready, model, reasoning_budget=reasoning_budget),
                     "utilization": utilization(result, ready, config["reasoning_budget"]),
