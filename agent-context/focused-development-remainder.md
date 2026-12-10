@@ -53,3 +53,26 @@ again, preserve the incomplete outcome: no further prompt variants,
 silent overrides, holdout access or production deployment. Before
 a costly historical run, verify the exact result and review the
 proposed fixed candidate on a small historically difficult pair.
+
+## Single retry and historical canary
+
+`focused-protocol-retry-56b9b45` used one 67.39-second call. It
+returned the valid `s2` witness for `facts/f2`; the unchanged
+other tasks plus that result route the case to citation repair.
+Observed development dispositions remain **38/40 first pass**,
+**39/40 after the offline alias rescore**, and **40/40 after one
+operational replay**. These numbers describe compact,
+source-card development briefs. They do not establish accuracy
+on historical bundles or the new unseen benchmark.
+
+The next canary is the original **28 flawed/valid pair**, with
+all applicable tasks, original whole packets, frozen findings
+contract, alias and conflict rules, and unchanged
+24,576/10,000/11,800 settings. This is not an anchor-only check.
+**Prediction:** the defective bundle routes to the missing
+`d5-4-58` citation without a prose rewrite, while the corrected
+bundle is accepted. All active calls must complete; record any
+extra finding separately and inspect evidence. The existing
+replay diagnostic remains separate; this first historical pass
+does not silently retry, alter content, or run the full 35.
+Both holdouts remain closed.

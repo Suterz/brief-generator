@@ -8,7 +8,7 @@ from briefgen.evidence_refs import resolve_quote
 from scripts.research_capacity import development_cases
 from scripts.research_focused_review import COMMON, TASKS
 from scripts.research_fixed_suite import FIXED_TASKS
-from scripts.research_holistic import run, verify_replay
+from scripts.research_holistic import frozen_cases, run, verify_replay
 
 
 OUTPUT = """Use only these lines in your final answer (no markdown or additional commentary).
@@ -104,8 +104,11 @@ def applicable(task, packet):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("root", "out", "development"):
+    for name in ("root", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--development", type=Path)
+    parser.add_argument("--historical-manifest", type=Path)
+    parser.add_argument("--historical-topics", default="28")
     parser.add_argument("--qualitative-scope-replay", type=Path,
                         help="Prior four-case routing screen; rerun only the role with the changed scope")
     development_mode = parser.add_mutually_exclusive_group()
@@ -114,18 +117,26 @@ def main():
     development_mode.add_argument("--development-remainder-from", type=Path,
                                   help="Run remaining development cases after the verified eight-pair screen")
     args = parser.parse_args()
+    if bool(args.development) == bool(args.historical_manifest):
+        parser.error("select either frozen development packets or a historical manifest")
+    if args.historical_manifest and (args.development_screen or args.development_remainder_from
+                                     or args.qualitative_scope_replay):
+        parser.error("historical screen cannot be combined with development selection or replay")
     if (args.development_screen or args.development_remainder_from) and args.qualitative_scope_replay:
         parser.error("the new development panel cannot reuse the four-case screen")
-    commitments = read(Path(__file__).resolve().parents[1] / "benchmarks/holistic-commitments.json")
-    development, key = development_cases(args.development, commitments["development"])
-    if args.development_remainder_from:
-        subjects = {row["subject"] for row in key.values()} - DEVELOPMENT_PANEL
+    if args.historical_manifest:
+        packets, selected = frozen_cases(args.root, read(args.historical_manifest), args.historical_topics)
     else:
-        subjects = DEVELOPMENT_PANEL if args.development_screen else {"weather", "library-science"}
-    selected = {case: row for case, row in key.items() if row["subject"] in subjects}
-    if any(sum(row["subject"] == subject for row in selected.values()) != 2 for subject in subjects):
-        raise ValueError("expected complete pairs on every selected development subject")
-    packets = {case: development[case] for case in selected}
+        commitments = read(Path(__file__).resolve().parents[1] / "benchmarks/holistic-commitments.json")
+        development, key = development_cases(args.development, commitments["development"])
+        if args.development_remainder_from:
+            subjects = {row["subject"] for row in key.values()} - DEVELOPMENT_PANEL
+        else:
+            subjects = DEVELOPMENT_PANEL if args.development_screen else {"weather", "library-science"}
+        selected = {case: row for case, row in key.items() if row["subject"] in subjects}
+        if any(sum(row["subject"] == subject for row in selected.values()) != 2 for subject in subjects):
+            raise ValueError("expected complete pairs on every selected development subject")
+        packets = {case: development[case] for case in selected}
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "grading-key.json", selected)
     config = {"packets_sha256": digest(packets), "tasks": list(FIXED_TASKS),
@@ -136,8 +147,10 @@ def main():
             raise ValueError("prior experiment does not match the frozen four-case configuration")
         config["qualitative_scope_sha256"] = digest(QUALITATIVE_SCOPE)
         config["reuse_from"] = str(args.qualitative_scope_replay)
-    if args.development_screen or args.development_remainder_from:
+    if args.development_screen or args.development_remainder_from or args.historical_manifest:
         config["qualitative_scope_sha256"] = digest(QUALITATIVE_SCOPE)
+    if args.historical_manifest:
+        config["historical_manifest_sha256"] = digest(read(args.historical_manifest))
     if args.development_remainder_from:
         previous = args.development_remainder_from
         prior_key = {case: row for case, row in key.items() if row["subject"] in DEVELOPMENT_PANEL}
