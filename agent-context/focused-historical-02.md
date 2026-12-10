@@ -44,3 +44,32 @@ or an incorrect new finding fails the intervention. Even a pass
 on this tuned pair would not justify silently deploying the
 sampling change or claiming the complete historical set passed.
 Do not repeatedly sweep temperature on these two examples.
+
+## Measured replay and transfer panel
+
+`focused-history-temperature-4b815b9` returned complete `CLEAR`
+answers on both qualitative calls. Corrected 02 used 3,861
+reasoning tokens and 343.66 seconds; flawed 02 used 1,973 and
+185.77 seconds. The latter is correctly clear within the
+qualitative task, while the unchanged quantitative result still
+requires the material stress fix. The combined replay was 2/2,
+versus the preserved 1/2 first pass. New model time was 529.43
+seconds. This is a matched result, not proof that temperature
+alone reliably controls trace length on future packets.
+
+Freeze the same source guards and temperature 1.0 **only** for
+qualitative links. All other tasks retain greedy sampling and
+their verified native reasoning, effort and token limits.
+Advance to the original **01, 05 and 16** flawed/valid pairs,
+which have not been evaluated through this complete configuration.
+All briefs and evidence remain unchanged. No hidden validation
+or wider historical run is queued.
+
+**Prediction:** correct valid briefs stay accepted; the flawed
+ones receive a sufficient conditional amplitude fix, experimental
+subject correction, and removal of the unsupported printing order,
+respectively. Every active task must finish. Review the semantic
+basis, duplicate or spurious findings and total cost before
+deciding whether to spend the resources for the full historical
+35. The 02 and 28 tuned-pair replays remain separate from this
+transfer score. This is not production or repair qualification.

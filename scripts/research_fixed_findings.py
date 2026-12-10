@@ -140,6 +140,8 @@ def main():
     parser.add_argument("--historical-topics", default="28")
     parser.add_argument("--historical-source-guard", action="store_true",
                         help="Use validated citation fragments and the historical materiality instruction")
+    parser.add_argument("--historical-sampling-guard", action="store_true",
+                        help="Use the verified temperature intervention only on the qualitative task")
     parser.add_argument("--qualitative-scope-replay", type=Path,
                         help="Prior four-case routing screen; rerun only the role with the changed scope")
     development_mode = parser.add_mutually_exclusive_group()
@@ -152,6 +154,8 @@ def main():
         parser.error("select either frozen development packets or a historical manifest")
     if args.historical_source_guard and not args.historical_manifest:
         parser.error("historical source guard requires the historical manifest")
+    if args.historical_sampling_guard and not args.historical_source_guard:
+        parser.error("historical sampling guard requires the tested historical source guard")
     if args.historical_manifest and (args.development_screen or args.development_remainder_from
                                      or args.qualitative_scope_replay):
         parser.error("historical screen cannot be combined with development selection or replay")
@@ -186,6 +190,8 @@ def main():
         config["historical_manifest_sha256"] = digest(read(args.historical_manifest))
     if args.historical_source_guard:
         config.update(prose_scope_sha256=digest(PROSE_SCOPE), fragment_output_sha256=digest(FRAGMENT_OUTPUT))
+    if args.historical_sampling_guard:
+        config["task_temperature"] = {"qualitative_links": 1.0}
     if args.development_remainder_from:
         previous = args.development_remainder_from
         prior_key = {case: row for case, row in key.items() if row["subject"] in DEVELOPMENT_PANEL}
@@ -223,7 +229,8 @@ def main():
                 raise ValueError("prior task's capture inventory does not match")
         elif active:
             captures = run(args.root, out, "deepseek", 24576, presented, instruction=instruction,
-                           reasoning_budget=10000, completion_limit=11800, reasoning_effort="low")
+                           reasoning_budget=10000, completion_limit=11800, reasoning_effort="low",
+                           temperature=config.get("task_temperature", {}).get(task, 0))
         else:
             captures = {}
         for case, packet in packets.items():
