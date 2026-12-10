@@ -63,7 +63,7 @@ def panel(root, manifest, development):
         raise ValueError("expected eight development pairs")
     return {**historical, **{case: dev[case] for case in selected}}, {
         **{case: {**row, "split": "historical"} for case, row in key.items()},
-        **{case: {**row, "split": "development"} for case, row in selected},
+        **{case: {**row, "split": "development"} for case, row in selected.items()},
     }
 
 
