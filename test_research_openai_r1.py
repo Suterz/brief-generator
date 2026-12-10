@@ -1,10 +1,39 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from briefgen.contracts import digest, save
 from scripts.inspect_openai_r1 import standard_cost
 from scripts.research_openai_r1 import estimate, final_text, payload_for
+from scripts.research_openai_scope import freeze
 
 
 class OpenAIR1Tests(TestCase):
+    def test_scope_panel_changes_only_system_instruction_and_excludes_focused_inputs(self):
+        with TemporaryDirectory() as folder:
+            out = Path(folder)
+            keys, jobs, captures = {}, {}, {}
+            for i, (topic, variant) in enumerate(
+                    (("01", "flawed"), ("01", "accepted"), ("28", "flawed"), ("28", "accepted")), 1):
+                label = f"prior-{i}"
+                messages = [{"role": "system", "content": "Old scope"},
+                            {"role": "user", "content": f"{{\n  \"case\": {i}\n}}"}]
+                keys[label] = {"topic": topic, "variant": variant, "arm": "holistic",
+                               "messages_sha256": digest(messages)}
+                jobs[label] = payload_for(messages, 16384)
+                captures[label] = {"scorable": True, "model": "gpt-6.2-astra"}
+            keys["not-in-scope"] = {"arm": "focused"}
+            save(out / "grading-key.json", keys)
+            save(out / "requests.json", jobs)
+            save(out / "summary.json", {"captures": captures})
+            changed, grading = freeze(out)
+            self.assertEqual(len(changed), 4)
+            for label, payload in changed.items():
+                original = jobs[grading[label]["baseline"]]
+                self.assertNotEqual(payload["input"][0], original["input"][0])
+                self.assertEqual({**payload, "input": original["input"]}, original)
+                self.assertEqual(payload["input"][1], original["input"][1])
+
     def test_cost_counts_reasoning_in_provider_output_once(self):
         usage = {"input_tokens": 100, "output_tokens": 25,
                  "input_tokens_details": {"cached_tokens": 10, "cache_write_tokens": 20},
