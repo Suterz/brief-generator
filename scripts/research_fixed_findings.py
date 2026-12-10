@@ -41,7 +41,7 @@ def authorized_source(source, authorized, excerpts):
     raise ValueError("material finding uses an unauthorized or ambiguous source")
 
 
-def parse_findings(text, packet):
+def parse_findings(text, packet, *, fragments=None):
     lines = text.strip().splitlines()
     if lines == ["CLEAR"]:
         return []
@@ -69,7 +69,16 @@ def parse_findings(text, packet):
             retained = [row["quote"] for row in packet["retained_excerpts"] if row["id"] == source]
             if source in authorized or len(retained) != 1:
                 raise ValueError("citation repair must supply a retained unbound source")
-            offsets = resolve_quote(retained[0], first)
+            if fragments is None:
+                offsets = resolve_quote(retained[0], first)
+            else:
+                fragment = fragments.get(first)
+                if fragment is None or fragment["span"] != source:
+                    raise ValueError("citation fragment ID is not bound to the reported excerpt")
+                start, end = fragment["start"], fragment["end"]
+                if not 0 <= start < end <= len(retained[0]) or retained[0][start:end] != fragment["quote"]:
+                    raise ValueError("citation fragment does not match the original excerpt")
+                offsets = (start, end)
             if offsets is None:
                 raise ValueError("citation witness is not uniquely present in the original excerpt")
             item = {"kind": "citation_repair", "location": location, "source": source,

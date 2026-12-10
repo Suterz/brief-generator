@@ -49,3 +49,16 @@ class FixedFindingsTests(TestCase):
         packet["citation_map"]["conclusion[0]"]["direct"] = []
         with self.assertRaisesRegex(ValueError, "unauthorized or ambiguous"):
             parse_findings(response, packet)
+
+    def test_citation_fragment_records_exact_source_offsets_without_recopying(self):
+        from scripts.research_historical_ablation import with_fragments
+
+        model_packet, fragments = with_fragments(self.packet)
+        self.assertEqual(model_packet["complete_brief"], self.packet["complete_brief"])
+        self.assertEqual(model_packet["retained_excerpts"][0]["fragments"][0]["id"], "s2:1")
+        line = "CITATION|conclusion[0]|s2|s2:1|The schedule supports Sunday closure."
+        finding, = parse_findings(line, self.packet, fragments=fragments)
+        self.assertEqual(finding["witness_offsets"], (0, 33))
+        fragments["s2:1"]["span"] = "other"
+        with self.assertRaisesRegex(ValueError, "not bound"):
+            parse_findings(line, self.packet, fragments=fragments)
