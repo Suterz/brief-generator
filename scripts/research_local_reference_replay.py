@@ -14,12 +14,16 @@ def matched_cases(reference, decision):
             or decision["grading_key_sha256"] != digest(key)
             or decision["qualification"] not in {"provisional", "reliable"}):
         raise ValueError("local replay requires a frozen reference decision")
+    topics = set(decision["local_topics"])
+    if len(topics) != 2:
+        raise ValueError("expected two matched historical pairs for the initial replay")
     chosen = {label: row for label, row in key.items()
-              if row["split"] == "historical" and row["topic"] in {"01", "28"}}
+              if row["split"] == "historical" and row["topic"] in topics
+              and row.get("arm") == decision.get("arm")}
     if ({(row["topic"], row["variant"]) for row in chosen.values()} !=
-            {("01", "accepted"), ("01", "flawed"), ("28", "accepted"), ("28", "flawed")}
+            {(topic, variant) for topic in topics for variant in ("accepted", "flawed")}
             or len(chosen) != 4):
-        raise ValueError("expected the four original historical comparison cases")
+        raise ValueError("expected both variants of each frozen historical topic")
     system = {requests[label]["input"][0]["content"] for label in chosen}
     instruction, = system
     packets = {}
@@ -37,7 +41,6 @@ def main():
     for name in ("root", "reference", "decision", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     args = parser.parse_args()
-    args.out.parent.mkdir(parents=True, exist_ok=True)
     decision = read(args.decision)
     instruction, packets, key = matched_cases(args.reference, decision)
     args.out.mkdir(parents=True, exist_ok=False)
