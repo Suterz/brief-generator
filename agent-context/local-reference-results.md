@@ -160,3 +160,50 @@ an operational throughput difference; there is no stock semantic
 score yet. One fixed repeat increases only the client deadline to
 4,200s, enough for about 13 minutes of prefill and 11,800 tokens
 at a conservative 3.5 tokens/s. Keep both earlier timeout receipts.
+
+The deadline-only repeat (`local-stock-8255724`) completed **2/2
+verified; 0/2 correct**. It accepted the acoustics brief missing the
+harmonic amplitude condition and rejected the valid twin's bow-contact
+illustration as a citation defect. Those dispositions reproduce the
+second tandem pass exactly, despite the runtime difference. The first
+tandem pass accepted the valid twin and also missed the flaw. Across
+three whole-brief DeepSeek passes on this pair, the same flawed input
+was accepted all three times; the valid input passed once. Both
+runtime answers ended naturally with 5,174 and 7,456 reasoning tokens,
+identical rendered prompts and at least 6,196 extra context tokens
+beyond the full generation reserve. No indication of truncation.
+
+Stock used 3,920.10 model-call seconds (65m20s) plus 84.18s at startup;
+the corresponding original tandem pair used 647.76s (10m48s).
+Stock prefilled at 9.16–9.23 tokens/s and decoded at 5.16–5.23
+tokens/s. Peak stock use was 13,052 MiB GPU and about 59.5 GiB RSS.
+That is a significant operational difference. Swapping the runtime
+did not correct the recurring semantic miss; it does not prove that
+all future runtimes are equivalent or that quantization is the cause.
+
+## Decision: pause for the next model authorization
+
+No installed stack demonstrated reliable full-brief judgments and
+sufficient corrections. Keep the one-call Astra policy as a
+**provisional** comparison only. Preserve the scoped prediction task
+as diagnostic evidence rather than a release component. Accurate
+classification must be followed by verified correction: the historical
+citation must be added at the named stable bindings, and any material
+edit must remove the identified defect without introducing a new one.
+Neither a changed brief nor a reviewer acceptance is success on its
+own. Do not open the holdouts or start production reintegration on
+these results.
+
+The next practical live model comparison, subject to download approval,
+is the pinned [Qwen3.8-27B Q8_0](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/blob/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-Q8_0.gguf)
+at **29.05 GB**, CPU/GPU offload on the existing host, and the same
+complete-brief messages with native thinking. Prefer Q8 for the
+accuracy-first screen; 19.87 GB Q5 is a lower-resource option, not
+an established reviewer. This tests an alternative reviewer and
+cannot assign causality to DeepSeek's quantization. A controlled
+same-base DeepSeek IQ3 trial would require about 233.5 GB of new
+backbone data plus space for a separate restamped Engram copy, with
+load and performance uncertain. [Local reference plan](local-reference-plan.md)
+records the observed metadata and hardware constraints. Higher-precision
+inference remains untested. No model weights were downloaded, and there
+were no production or hardware changes.
