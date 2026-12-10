@@ -52,9 +52,9 @@ def sample_gpu(out):
             sampler.wait()
 
 
-def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_prompt=None):
+def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_prompt=None, temperature=0):
     path = call.out / f"{name}.json"
-    data = {"messages": messages, "temperature": 0, "seed": seed, "max_tokens": limit}
+    data = {"messages": messages, "temperature": temperature, "seed": seed, "max_tokens": limit}
     if cache_prompt is not None:
         data["cache_prompt"] = cache_prompt
     if schema is not None:

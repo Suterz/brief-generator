@@ -247,13 +247,15 @@ def utilization(receipt, ready, reasoning_budget):
 
 def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS, reasoning_effort=None,
-        sizing_packets=None, sample_process=False):
+        sizing_packets=None, sample_process=False, temperature=0):
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
               "packets_sha256": digest(packets), "reasoning_budget": reasoning_budget if model == "deepseek" else None,
               "completion_reserve": completion_limit}
     if reasoning_effort is not None:
         config["reasoning_effort"] = reasoning_effort
+    if temperature:
+        config["temperature"] = temperature
     if sizing_packets is not None:
         config["sizing_packets_sha256"] = digest(sizing_packets)
     if (path := out / "config.json").exists() and read(path) != config:
@@ -290,7 +292,8 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
                 metrics[label] = {"scorable": False, "status": "preflight_failure", "error": str(error)}
             else:
                 save(out / f"{label}.preflight.json", ready)
-                result = transact(call, label, messages, limit=ready["completion_limit"], cache_prompt=False)
+                result = transact(call, label, messages, limit=ready["completion_limit"],
+                                  cache_prompt=False, temperature=temperature)
                 metrics[label] = {
                     **result, "scorable": complete_capture(result, ready, model, reasoning_budget=reasoning_budget),
                     "utilization": utilization(result, ready, config["reasoning_budget"]),
