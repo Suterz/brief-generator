@@ -118,6 +118,8 @@ def collect(out, expected, results, *, typed_actions=False):
             current["findings"] = [item for n, item in enumerate(current["findings"]) if n not in offsets]
         row["tasks"]["objection_check"] = verifier
         row["disposition"] = decide(row["tasks"].values())
+        if row.get("unmatched_binding_observations") and row["disposition"] != "incomplete":
+            row["disposition"] = "withhold"
     save(out / "task-results.json", results)
 
 

@@ -5,9 +5,8 @@ import os
 from pathlib import Path
 
 from briefgen.contracts import read, save
-from briefgen.evidence_refs import resolve_quote
 from scripts.research_decomposed_reviewer import check_witnesses, checked_findings
-from scripts.research_fixed_findings import decide
+from scripts.research_fixed_findings import decide, resolve_witness
 from scripts.research_openai_baseline import reserve_and_run
 from scripts.research_openai_r1 import final_text
 
@@ -46,7 +45,7 @@ def prepare(history, fresh):
     return jobs, key
 
 
-def relation_result(text, packet):
+def relation_result(text, packet, *, presentation_quotes=False):
     if text.startswith(("CLEAR|", "WITHHOLD|")):
         return checked_findings(text, packet, "recorded_facts", role_contract=True)
     findings, observations = [], []
@@ -55,7 +54,7 @@ def relation_result(text, packet):
         binding = packet["citation_map"][loc]
         authorized = set().union(*binding.values())
         excerpt, = (row["quote"] for row in packet["retained_excerpts"] if row["id"] == source)
-        offsets = resolve_quote(excerpt, quote)
+        offsets = resolve_witness(excerpt, quote, presentation_quotes=presentation_quotes)
         if offsets is None or not rest:
             raise ValueError("relation must cite a uniquely verifiable witness")
         if relation == "CONTRADICTED" and source in authorized:
@@ -73,7 +72,7 @@ def relation_result(text, packet):
     return {"verified": True, "findings": findings, "binding_observations": observations}
 
 
-def collect(out, jobs):
+def collect(out, jobs, *, presentation_quotes=False, result_file="task-results.json"):
     captures = read(out / "summary.json")["captures"]
     counts = read(out / "reservation.json")["counted"]
     results = {}
@@ -84,11 +83,12 @@ def collect(out, jobs):
             packet = json.loads(payload["input"][1]["content"])
             try:
                 verdict, checks = check_witnesses(final_text(read(out / f"{label}.response.json")), packet)
-                row.update(relation_result(verdict, packet), evidence_checks=checks)
+                row.update(relation_result(verdict, packet, presentation_quotes=presentation_quotes),
+                           evidence_checks=checks)
             except (ValueError, KeyError) as error:
                 row["protocol_error"] = str(error)
         results[label] = {"role_disposition": decide([row]), "result": row}
-    save(out / "task-results.json", results)
+    save(out / result_file, results)
 
 
 def main():

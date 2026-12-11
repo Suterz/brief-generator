@@ -147,14 +147,14 @@ def panel(reference, decision, compact, split, development=None, *, guarded=Fals
     return requests, key
 
 
-def checked_findings(text, packet, task, *, role_contract=False):
+def checked_findings(text, packet, task, *, role_contract=False, presentation_quotes=False):
     if role_contract:
         lines = text.strip().splitlines()
         if lines == ["CLEAR"]:
             raise ValueError("clear result omitted the required brief rationale")
         if len(lines) == 1 and lines[0].startswith("CLEAR|") and lines[0][6:].strip():
             return {"verified": True, "findings": [], "clear_reason": lines[0][6:].strip()}
-    findings = parse_findings(text, packet)
+    findings = parse_findings(text, packet, presentation_quotes=presentation_quotes)
     permitted = {"withhold", "citation_repair" if task == "bindings" else "material_correction"}
     if any(item["kind"] not in permitted for item in findings):
         raise ValueError("finding falls outside the assigned responsibility")

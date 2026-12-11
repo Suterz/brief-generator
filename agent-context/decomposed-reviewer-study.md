@@ -593,3 +593,65 @@ observations when both citations are actually needed and a
 contradiction for the wrong ceramics cohort. Review the exact
 quote in context: string matching proves source identity, not
 that an apparent inconsistency is material or even genuine.
+
+`astra-fact-relations-ef3a931`: 6/6 completions and 4/6 with
+reported reasoning. Two historical outputs wrapped exact source
+quotes in typographic quotation marks. The literal parser initially
+rejected both. A separately saved offline reparse strips one
+matched outer pair only after the original lookup fails, and
+still locates a unique exact substring of the retained evidence.
+This recovered both protocol rows without API calls. It did not
+change their semantic grades:
+
+- For flawed projection and flawed railway, the factual role now
+  names both bindings as accurate-but-supported-elsewhere, with
+  no material edit. This confirms why explicit source relations
+  are preferable to forcing these observations into MATERIAL.
+- For valid projection, it still assigns the wrong scope and
+  reports a material contradiction. The exact quoted wording
+  about graphic cues is real; the claimed contradiction is not.
+  Syntactic witness validation cannot settle educational
+  materiality. It exposed the semantic failure rather than
+  justifying automatic dismissal.
+- The matched ceramics positive passed. The true cohort
+  correction and valid railway answer were directionally correct
+  but reported zero reasoning; they remain incomplete.
+
+Estimated generation $0.275114. Preserve the improved relation
+typing as a role interface. Do not promote exact quote validation
+into a semantic decision rule, and do not retain any role with
+unilateral veto authority for optional wording on these results.
+
+### Matched batching mechanism and composed candidate
+
+`astra-task-batches-93f8101`: normal single-brief execution verified
+20/24 calls and scored **4/8 strict**. All six four-brief batched
+requests reported reasoning (81–3,982 tokens); five parsed in full.
+One binding batch got a presentation-only quote error and its four
+obligations were incomplete in the original result (**3/8 strict**).
+The same bounded exact-quote normalization recovers those rows
+without rerunning any calls: **24/24 verified role obligations and
+6/8 strict** after offline protocol repair. Original and normalized
+results are separate. No cross-case evidence mix-up was found in
+the inspected receipts. The narrower routing failures remain:
+archive wrong action type and valid gallery over-rejection.
+Estimated generation $0.818756 single, $0.690424 batched; with the
+independent factual relation trial, the campaign is **$10.628610
+estimated** and **$31.515160 conservatively bound**.
+
+Compose the demonstrated components for a compact matched
+comparison: same batch grouping and full packets; exact quoted
+factual contradictions versus support-elsewhere observations;
+binding still independently owns the repair; unmatched
+observations withhold rather than authorize an edit or disappear.
+Restore the earlier general rule to keep an idealized worked
+relationship at its stipulated level rather than requiring
+unmentioned secondary mechanics. Role-local evidence checks
+remain mandatory. One invalid response block cannot void other
+correctly identified, independently parsed cases in the same
+reasoning call. Verify both corrected areas (archive and valid
+gallery), the matched defects and the other valid cases. This
+composition does not yet solve valid historical projection
+wording under the factual role; that known semantic issue still
+requires an independent whole-context materiality check or a
+better assignment of factual claims before reference freeze.

@@ -7,11 +7,9 @@ from pathlib import Path
 from random import Random
 
 from briefgen.contracts import read, save
-from scripts.research_decomposed_reviewer import check_witnesses, checked_findings
-from scripts.research_fixed_findings import decide
 from scripts.research_openai_baseline import reserve_and_run
 from scripts.research_openai_r1 import final_text
-from scripts.research_task_architecture import build
+from scripts.research_task_architecture import build, joined, parse_task
 
 
 ENVELOPE = (
@@ -48,7 +46,7 @@ def batch(single, key, inventory):
     return jobs, assignment
 
 
-def collect(out, assignment, single):
+def collect(out, assignment, single, *, candidate=False, presentation_quotes=False, prefix=""):
     captures = read(out / "summary.json")["captures"]
     counts = read(out / "reservation.json")["counted"]
     cases, diagnostics = defaultdict(dict), {}
@@ -66,37 +64,36 @@ def collect(out, assignment, single):
             for line in final_text(read(out / f"{label}.response.json")).strip().splitlines():
                 case, text = line.split("|", 1)
                 scoped[case].append(text)
-            parsed = {}
-            for case, lines in scoped.items():
-                packet = json.loads(single[f"{case}.{role}"]["input"][1]["content"])
-                verdict, checks = check_witnesses("\n".join(lines), packet)
-                parsed[case] = {**checked_findings(verdict, packet, role, role_contract=True),
-                                "evidence_checks": checks}
         except (ValueError, KeyError) as error:
             diagnostics[label]["protocol_error"] = str(error)
-        else:
-            for case in group["cases"]:
-                cases[case][role].update(parsed[case])
-            diagnostics[label]["protocol_verified"] = True
-    save(out / "batch-results.json", diagnostics)
-    save(out / "task-results.json", {case: {"tasks": tasks, "disposition": decide(tasks.values())}
-                                     for case, tasks in cases.items()})
+            continue
+        for case, lines in scoped.items():
+            packet = json.loads(single[f"{case}.{role}"]["input"][1]["content"])
+            try:
+                cases[case][role].update(parse_task("\n".join(lines), packet, role, candidate=candidate,
+                                                  presentation_quotes=presentation_quotes))
+            except (ValueError, KeyError) as error:
+                cases[case][role]["protocol_error"] = str(error)
+        diagnostics[label]["protocol_verified"] = all(cases[case][role]["verified"] for case in scoped)
+    save(out / f"{prefix}batch-results.json", diagnostics)
+    save(out / f"{prefix}task-results.json", {case: joined(tasks) for case, tasks in cases.items()})
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("compact", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--candidate", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
-    single, key, inventory = build(None, None, args.compact, "compact", None)
+    single, key, inventory = build(None, None, args.compact, "compact", None, candidate=args.candidate)
     jobs, assignment = batch(single, key, inventory)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", jobs)
     save(args.out / "grading-key.json", key)
     save(args.out / "assignment.json", assignment)
     reserve_and_run(args.ledger, args.out, jobs)
-    collect(args.out, assignment, single)
+    collect(args.out, assignment, single, candidate=args.candidate, presentation_quotes=args.candidate)
 
 
 if __name__ == "__main__":
