@@ -9,7 +9,7 @@ from random import Random
 from briefgen.contracts import read, save
 from scripts.research_openai_baseline import reserve_and_run
 from scripts.research_openai_r1 import final_text
-from scripts.research_task_architecture import build, joined, parse_task
+from scripts.research_task_architecture import SCOPES, build, joined, parse_task
 
 
 ENVELOPE = (
@@ -27,14 +27,16 @@ def batch(single, key, inventory):
         by_subject[row["subject"]].append(case)
     if len(by_subject) != 4 or any(len(pair) != 2 for pair in by_subject.values()):
         raise ValueError("expected four distinct compact subjects")
-    roles, = {tuple(names) for names in inventory.values()}
     pairs = [sorted(by_subject[subject]) for subject in sorted(by_subject)]
     groups = list(zip(*pairs, strict=True))
     rng = Random(341916)
     jobs, assignment = {}, {}
-    for role in roles:
+    for role in SCOPES:
         for number, group in enumerate(groups, 1):
-            cases = rng.sample(group, len(group))
+            eligible = [case for case in group if role in inventory[case]]
+            if not eligible:
+                continue
+            cases = rng.sample(eligible, len(eligible))
             label = f"{role}-batch-{number}"
             selected = [single[f"{case}.{role}"] for case in cases]
             instruction, = {payload["input"][0]["content"] for payload in selected}
@@ -84,9 +86,13 @@ def main():
     for name in ("compact", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--candidate", action="store_true")
+    parser.add_argument("--validation", type=Path)
     args = parser.parse_args()
     os.umask(0o077)
-    single, key, inventory = build(None, None, args.compact, "compact", None, candidate=args.candidate)
+    if args.validation is not None and not args.candidate:
+        parser.error("--validation requires the frozen composed candidate")
+    split = "compact" if args.validation is None else "validation"
+    single, key, inventory = build(None, None, args.compact, split, args.validation, candidate=args.candidate)
     jobs, assignment = batch(single, key, inventory)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", jobs)

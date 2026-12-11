@@ -13,9 +13,12 @@ from scripts.research_benchmark import make_bundle, whole_packet
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--transfer", action="store_true", help="freeze the distinct four-role transfer bank")
+    bank_type = parser.add_mutually_exclusive_group()
+    bank_type.add_argument("--transfer", action="store_true", help="freeze the distinct four-role transfer bank")
+    bank_type.add_argument("--validation", action="store_true", help="freeze the composed-candidate development bank")
     args = parser.parse_args()
-    name = "decomposition-transfer.tsv" if args.transfer else "decomposition-development.tsv"
+    name = ("decomposition-validation.tsv" if args.validation else
+            "decomposition-transfer.tsv" if args.transfer else "decomposition-development.tsv")
     bank = Path(__file__).resolve().parents[1] / "benchmarks" / name
     rows = list(csv.reader((line for line in bank.read_text().splitlines() if not line.startswith("#")),
                            delimiter="\t"))

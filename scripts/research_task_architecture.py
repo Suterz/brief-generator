@@ -58,6 +58,10 @@ TRANSFER_HASHES = (
     "0d596bf95c62fd4bf93e5fb904ca07d146fa6b05984942becf4bcf9d87c1c38e",
     "33f61d23c29c6b2bfb4c70bdcc367abb9ea0b1f0f7e9f2ff278ab4df468d6b8d",
 )
+VALIDATION_HASHES = (
+    "cb3990f30633ec9aed08b1b02c95a4044ad4aa2997891f0f9551ae18fba4c2cb",
+    "621583eb5be7638f550d1d73b407c7652b8fe08420e9b3dc43a6790693d86a43",
+)
 
 
 def instruction(task, candidate=False):
@@ -81,9 +85,10 @@ def instruction(task, candidate=False):
 
 
 def build(reference, decision, compact, split, development, *, candidate=False):
-    if split == "transfer":
+    if split in {"transfer", "validation"}:
         packets, key = (read(development / f"{name}.json") for name in ("packets", "key"))
-        if (digest(packets), digest(key)) != TRANSFER_HASHES or set(packets) != set(key):
+        expected = TRANSFER_HASHES if split == "transfer" else VALIDATION_HASHES
+        if (digest(packets), digest(key)) != expected or set(packets) != set(key):
             raise ValueError("fresh transfer packet or grading commitment changed")
         bases = {case: messages_for(packet, INSTRUCTION)[1] for case, packet in packets.items()}
     else:
@@ -159,9 +164,10 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--development", type=Path)
     parser.add_argument("--candidate", action="store_true")
-    parser.add_argument("--split", choices=("historical", "compact", "development", "transfer"), required=True)
+    parser.add_argument("--split", choices=("historical", "compact", "development", "transfer", "validation"),
+                        required=True)
     args = parser.parse_args()
-    if args.split in {"development", "transfer"} and args.development is None:
+    if args.split in {"development", "transfer", "validation"} and args.development is None:
         parser.error("--development is required for a development or transfer split")
     os.umask(0o077)
     jobs, key, inventory = build(args.reference, args.decision, args.compact, args.split, args.development,

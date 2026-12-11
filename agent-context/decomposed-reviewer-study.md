@@ -655,3 +655,31 @@ composition does not yet solve valid historical projection
 wording under the factual role; that known semantic issue still
 requires an independent whole-context materiality check or a
 better assignment of factual claims before reference freeze.
+
+`astra-task-composition-c76cb9c`: **8/8 strict first pass** on the
+compact development comparison, with 6/6 verified batched calls
+and 24/24 verified role results. No false accepts/rejections,
+withholds or incompletes; all three material repairs and the
+two-location citation-only repair were sufficient. The factual
+archive checks supplied two support-elsewhere observations and
+the binding task independently supplied the matching edits.
+The explanation task used the light relation at its stipulated
+geometry on both lighting variants, distinguished absent incident
+light for the flawed twin, and did not import a new condition
+for the valid example. This is strong diagnostic support for the
+composition; it is not a causal single-clause comparison or a
+fresh reference score.
+
+Estimated generation $0.441853; cumulative **$11.070463 estimated**
+and **$32.888520 bound**. Freeze the prompt/configuration for the
+independent authored development packet set
+`astra-task-validation-v1` (hash `cb3990f30633ec9aed08b1b02c95a4044ad4aa2997891f0f9551ae18fba4c2cb`).
+Its conditions are small-angle pendulum behavior, a shared
+sunlight angle for comparable shadows, a population error in a
+book durability measurement, and a catalog accession binding.
+Batch distinct subjects for short inputs and omit only
+structurally inapplicable worked applications. Replay the
+unchanged candidate on the four full historical cases as
+separate requests under the same Astra high reasoning and
+output budget. Inspect both verdicts and repair sufficiency before
+declaring a reference or moving to Q8. No sealed cases are used.
