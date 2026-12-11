@@ -234,3 +234,15 @@ remains plausible. A [community quantization study](https://huggingface.co/unslo
 reports some long-reasoning regressions across engines with lower
 precision, but results are mixed and do not diagnose these Q8
 malformed outputs. Keep these controls out of semantic scores.
+
+`qwen38-integrity-4e0b639`: all four controls returned the correct
+calculation (317), at 93 and 6,465 rendered tokens. All captures
+verified native reasoning, and the short final was identical in both
+arms. Generation was 3.65–3.83 tokens/s with 38 GPU layers and
+1.48–1.55 tokens/s CPU-only. This does not reproduce the bad reviewer
+generation or isolate it to mixed offload. The canaries used greedy
+sampling and short answers; the reviewer used temperature 1.0 and a
+much larger allowance. If revisited, change only sampling on an
+exact malformed historical request before drawing a hardware or
+quantization conclusion. Defer further Qwen calls behind the priority
+DeepSeek Q8 benchmark.
