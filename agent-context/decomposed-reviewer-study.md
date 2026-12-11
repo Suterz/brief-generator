@@ -165,3 +165,35 @@ submitted during recovery. Reconcile completed metered requests
 conservatively, retaining full allowances for anything ambiguous and
 recording the original ceiling alongside the new bound. No changes
 to production, weights or holdouts.
+
+## Fresh role-contract transfer
+
+`astra-role-contract-development-0e19866`: 23 completed, one
+transport failure; 12/24 verified reasoning with role-valid output.
+**2/8 strict** (both worked-example defects); six incompletes. The
+reviewer supplied sufficient conditional corrections for missing
+walker mass and missing uniform image scaling. Eleven completed
+calls reported zero reasoning. The museum timing case also exposed
+role overlap: binding withheld despite the right source being
+attached and the factual/premise text locating the wrong cohort.
+An answer may identify the original study and still not be eligible
+for a verified workflow result. The transport request has no raw
+answer and retained its $0.285720 maximum reservation.
+
+This batch cost $0.479232 in estimated measured generation;
+$2.972842 cumulative estimated. Reconciliation retained
+**$9.791000** across completed batches for conservative metering,
+input counting, and the transport uncertainty. The new limit remains
+$50. No inaccessible or old batch is retried implicitly.
+
+The next scoped variant requires two concise, checked claim/source
+records per role before the verdict, rather than a one-line rationale
+that can be generated without a reported native trace. It also makes
+the factual-versus-binding distinction explicit for a misstatement
+of the correct record. The hypothesis is that requiring evidence
+and a relevant contrast at distinct locations will reduce unverified
+fast clears without changing semantic thresholds; a valid claim or
+source ID alone is not proof of semantic correctness. Test on the
+same compact panel with only new payloads. If verification remains
+unstable, adding fourth through twelfth tasks would multiply the
+measured completion risk; reconsider the decomposition boundary.
