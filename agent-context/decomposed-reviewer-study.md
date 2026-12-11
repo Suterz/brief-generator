@@ -771,3 +771,26 @@ application findings do not need another gate. Compare nested
 selector results with both prior versions. Preserve 15's verified
 citation repair and the frozen benchmark discrepancy separately;
 never suppress a genuine error just to recover a score.
+
+`astra-historical-scope-bc71ec3`: verified application closure
+and verified objection check recovered topic 19; it now passes
+after explicitly comparing immediate and expired captures and
+rejecting an unnecessary wording change about permission.
+Topic 15 kept both material objections about “each chamber
+proposes amendments” even after evidence-grounded adjudication.
+Its citation observation remains independently valid. Joined
+**3/4 strict against v2**, with one known cite gap and one
+disputed materiality reading on 15. $0.275872 estimated added;
+cumulative **$14.595063 estimated**, **$44.447120 conservatively
+bound**.
+
+Compare the original successful Astra holistic skill on the
+exact topic 15 and 19 user packets. Unlike 01/28, there is no
+matched holistic receipt on either of these accepted variants.
+No tasks or verdict output are told about earlier objections.
+Keep effort and 6,144 output allowance fixed. If holistic also
+flags the 15 wording, the case does not isolate an effect of
+decomposition. If it preserves material acceptance while
+identifying the binding, inspect the difference in context
+interpretation and test it on fresh, independently labeled
+paired controls before altering the scope-check mechanism.

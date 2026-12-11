@@ -89,10 +89,21 @@ def holistic(prior):
     return jobs, key, {}
 
 
+def historical_holistic(prior):
+    archived = read(prior / "requests.json")
+    key = {case: row for case, row in read(prior / "grading-key.json").items()
+           if row["topic"] in {"15", "19"}}
+    if {row["topic"] for row in key.values()} != {"15", "19"} or len(key) != 2:
+        raise ValueError("expected the fixed two unfamiliar full-length controls")
+    jobs = {case: payload_for([{"role": "system", "content": INSTRUCTION},
+                              archived[f"{case}.recorded_facts"]["input"][1]], 6144) for case in key}
+    return jobs, key, {}
+
+
 def evaluate(prior, out, mode, jobs, roles):
     captures = read(out / "summary.json")["captures"]
     counts = read(out / "reservation.json")["counted"]
-    if mode == "holistic":
+    if mode in {"holistic", "historical-holistic"}:
         results = {}
         for case, capture in captures.items():
             raw_file = out / f"{case}.response.json"
@@ -140,10 +151,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("prior", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--mode", choices=("framing", "closure", "holistic"), required=True)
+    parser.add_argument("--mode", choices=("framing", "closure", "holistic", "historical-holistic"), required=True)
     args = parser.parse_args()
     os.umask(0o077)
-    jobs, key, roles = {"framing": framing, "closure": closure, "holistic": holistic}[args.mode](args.prior)
+    jobs, key, roles = {"framing": framing, "closure": closure, "holistic": holistic,
+                        "historical-holistic": historical_holistic}[args.mode](args.prior)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", jobs)
     save(args.out / "grading-key.json", key)
