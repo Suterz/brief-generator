@@ -124,3 +124,33 @@ missing `blk.0.ssm_beta.weight` tensor. The retry uses a separate
 verified `b13146` CUDA 12.8 release, keeping the verified model
 artifact and matched study messages unchanged. Both startup paths
 have independent receipts.
+
+## Immediate Q8 gate: 12 exact holistic cases
+
+Run the four historical 01/28 cases first, followed by the eight
+frozen compact self-evaluation transfer cases, on the original
+single-call holistic instruction. Preflight must reproduce the IQ2
+rendered prompt hashes, native effort and reservations. The Q8
+serving allocation and longer client deadline are recorded separately;
+they do not change prompts or model token limits. Score each case
+independently for completion, disposition and necessary correction
+quality. Include measured GPU and process memory, token usage,
+and first-pass/changed-setting results separately. Any goal of 12/12
+requires 12 independently correct verified outcomes, not merely
+responses with verdict headings. Hold for a report before broader
+qualification even on success. The IQ2 replay of the older 40 compact
+briefs is deferred; both holdouts stay sealed.
+
+At the Dec 11 storage snapshot, the shared model filesystem had
+819,459,911,680 bytes available, with 13,023,532,096 bytes of the
+Q8 backbone still outstanding. Eight backbone shards total
+305,618,730,605 bytes; the separate verified lookup copy adds
+110,595,290,816 bytes (416,214,021,421 bytes total). Projected
+available space after both finish: 695,841,088,768 bytes before
+small receipts and variations in other disk use. Partial shards
+are included in present disk use and are atomically published
+without a second full-sized copy. The temporary Engram file becomes
+the final file via a link, so it is not an extra 110.6 GB on top
+of that calculation. The existing quarantined 29.05 GB Qwen
+download is already included in the free-space snapshot. No existing
+verified weights may be removed.
