@@ -555,3 +555,14 @@ This is a workload test to avoid conditional retries and may
 permit a simpler deterministic execution on compact cases. Large
 historical briefs stay separate; do not assume packing four would
 fit a local context slot. No new transport or model is involved.
+
+In parallel, validate the typed-action mechanism beyond the four
+historical briefs. The first paired closure provided verified rail
+bindings at both affected locations, while the recorded-facts role
+incorrectly requested the same attachments as material edits.
+Adjudicate these together with the independently verified binocular
+scale and fill-time material fixes. Use the original isolated full
+brief for each objection check; never send the paired-case wrapper,
+an external grade or an affected case whose required tasks are
+incomplete. Predict correct binding-only resolution for rail and
+retention of both genuine worked-example repairs.
