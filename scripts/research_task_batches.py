@@ -10,6 +10,7 @@ from briefgen.contracts import read, save
 from scripts.research_openai_baseline import reserve_and_run
 from scripts.research_openai_r1 import final_text
 from scripts.research_task_architecture import SCOPES, build, joined, parse_task
+from scripts.research_task_anchors import ANCHOR, strip_targets
 
 
 ENVELOPE = (
@@ -21,7 +22,7 @@ ENVELOPE = (
 )
 
 
-def batch(single, key, inventory):
+def batch(single, key, inventory, *, anchor_explanations=False):
     by_subject = defaultdict(list)
     for case, row in key.items():
         by_subject[row["subject"]].append(case)
@@ -40,7 +41,8 @@ def batch(single, key, inventory):
             label = f"{role}-batch-{number}"
             selected = [single[f"{case}.{role}"] for case in cases]
             instruction, = {payload["input"][0]["content"] for payload in selected}
-            content = [{"role": "system", "content": instruction + ENVELOPE}]
+            anchor = ANCHOR if anchor_explanations and role == "explanations" else ""
+            content = [{"role": "system", "content": instruction + ENVELOPE + anchor}]
             for case, payload in zip(cases, selected, strict=True):
                 content.extend([{"role": "user", "content": f"Case ID: {case}"}, payload["input"][1]])
             jobs[label] = {**selected[0], "input": content}
@@ -48,7 +50,8 @@ def batch(single, key, inventory):
     return jobs, assignment
 
 
-def collect(out, assignment, single, *, candidate=False, presentation_quotes=False, prefix=""):
+def collect(out, assignment, single, *, candidate=False, presentation_quotes=False, prefix="",
+            anchor_explanations=False):
     captures = read(out / "summary.json")["captures"]
     counts = read(out / "reservation.json")["counted"]
     cases, diagnostics = defaultdict(dict), {}
@@ -72,8 +75,14 @@ def collect(out, assignment, single, *, candidate=False, presentation_quotes=Fal
         for case, lines in scoped.items():
             packet = json.loads(single[f"{case}.{role}"]["input"][1]["content"])
             try:
-                cases[case][role].update(parse_task("\n".join(lines), packet, role, candidate=candidate,
-                                                  presentation_quotes=presentation_quotes))
+                text = "\n".join(lines)
+                if anchor_explanations and role == "explanations":
+                    text, targets = strip_targets(text, packet)
+                else:
+                    targets = {}
+                cases[case][role].update(parse_task(text, packet, role, candidate=candidate,
+                                                  presentation_quotes=presentation_quotes),
+                                         exact_targets=targets)
             except (ValueError, KeyError) as error:
                 cases[case][role]["protocol_error"] = str(error)
         diagnostics[label]["protocol_verified"] = all(cases[case][role]["verified"] for case in scoped)
@@ -88,22 +97,26 @@ def main():
     parser.add_argument("--candidate", action="store_true")
     parser.add_argument("--validation", type=Path)
     parser.add_argument("--scope-validation", action="store_true")
+    parser.add_argument("--anchor-explanations", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     if args.validation is not None and not args.candidate:
         parser.error("--validation requires the frozen composed candidate")
     if args.scope_validation and args.validation is None:
         parser.error("--scope-validation also requires --validation")
+    if args.anchor_explanations and not args.candidate:
+        parser.error("--anchor-explanations requires the composed candidate")
     split = ("scope-validation" if args.scope_validation else
              "compact" if args.validation is None else "validation")
     single, key, inventory = build(None, None, args.compact, split, args.validation, candidate=args.candidate)
-    jobs, assignment = batch(single, key, inventory)
+    jobs, assignment = batch(single, key, inventory, anchor_explanations=args.anchor_explanations)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", jobs)
     save(args.out / "grading-key.json", key)
     save(args.out / "assignment.json", assignment)
     reserve_and_run(args.ledger, args.out, jobs)
-    collect(args.out, assignment, single, candidate=args.candidate, presentation_quotes=args.candidate)
+    collect(args.out, assignment, single, candidate=args.candidate, presentation_quotes=args.candidate,
+            anchor_explanations=args.anchor_explanations)
 
 
 if __name__ == "__main__":

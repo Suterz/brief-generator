@@ -919,3 +919,25 @@ The exact span verifies interpretation did not erase its text;
 human evidence still grades the logical account. Test both compact
 explanation batches so the five cases that should clear this
 role and three material comparisons are assessed together.
+
+`astra-inference-anchors-820e63a`: **8/8 strict** after replacing
+only the two explanation batches. Both requests verified reasoning
+and every exact target parsed. The sorting positive cleared; all
+three material negatives retained scoped evidence and sufficient
+corrections; facts and citation roles were byte-identical reused
+results from the 11/12 repeat. Estimated generation $0.158028;
+cumulative **$16.607760 estimated**, **$53.319120 bound**.
+
+Freeze the anchored rule for **short batched explanations only**;
+keep the separately proven full-length task and selective
+contextual adjudication unchanged. Re-execute all compact roles
+from scratch, and repeat against the independent, formerly
+untuned eight-case scope panel to check that anchoring does not
+hide real material errors or damage valid contextual language.
+If both pass with full verification and sufficient fixes,
+combine the intact historical 4/4 replay with the corrected
+compact 8/8 and fresh development evidence to freeze a bounded
+Astra research reference. The prior 11/12 snapshot and the
+topic 15 scope disagreement remain visible. The resulting
+reference would authorize only matched Q8 research, not
+production or either holdout.
