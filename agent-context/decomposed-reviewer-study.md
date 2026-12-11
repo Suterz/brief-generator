@@ -299,3 +299,27 @@ inference settings fixed (only designated locations change).
 Preserve the original results. If broader responsibility restores
 validity and retains both citation bindings, validate on compact
 and development cases before considering Q8.
+
+`astra-passage-teaching-911eff8`: 4/4 new captures verified; joined
+**2/4 strict**, up from zero. Both historical acoustic outcomes now
+pass, and the projection binding is still detected at both affected
+locations. Both projection variants also received the same material
+objection to depth phrasing, so the valid one was rejected and the
+flawed one was misrouted. $0.401556 in measured generation,
+**$5.494674 estimated cumulative**, $17.307880 conservative bound.
+
+Keep the wider groups and adjudicate their material objections in a
+new stateless call to test the distinction between actionable errors
+and optional wording. Give the reviewer the complete original packet
+plus the proposed findings only. The fixed selector activates for a
+verified material objection; it neither waits on benchmark labels nor
+manufactures candidate findings. Require a decision on each; an
+unverified check makes the result incomplete. The direction of
+predicted success is specific: clear both projection overstatements
+without dropping the acoustic amplitude defect. The raw groups,
+original scores and citation-only proposals remain intact. Follow a
+pass with a separate fresh panel if justified. Before considering a
+larger checkpoint, DeepSeek's published API offers `deepseek-v4-pro`
+(V4-Pro-0813, native thinking, peak $1.32/$3.96 per million uncached
+input/output tokens). No credential, access, inference, data
+submission, or expenditure for that provider has been assumed.
