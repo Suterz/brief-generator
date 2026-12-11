@@ -16,8 +16,10 @@ def main():
     bank_type = parser.add_mutually_exclusive_group()
     bank_type.add_argument("--transfer", action="store_true", help="freeze the distinct four-role transfer bank")
     bank_type.add_argument("--validation", action="store_true", help="freeze the composed-candidate development bank")
+    bank_type.add_argument("--scope-validation", action="store_true", help="freeze new scope and materiality controls")
     args = parser.parse_args()
-    name = ("decomposition-validation.tsv" if args.validation else
+    name = ("decomposition-scope-validation.tsv" if args.scope_validation else
+            "decomposition-validation.tsv" if args.validation else
             "decomposition-transfer.tsv" if args.transfer else "decomposition-development.tsv")
     bank = Path(__file__).resolve().parents[1] / "benchmarks" / name
     rows = list(csv.reader((line for line in bank.read_text().splitlines() if not line.startswith("#")),

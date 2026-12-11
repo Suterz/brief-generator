@@ -87,11 +87,15 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--candidate", action="store_true")
     parser.add_argument("--validation", type=Path)
+    parser.add_argument("--scope-validation", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     if args.validation is not None and not args.candidate:
         parser.error("--validation requires the frozen composed candidate")
-    split = "compact" if args.validation is None else "validation"
+    if args.scope_validation and args.validation is None:
+        parser.error("--scope-validation also requires --validation")
+    split = ("scope-validation" if args.scope_validation else
+             "compact" if args.validation is None else "validation")
     single, key, inventory = build(None, None, args.compact, split, args.validation, candidate=args.candidate)
     jobs, assignment = batch(single, key, inventory)
     args.out.mkdir(parents=True, exist_ok=False)

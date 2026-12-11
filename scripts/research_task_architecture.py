@@ -62,6 +62,10 @@ VALIDATION_HASHES = (
     "cb3990f30633ec9aed08b1b02c95a4044ad4aa2997891f0f9551ae18fba4c2cb",
     "621583eb5be7638f550d1d73b407c7652b8fe08420e9b3dc43a6790693d86a43",
 )
+SCOPE_HASHES = (
+    "739ca91d8bdcd7c236720c684e51f4a453801edb47a7a3f741614e1bb13ea056",
+    "6027f04bdf89570b127d11641d408b0f53af0b7bca15f8649869be84aeb8a995",
+)
 
 
 def instruction(task, candidate=False):
@@ -85,9 +89,10 @@ def instruction(task, candidate=False):
 
 
 def build(reference, decision, compact, split, development, *, candidate=False, root=None, manifest=None):
-    if split in {"transfer", "validation"}:
+    if split in {"transfer", "validation", "scope-validation"}:
         packets, key = (read(development / f"{name}.json") for name in ("packets", "key"))
-        expected = TRANSFER_HASHES if split == "transfer" else VALIDATION_HASHES
+        expected = {"transfer": TRANSFER_HASHES, "validation": VALIDATION_HASHES,
+                    "scope-validation": SCOPE_HASHES}[split]
         if (digest(packets), digest(key)) != expected or set(packets) != set(key):
             raise ValueError("fresh transfer packet or grading commitment changed")
         bases = {case: messages_for(packet, INSTRUCTION)[1] for case, packet in packets.items()}
@@ -172,10 +177,10 @@ def main():
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--candidate", action="store_true")
     parser.add_argument("--split", choices=("historical", "historical-transfer", "compact", "development",
-                                           "transfer", "validation"),
+                                           "transfer", "validation", "scope-validation"),
                         required=True)
     args = parser.parse_args()
-    if args.split in {"development", "transfer", "validation"} and args.development is None:
+    if args.split in {"development", "transfer", "validation", "scope-validation"} and args.development is None:
         parser.error("--development is required for a development or transfer split")
     if args.split == "historical-transfer" and (not args.candidate or not args.root or not args.manifest):
         parser.error("historical transfer requires --candidate, --root and --manifest")

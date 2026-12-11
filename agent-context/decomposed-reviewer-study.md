@@ -794,3 +794,33 @@ decomposition. If it preserves material acceptance while
 identifying the binding, inspect the difference in context
 interpretation and test it on fresh, independently labeled
 paired controls before altering the scope-check mechanism.
+
+`astra-historical-comparator-080884a`: 2/2 verified. Holistic
+Astra returned only the independently confirmed `d2-1-2`
+citation repair on 15; no material change. It did demand the
+optional permission rewrite on 19 that the selective task
+adjudication dismissed. This gives a matched cross-over:
+whole-brief review protects the legislative simplification,
+while the role workflow protects the fully contextual chess
+explanation. A model should not automatically prefer either
+family or count agreeing overlapping roles as independent
+votes. Preserve the underlying evidence and scope for each
+disagreement. $0.218748 estimated; cumulative **$14.813811
+estimated**, **$45.125720 conservatively bound**.
+
+Before further changes, test the existing composed task
+candidate on a freshly authored scope panel frozen at
+`astra-task-scope-validation-v1`, packet hash
+`739ca91d8bdcd7c236720c684e51f4a453801edb47a7a3f741614e1bb13ea056`.
+Its pairs distinguish an unscaled drawing from numerical
+distance labels, one negotiation method from mandatory
+counterproposals, a controlled glaze comparison from a claim
+across different firings, and a real arithmetic reversal in a
+lever prediction. The facts and examples go to every role;
+no grade or earlier answer reaches Astra. The hypothesis is that
+the old 15 scope objection can recur on a genuinely different
+case unless the relevant local meaning and full contextual
+operating assumptions are preserved. A failure guides further
+controlled design; an 8/8 result still leaves the original
+real-length case disagreement visible. Both holdouts and Q8
+remain untouched pending a reliable reference.
