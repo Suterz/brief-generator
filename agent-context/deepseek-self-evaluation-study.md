@@ -45,3 +45,39 @@ separate artifact. Packet hash:
 `62a5e72661a3e6e933708d0328929054be08ada2be508b8b6bead3669e93ca52`.
 These small authored cases are development diagnostics, not independent
 production qualification.
+
+## Staged result and transfer intervention
+
+| Stage | Verified | Result |
+|---|---|---|
+| Original first pass | Yes | Wrong `ACCEPT`; the illustrative comparison was treated as sufficient. |
+| Unhinted reconsideration | Yes | Wrong `ACCEPT` again. The reviewer located an issue about the precision of real instrument spectra and explained why it was optional; it did not test the missing amplitude in the explicit synthetic prediction. |
+| After disclosure | Yes | `MATERIAL CORRECTION`; located the claim and correctly gave the amplitude/audibility condition or a conditional replacement. Non-scoring. |
+
+All original conversation messages were retained by the rendering
+preflight; actual counts matched the rendered counts exactly (6,687
+and 7,126 tokens). Native effort was 50, with 2,959 and 1,576 measured
+reasoning tokens, respectively. No cap or truncation. The two calls
+took 526.98 seconds, excluding startup. Raw receipts:
+`qualification-receipts/self-evaluation-a379253/panel/`.
+
+The model suggested that treating the example as illustrative may have
+made it confuse permission to simplify with sufficient conditions for
+the example. The unhinted response's focus on realism is consistent with
+that, but another explanation is broad-review attention: it answered the
+overall lesson without checking the actual output of an example. The
+same model earlier found the defect under a scoped check. Neither
+observation proves a hidden cause or that the general educational policy
+was wrong.
+
+Generalize the model's domain-specific suggestion to one practical
+change: require a short premise witness for definite predicted results
+in the final answer, identifying what fixes the operands, or give a
+counterexample that respects the brief. Compare against the exact
+original system instruction on all eight frozen packets, with the same
+reasoning effort, temperature, seed and token budgets. Never include
+the self-evaluation or answer key in either arm. Predict that the extra
+check will recover any missed missing-operand defects without raising
+false rejections or altering citation-only routing. If both arms pass,
+report no demonstrated lift. If detection gains come with inadequate
+repairs or over-refusal, keep those outcomes distinct.
