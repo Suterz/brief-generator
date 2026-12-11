@@ -566,3 +566,30 @@ brief for each objection check; never send the paired-case wrapper,
 an external grade or an affected case whose required tasks are
 incomplete. Predict correct binding-only resolution for rail and
 retention of both genuine worked-example repairs.
+
+`astra-fresh-actions-426a2dc`: all texts distinguished the genuine
+material repairs from the two railway citation-only duplicates,
+but only the binocular repair call reported native reasoning.
+Adding a mandatory adjudication even to an already-verified
+uncontested result reduced the strict joined total from 5/8
+to 4/8: missing adjudication on the fill repair made it incomplete.
+The railway conflict remained incomplete rather than getting a
+verified resolution. The correct unverified text does not count.
+Estimated generation $0.066922. Do not add a mandatory repeat for
+every clean premise finding; an independent verified result plus
+disputed classification are separate concerns.
+
+Test source relations upstream on six controls: both projection
+variants and both new ceramics and railway pairs. Hold original
+recorded-facts task wording, packet, model, effort and cap fixed;
+change only what kind of decision the role is permitted to emit.
+An educationally false factual claim now requires an exact
+authorized contradictory excerpt and a real replacement.
+An accurate statement supported by an unbound retained excerpt
+is an evidence observation, not a rewrite instruction and not
+authority to edit. The binding task still owns the independently
+witnessed change. The test predicts correct nonblocking evidence
+observations when both citations are actually needed and a
+contradiction for the wrong ceramics cohort. Review the exact
+quote in context: string matching proves source identity, not
+that an apparent inconsistency is material or even genuine.
