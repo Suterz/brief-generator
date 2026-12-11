@@ -23,9 +23,17 @@ PROOF = (
     "or missing premise; DISMISS|candidate ID|reason this is optional or unsupported; or "
     "WITHHOLD|candidate ID|reason the evidence does not resolve materiality."
 )
+ACTION_TYPES = (
+    "\n\nUse KEEP only for a material change to what the brief teaches. A useful repair action can "
+    "still be mislabeled as material. If the proposed action only changes source attachments and the "
+    "brief's wording can remain exactly as written, use BIND_ONLY|candidate ID|retained excerpt ID|"
+    "why the claim is accurate and only its binding is incomplete. Use DISMISS for optional or "
+    "unsupported changes. The BIND_ONLY label applies to the proposed candidate; it will only be "
+    "accepted when the evidence task independently found the same missing binding."
+)
 
 
-def prepare(prior):
+def prepare(prior, typed_actions=False):
     policy, separator, _ = INSTRUCTION.partition("\n\nStart the final answer")
     if not separator:
         raise ValueError("the holistic verdict-format boundary changed")
@@ -41,25 +49,39 @@ def prepare(prior):
         labels = {f"candidate-{n}": item for n, item in enumerate(candidates, 1)}
         packet = next(payload["input"][1] for label, payload in requests.items() if label.startswith(case + "."))
         message = json.dumps({label: data[2] for label, data in labels.items()}, ensure_ascii=False)
-        jobs[case] = payload_for([{"role": "system", "content": policy + "\n\n" + PROOF}, packet,
+        full_proof = PROOF + (ACTION_TYPES if typed_actions else "")
+        jobs[case] = payload_for([{"role": "system", "content": policy + "\n\n" + full_proof}, packet,
                                   {"role": "user", "content": "Proposed findings to test:\n" + message}], 6144)
         inventory[case] = labels
     return jobs, inventory, results
 
 
-def classify(text, inventory):
+def classify(text, inventory, *, typed_actions=False):
     decisions = {}
     for line in text.strip().splitlines():
-        action, label, reason = [field.strip() for field in line.split("|", 2)]
-        if label not in inventory or label in decisions or action not in {"KEEP", "DISMISS", "WITHHOLD"} or not reason:
+        action, label, explanation = [field.strip() for field in line.split("|", 2)]
+        if label not in inventory or label in decisions or not explanation:
             raise ValueError("invalid objection disposition")
-        decisions[label] = {"action": action, "reason": reason}
+        if action == "BIND_ONLY" and typed_actions:
+            source, reason = [field.strip() for field in explanation.split("|", 1)]
+            if not source or not reason:
+                raise ValueError("binding-only decision requires an exact retained source and reason")
+            decisions[label] = {"action": action, "source": source, "reason": reason}
+        elif action in {"KEEP", "DISMISS", "WITHHOLD"}:
+            decisions[label] = {"action": action, "reason": explanation}
+        else:
+            raise ValueError("unrecognized objection disposition")
     if set(decisions) != set(inventory):
         raise ValueError("an objection was left unresolved")
     return decisions
 
 
-def collect(out, expected, results):
+def matching_binding(tasks, location, source):
+    return any(item["kind"] == "citation_repair" and item["location"] == location and item["source"] == source
+               for task in tasks.values() if task["verified"] for item in task["findings"])
+
+
+def collect(out, expected, results, *, typed_actions=False):
     captures = read(out / "summary.json")["captures"]
     counts = read(out / "reservation.json")["counted"]
     for case, inventory in expected.items():
@@ -69,15 +91,23 @@ def collect(out, expected, results):
         removal = {}
         if capture["scorable"] and counts[case] == capture["usage"]["input_tokens"]:
             try:
-                checked = classify(final_text(read(out / f"{case}.response.json")), inventory)
+                checked = classify(final_text(read(out / f"{case}.response.json")), inventory,
+                                   typed_actions=typed_actions)
             except ValueError as error:
                 verifier["protocol_error"] = str(error)
             else:
                 verifier.update(verified=True, dispositions=checked)
-                for label, (group, offset, _item) in inventory.items():
+                for label, (group, offset, item) in inventory.items():
                     action = checked[label]["action"]
                     if action == "DISMISS":
                         removal.setdefault(group, set()).add(offset)
+                    elif action == "BIND_ONLY":
+                        source = checked[label]["source"]
+                        if matching_binding(row["tasks"], item["location"], source):
+                            removal.setdefault(group, set()).add(offset)
+                        else:
+                            verifier["findings"].append({"kind": "withhold", "reason":
+                                                         "No verified matching citation repair for " + item["location"]})
                     elif action == "WITHHOLD":
                         verifier["findings"].append({"kind": "withhold", "reason": checked[label]["reason"]})
         for group, offsets in removal.items():
@@ -92,9 +122,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("prior", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--typed-actions", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
-    jobs, inventory, results = prepare(args.prior)
+    jobs, inventory, results = prepare(args.prior, args.typed_actions)
     if not jobs:
         print("No verified material objections to adjudicate.")
         return
@@ -104,7 +135,7 @@ def main():
     save(args.out / "candidates.json", inventory)
     save(args.out / "source.json", {"prior": str(args.prior)})
     reserve_and_run(args.ledger, args.out, jobs)
-    collect(args.out, inventory, results)
+    collect(args.out, inventory, results, typed_actions=args.typed_actions)
 
 
 if __name__ == "__main__":

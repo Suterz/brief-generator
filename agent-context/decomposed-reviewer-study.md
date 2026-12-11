@@ -421,3 +421,72 @@ sequence on the historical pairs. Inspect which role finds each
 required repair or emits a duplicate, and whether the checked
 application scope retained the source-supported operating
 convention. No Q8 or passage submission follows from these results.
+
+`astra-mechanism-comparison-9aec786`:
+
+- **Exact compact holistic comparator:** 8/8 API completions,
+  5/8 verified reasoning and **4/8 strict**. It had three
+  zero-reasoning completions (archive defect, lighting defect,
+  and sorting defect), all with correct text. The false rejection
+  on the valid sorting control was a semantic issue: it recognized
+  that the conditional conclusion was true, then insisted it
+  answer a different unconditional question. This confirms that
+  zero-reasoning behavior is not exclusive to decomposition, and
+  that the compact holistic comparator is not a qualified reference.
+- **Four task historical roles:** 14/14 verified; **2/4 strict**.
+  The application role accepted the valid acoustic example and,
+  on the flawed twin, found only the free amplitude and supplied a
+  sufficient conditional correction. General explanations cleared
+  all four. The recorded-facts role caused both non-passes:
+  it read the valid projection phrase as an assertion that graphic
+  cues cannot communicate depth, and encoded two evidence-only
+  fixes on the flawed projection brief as `MATERIAL` lines even
+  though each proposed change only adds the missing binding.
+  Correct evidence-only findings from the binding role conflicted
+  at the same locations, so the join correctly withheld rather
+  than asking for an invalid material rewrite.
+
+The added charges were $0.161252 and $1.260216 estimated.
+Campaign total **$7.426590 estimated**, **$23.085760 conservatively
+bound**. Reuse the label-blind material-objection checker on verified
+task output only. The test is directional: dismiss the wrong-scope
+objection and the two binding-only duplicates while keeping the
+authentic missing-premise correction. Apply that adjudication to
+the existing four-role outputs without changing the task prompts,
+preserving the independently verified citation rows. Do not weaken
+the conflict policy or generally select a material-first winner.
+The historical reproduction would be mechanism evidence only;
+fresh transfer is still required.
+
+`astra-four-role-objections-9aec786`: 3/3 verified; **3/4 strict**.
+The adjudicator dismissed the valid projection objection and retained
+the true amplitude defect. It nevertheless returned KEEP on two
+nominal material edits whose only action is to attach `d5-4-58`.
+Its rationales explicitly say “keep the wording intact.” The grade
+did not improve for the flawed projection: the protected conflict
+assembler still withheld. This separates materiality review from
+an action-type error that survives a correctly reasoned adjudication.
+Estimated charges $0.222502; cumulative $7.649092 estimated and
+$23.800280 conservatively bound.
+
+Give adjudication an explicit `BIND_ONLY` response. Deduplicate a
+material finding only if this verified response names the same
+location and retained excerpt as an already verified citation
+finding. Missing corroboration withholds; no citation is fabricated,
+no semantic `KEEP` is removed automatically, and no missing trace is
+reinterpreted as complete. This compares action typing while holding
+all four first-pass role outputs fixed. Freeze the distinct fresh
+four-role first pass in parallel to establish independent overlap and
+scope performance before any transfer attempt.
+
+Freeze separate fresh transfer controls before the historical objection
+result: `astra-four-role-transfer-v1`, packet hash
+`0d596bf95c62fd4bf93e5fb904ca07d146fa6b05984942becf4bcf9d87c1c38e`.
+They cover calibrated binocular scale (sound operating convention
+versus real missing object width), marked-volume flow assumptions, a
+timed or measured outcome attributed to the wrong study group, and a
+retained platform notice with an exact binding-only repair. These
+synthetic paired controls do not use the acoustics or projection cases
+and were authored and keyed before testing. Keep output proof,
+protocol completion, independent correction sufficiency, and actual
+final outcomes distinct.

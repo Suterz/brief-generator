@@ -13,8 +13,10 @@ from scripts.research_benchmark import make_bundle, whole_packet
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--transfer", action="store_true", help="freeze the distinct four-role transfer bank")
     args = parser.parse_args()
-    bank = Path(__file__).resolve().parents[1] / "benchmarks/decomposition-development.tsv"
+    name = "decomposition-transfer.tsv" if args.transfer else "decomposition-development.tsv"
+    bank = Path(__file__).resolve().parents[1] / "benchmarks" / name
     rows = list(csv.reader((line for line in bank.read_text().splitlines() if not line.startswith("#")),
                            delimiter="\t"))
     if len(rows) != 4 or any(len(row) != 8 for row in rows):

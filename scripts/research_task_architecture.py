@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from briefgen.contracts import read, save
+from briefgen.contracts import digest, read, save
 from scripts.research_decomposed_reviewer import (
     CITATION_LINE, MATERIAL_LINE, OPERATING_SCOPE, check_witnesses, checked_findings, panel,
 )
@@ -53,6 +53,10 @@ CHECKS = (
     "the other should trace a dependent or contrasting statement. Stop short of issuing a finding in the "
     "second location if it belongs to another role."
 )
+TRANSFER_HASHES = (
+    "0d596bf95c62fd4bf93e5fb904ca07d146fa6b05984942becf4bcf9d87c1c38e",
+    "33f61d23c29c6b2bfb4c70bdcc367abb9ea0b1f0f7e9f2ff278ab4df468d6b8d",
+)
 
 
 def instruction(task):
@@ -71,10 +75,16 @@ def instruction(task):
 
 
 def build(reference, decision, compact, split, development):
-    templates, key = panel(reference, decision, compact, split, development)
+    if split == "transfer":
+        packets, key = (read(development / f"{name}.json") for name in ("packets", "key"))
+        if (digest(packets), digest(key)) != TRANSFER_HASHES or set(packets) != set(key):
+            raise ValueError("fresh transfer packet or grading commitment changed")
+        bases = {case: messages_for(packet, INSTRUCTION)[1] for case, packet in packets.items()}
+    else:
+        templates, key = panel(reference, decision, compact, split, development)
+        bases = {case: templates[f"{case}.facts"]["input"][1] for case in key}
     jobs, inventory = {}, {}
-    for case in key:
-        base = templates[f"{case}.facts"]["input"][1]
+    for case, base in bases.items():
         packet = json.loads(base["content"])
         body = packet["complete_brief"]
         inventory[case] = [role for role in SCOPES if role != "applications"
@@ -121,10 +131,10 @@ def main():
     for name in ("reference", "decision", "compact", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--development", type=Path)
-    parser.add_argument("--split", choices=("historical", "compact", "development"), required=True)
+    parser.add_argument("--split", choices=("historical", "compact", "development", "transfer"), required=True)
     args = parser.parse_args()
-    if args.split == "development" and args.development is None:
-        parser.error("--development is required for the development split")
+    if args.split in {"development", "transfer"} and args.development is None:
+        parser.error("--development is required for a development or transfer split")
     os.umask(0o077)
     jobs, key, inventory = build(args.reference, args.decision, args.compact, args.split, args.development)
     args.out.mkdir(parents=True, exist_ok=False)
