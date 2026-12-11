@@ -93,6 +93,26 @@ def matching_binding(tasks, location, source):
                for task in tasks.values() if task["verified"] for item in task["findings"])
 
 
+def apply_decisions(row, inventory, checked, verifier):
+    removal = {}
+    for label, (group, offset, item) in inventory.items():
+        action = checked[label]["action"]
+        if action == "DISMISS":
+            removal.setdefault(group, set()).add(offset)
+        elif action == "BIND_ONLY":
+            source = checked[label]["source"]
+            if matching_binding(row["tasks"], item["location"], source):
+                removal.setdefault(group, set()).add(offset)
+            else:
+                verifier["findings"].append({"kind": "withhold", "reason":
+                                             "No verified matching citation repair for " + item["location"]})
+        elif action == "WITHHOLD":
+            verifier["findings"].append({"kind": "withhold", "reason": checked[label]["reason"]})
+    for group, offsets in removal.items():
+        current = row["tasks"][group]
+        current["findings"] = [item for n, item in enumerate(current["findings"]) if n not in offsets]
+
+
 def collect(out, expected, results, *, typed_actions=False):
     captures = read(out / "summary.json")["captures"]
     counts = read(out / "reservation.json")["counted"]
@@ -100,7 +120,6 @@ def collect(out, expected, results, *, typed_actions=False):
         capture = captures[case]
         verifier = {"verified": False, "findings": [], "status": capture["status"]}
         row = results[case]
-        removal = {}
         if capture["scorable"] and counts[case] == capture["usage"]["input_tokens"]:
             try:
                 checked = classify(final_text(read(out / f"{case}.response.json")), inventory,
@@ -109,22 +128,7 @@ def collect(out, expected, results, *, typed_actions=False):
                 verifier["protocol_error"] = str(error)
             else:
                 verifier.update(verified=True, dispositions=checked)
-                for label, (group, offset, item) in inventory.items():
-                    action = checked[label]["action"]
-                    if action == "DISMISS":
-                        removal.setdefault(group, set()).add(offset)
-                    elif action == "BIND_ONLY":
-                        source = checked[label]["source"]
-                        if matching_binding(row["tasks"], item["location"], source):
-                            removal.setdefault(group, set()).add(offset)
-                        else:
-                            verifier["findings"].append({"kind": "withhold", "reason":
-                                                         "No verified matching citation repair for " + item["location"]})
-                    elif action == "WITHHOLD":
-                        verifier["findings"].append({"kind": "withhold", "reason": checked[label]["reason"]})
-        for group, offsets in removal.items():
-            current = row["tasks"][group]
-            current["findings"] = [item for n, item in enumerate(current["findings"]) if n not in offsets]
+                apply_decisions(row, inventory, checked, verifier)
         row["tasks"]["objection_check"] = verifier
         row["disposition"] = decide(row["tasks"].values())
         if row.get("unmatched_binding_observations") and row["disposition"] != "incomplete":

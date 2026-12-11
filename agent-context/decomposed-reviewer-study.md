@@ -941,3 +941,46 @@ Astra research reference. The prior 11/12 snapshot and the
 topic 15 scope disagreement remain visible. The resulting
 reference would authorize only matched Q8 research, not
 production or either holdout.
+
+## Frozen bounded Astra research reference
+
+`astra-anchored-repeat-1cef0ae`: **8/8 strict compact and 8/8
+strict on the separate scope development repeat**, all 14 batched
+calls verified and all 52 role obligations parsed. Sorting passed
+under its stated condition. All three compact material fixes and
+the two-location citation repair were sufficient. The scope repeat
+retained all four necessary repairs and both source and application
+roles kept the four valid controls clear. Together with the
+unchanged historical replay (4/4 after both verified context
+checks), this meets the directed **12/12 matched research gate**.
+It does not erase the unanchored 11/12 repeat or the unresolved
+materiality reading on historical 15. Neither private holdout
+was used. Cumulative estimated Astra generation **$17.213515**;
+conservative bound **$56.419840** under the approved $65 ceiling.
+
+The measured controls explain the design: distinct short briefs
+grouped by responsibility recovered native reasoning without
+sharing evidence across subjects; typed source relations and
+independent binding corroboration stopped citation-only repairs
+from becoming wording changes; exact-claim anchoring prevented
+loss of a condition in compact explanation verdicts; selective
+full-context checks dismissed optional objections on long briefs
+without removing necessary repairs. Wider passage review and
+indiscriminate verification retries were not selected.
+
+Freeze exact request and assignment hashes in
+`astra-task-reference-1cef0ae.json`. Replay the 14 historical task
+messages and six batched compact messages on installed DeepSeek Q8.
+Preserve the original complete packets and full system wording in
+each call. Use the previously verified Q8 context (24,576),
+native effort 50, 10,000 reasoning tokens, 11,800 total completion
+allowance, seed 437, temperature 1.0, and measured 4,200s client
+deadline. These are local serving limits, not an assumption of
+equivalence with Astra `high`. Verify native reasoning, prompt
+sizes, completion and exact claims. The historical and compact
+final joins use the same selective typed adjudication, triggered
+only by actual verified factual material objections. Separate
+semantic errors from context, reasoning and execution limits;
+preserve measured resource receipts. No production qualification,
+larger models, sealed validation or IQ2 transfer follows
+automatically.
