@@ -144,6 +144,25 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
         weights, = directory.glob(suffix)
         weight_identity = pinned_identity(weights)
         setting = ["-ncmoe", "38", "--reasoning", "on", "--reasoning-format", "deepseek"]
+    elif model == "qwen38":
+        directory = root / "models/qwen38-27b-q8-04022f6"
+        weights = directory / "Qwen3.8-27B-Q8_0.gguf"
+        expected = "33adc1230e22c8b7acfc075e4fdb0f115ce3d396c1494f7b623dea4d672660d7"
+        if (directory / "verified.sha256").read_text().strip() != expected or sha(weights) != expected:
+            raise ValueError("Qwen3.8 Q8 does not match its pinned download receipt")
+        weight_identity = {"revision": "04022f64f79dd60cc01a1916a0021683f6bf5a06", "weights_sha256": expected}
+        setting = ["-ngl", "38", "--reasoning", "on", "--reasoning-format", "deepseek"]
+    elif model == "deepseek-q8":
+        directory = root / "models/deepseek-q8-dfcee0e"
+        pin = read(directory / "assembly.json")
+        weights, = directory.glob("*-00001-of-00009.gguf")
+        first = next(row for row in pin["files"] if Path(row["path"]).name == weights.name)
+        template = directory / pin["template"]["file"]
+        if (pin["revision"] != "dfcee0ec8d6b874c6663eca0fc55d90ab32534c8"
+                or sha(weights) != first["lfs"]["oid"] or sha(template) != pin["template"]["sha256"]):
+            raise ValueError("DeepSeek Q8 assembly does not match its pinned first shard and template")
+        weight_identity = pin
+        setting = ["--chat-template-file", str(template), "--no-warmup", "-ngl", "40"]
     else:
         weights = root / "models/gpt-oss-120b-MXFP4.gguf"
         if sha(weights) != OSS_SHA:
@@ -153,17 +172,19 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
     flags = ["-t", "8", *setting]
     paths = [str(runtime.parent), *(str(path) for path in (root / "runtime").iterdir()
                                    if path.is_dir() and "cuda" in path.name)]
-    if model == "deepseek":
+    if model in {"deepseek", "deepseek-q8"}:
         runtime = root / "runtime" / deepseek_runtime / "bin/llama-server"
         paths = [str(runtime.parent), str(root / "runtime/toolchain/lib")]
         flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "on",
                  "--reasoning-format", "deepseek", "--reasoning-budget", str(reasoning_budget)]
+        if model == "deepseek-q8":
+            flags.extend(setting)
         if reasoning_effort is not None:
             flags.extend(("--chat-template-kwargs", json.dumps({"reasoning_effort": reasoning_effort})))
     elif reasoning_effort is not None:
         raise ValueError("explicit DeepSeek reasoning effort is not portable to this model")
     env = {**os.environ, "LD_LIBRARY_PATH": os.pathsep.join(paths + [os.getenv("LD_LIBRARY_PATH", "")])}
-    if model == "deepseek":
+    if model in {"deepseek", "deepseek-q8"}:
         env.update(LLAMA_MOE_SHARE_TUNE="0", LLAMA_MOE_ARENA_RESERVE_MIB="8192")
     call = Calls(out, runtime, weights, lease)
     call.identity = {"model": model, "runtime_sha256": sha(runtime), "flags": flags,
@@ -182,7 +203,8 @@ def rendered_input(call, model, messages, reasoning_effort=None):
               "Reasoning: high" in rendered and "<|start|>assistant" in rendered)
     if not active or any(message["content"] not in rendered for message in messages):
         raise ValueError("rendered template did not preserve the full input and native reasoning setting")
-    marker = re.search(r"Reasoning Effort: (\d+) \(range 1-100", rendered) if model == "deepseek" else None
+    marker = (re.search(r"Reasoning Effort: (\d+) \(range 1-100", rendered)
+              if model in {"deepseek", "deepseek-q8"} else None)
     rendered_effort = int(marker[1]) if marker else None
     if reasoning_effort is not None and rendered_effort != {"low": 50, "high": 75, "max": 100}[reasoning_effort]:
         raise ValueError("rendered template did not honor requested native reasoning effort")
@@ -210,7 +232,7 @@ def complete_capture(receipt, ready, model, *, reasoning_budget=BUDGET):
     return (receipt.get("status") == "complete" and receipt.get("finish_reason") == "stop"
             and not receipt.get("server_truncated") and receipt.get("reasoning_chars", 0) > 0
             and receipt.get("final_chars", 0) > 0 and reasoning > 0
-            and (model != "deepseek" or reasoning < reasoning_budget - 16)
+            and (model not in {"deepseek", "deepseek-q8"} or reasoning < reasoning_budget - 16)
             and abs(prompt - ready["rendered_tokens"]) <= 16
             and 0 < generated < ready["completion_limit"])
 
@@ -252,7 +274,8 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         reference_preflights=None, timeout_seconds=1200):
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
-              "packets_sha256": digest(packets), "reasoning_budget": reasoning_budget if model == "deepseek" else None,
+              "packets_sha256": digest(packets),
+              "reasoning_budget": reasoning_budget if model in {"deepseek", "deepseek-q8"} else None,
               "completion_reserve": completion_limit}
     if reasoning_effort is not None:
         config["reasoning_effort"] = reasoning_effort

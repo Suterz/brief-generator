@@ -40,12 +40,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "reference", "decision", "out"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--model", choices=("deepseek", "qwen"), default="deepseek")
+    parser.add_argument("--model", choices=("deepseek", "deepseek-q8", "qwen", "qwen38"), default="deepseek")
     parser.add_argument("--compare-stock", type=Path, metavar="TANDEM_RECEIPTS")
+    parser.add_argument("--match-tandem", type=Path, metavar="IQ2_RECEIPTS")
     parser.add_argument("--stock-timeout", type=int, choices=(1200, 4200), default=1200)
     args = parser.parse_args()
     if args.stock_timeout != 1200 and not args.compare_stock:
         parser.error("--stock-timeout applies only to the stock runtime comparison")
+    if (args.model == "deepseek-q8") != bool(args.match_tandem):
+        parser.error("the DeepSeek Q8 comparison requires --match-tandem IQ2_RECEIPTS")
     decision = read(args.decision)
     instruction, packets, key = matched_cases(args.reference, decision)
     comparison = {}
@@ -62,12 +65,18 @@ def main():
             "reference_preflights": {label: read(args.compare_stock / f"{label}.preflight.json") for label in key},
             "timeout_seconds": args.stock_timeout,
         }
+    if args.match_tandem:
+        verify_replay(args.match_tandem, packets, instruction=instruction)
+        comparison = {
+            "reference_preflights": {label: read(args.match_tandem / f"{label}.preflight.json") for label in key},
+            "timeout_seconds": 4200,
+        }
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "reference.json", {"path": str(args.reference), **decision})
     save(args.out / "grading-key.json", key)
     settings = (
         {"reasoning_budget": 10000, "completion_limit": 11800, "reasoning_effort": "low"}
-        if args.model == "deepseek" else {"completion_limit": 16384}
+        if args.model in {"deepseek", "deepseek-q8"} else {"completion_limit": 16384}
     )
     run(args.root, args.out, args.model, 24576, packets, instruction=instruction,
         temperature=1.0, sample_process=True, **settings, **comparison)
