@@ -81,3 +81,44 @@ batch so true inference failures do not disappear and the scoped
 sorting positive still passes. These three calls are targeted
 mechanism tests, not a silent replacement of the frozen Astra
 reference. Do not open either holdout or start production work.
+
+### Follow-up result: `deepseek-q8-followup-97a5ca7`
+
+All three calls completed with verified native reasoning (5,644,
+7,960 and 7,965 tokens), minimum 5,719 context headroom, and
+5,815.37s of model time. The valid acoustic application passed.
+The flawed application checked the actual brightness prediction,
+reported that the amplitude was missing, and supplied a sufficient
+conditional correction at `example/result[1]`. Its output also
+included three extra transfer-answer records, so the strict result
+was incomplete. Offline, each optional transfer record matched
+its entire exact assigned sentence; the required example scope
+remained complete. `supplemental-proof-normalized-offline.json`
+records that presentation recovery separately.
+
+The explanation batch passed the archive gap to binding, with
+exact evidence at both locations; both matched the independent
+binding edits. The sorting positive passed and both genuine
+missing-premise defects remained actionable. One duplicate
+watercolor wording proposal was less precise than the already
+verified exact threshold from the factual check. Do not apply
+multiple replacements to the same location or claim a repair ran.
+The stitched follow-up is **12/12 dispositions only after
+offline normalization and changed prompts**. It is not a new
+first pass or a qualified local reviewer.
+
+Run the adapted procedure on the separate eight previously
+verified Astra development briefs: small-angle pendulums,
+shadow comparisons, bookbinding observation attribution and
+accession-year citation scope. Match the exact original Astra
+case messages, invoke each frozen role only where applicable,
+and carry over only the two diagnosed local adaptations:
+mandatory worked-result coverage and typed binding deferral.
+Use the separately frozen compact explanation anchor on the
+short explanation role, as on the original matched transfer.
+Permit display-only blank lines and lists of valid CHECK sources.
+Supplemental transfer checks are accepted only with distinct
+known locations and exact full claims. This tests independent
+local transfer from scratch, with no old Q8 results or answers
+in the model context. Use the same verified native serving
+settings and selective fact adjudication.

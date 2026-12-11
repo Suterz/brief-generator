@@ -114,7 +114,7 @@ def adjudicate(call, out, prior, packet_source):
     save(out / "final-results.json", results)
 
 
-def compact(call, out, requests, key, assignment):
+def compact(call, out, requests, key, assignment, *, adapter=None, parser=None):
     out.mkdir()
     call.out = out
     save(out / "requests.json", requests)
@@ -133,17 +133,21 @@ def compact(call, out, requests, key, assignment):
             if case in isolated and isolated[case]["input"][1] != request["input"][1]:
                 raise ValueError("different roles received different complete brief packets")
             isolated[case] = request
-        status = receipt(call, label, messages)
+        status = receipt(call, label, adapter(role, messages) if adapter else messages)
         grouped = {case: [] for case in ordered}
         try:
             if status["scorable"]:
                 for line in final_text(out, label).splitlines():
+                    if parser and not line.strip():
+                        continue
                     case, entry = line.split("|", 1)
                     grouped[case].append(entry)
         except (KeyError, ValueError) as error:
             status = {**status, "scorable": False, "protocol_error": str(error)}
         for case in ordered:
-            row = task_row(role, status, "\n".join(grouped[case]), packets[case], anchored=role == "explanations")
+            text = "\n".join(grouped[case])
+            row = (parser(role, status, text, packets[case]) if parser else
+                   task_row(role, status, text, packets[case], anchored=role == "explanations"))
             if "protocol_error" in status:
                 row["protocol_error"] = status["protocol_error"]
             cases[case][role] = row
