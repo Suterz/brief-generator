@@ -172,6 +172,13 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
     flags = ["-t", "8", *setting]
     paths = [str(runtime.parent), *(str(path) for path in (root / "runtime").iterdir()
                                    if path.is_dir() and "cuda" in path.name)]
+    if model == "qwen38":
+        release = root / "runtime/llama-b13146-qwen38"
+        runtime, = release.rglob("llama-server")
+        cuda_dirs = sorted({str(path.parent) for path in release.rglob("libcudart.so.12*")})
+        if not cuda_dirs:
+            raise ValueError("pinned Qwen3.8 replay CUDA libraries are missing")
+        paths = [str(runtime.parent), *cuda_dirs]
     if model in {"deepseek", "deepseek-q8"}:
         runtime = root / "runtime" / deepseek_runtime / "bin/llama-server"
         paths = [str(runtime.parent), str(root / "runtime/toolchain/lib")]
