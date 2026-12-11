@@ -197,3 +197,26 @@ source ID alone is not proof of semantic correctness. Test on the
 same compact panel with only new payloads. If verification remains
 unstable, adding fourth through twelfth tasks would multiply the
 measured completion risk; reconsider the decomposition boundary.
+
+## Compact evidence-check result and bounded fallback
+
+`astra-role-witness-compact-23d2f1c`: **6/8 strict**, up from
+2/8 under the prior role contract. All 24 requests completed;
+21/24 had verified reasoning and parsed in role. The verified
+cases include all three material repairs, the complete citation
+repair and two valid acceptances. No false acceptance, rejection,
+or withhold; two valid cases remained incomplete across three
+zero-reasoning tasks. The additional checks preserved the improved
+scope and binding behavior. Estimated generation $0.647676;
+cumulative $3.620518 estimated and $11.684840 conservatively bound
+after reconciliation.
+
+One evidence-comparison fallback is permitted only for a completed
+task with an exact input count and reported zero reasoning. It
+preserves every full packet and the role's original instruction and
+result contract; it asks for a plausible alternative interpretation
+checked against the evidence. It sees no prior answer, grade, or
+defect hint. It cannot replace a verified result, rescue a semantic
+miss, or retry a transport-ambiguous request. Retain the first pass
+and score recovery individually. Test this on those three compact
+calls before committing to a wider validation of this architecture.
