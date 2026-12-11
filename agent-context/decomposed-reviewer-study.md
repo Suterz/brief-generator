@@ -100,3 +100,36 @@ reserved. Retain the three roles and send the eight compact cases
 with the scope clarification frozen. Follow with fresh development
 and bounded repeats if the evidence supports proceeding; do not
 transfer a tuned historical success to Q8 by itself.
+
+## Compact first pass: `astra-decomposition-compact-fb30899`
+
+24/24 Responses completions; 20/24 verified reasoning; 19/24
+verified and role-valid. Joined **3/8 correct** (valid sorting,
+valid watercolor, flawed sorting). Three incompletes, one explicit
+withhold and one false material rejection. No unsafe acceptance.
+The original compact Q8/IQ2 whole-brief judgments were 8/8.
+
+- Four completions reported zero reasoning; their text is diagnostic
+  only, even when it names the right binding or correction.
+- The facts task submitted the accurate archive citation finding
+  outside its role, so deterministic aggregation rejected it.
+- The binding task withheld on an unknown watercolor volume even
+  though the correct relationship was authorized. The premise task
+  proposed a sufficient conditional correction. The binding check
+  should not veto that repair merely because it redoes the reasoning.
+- Gallery lighting's valid counterpart was rejected by importing
+  different reflection patterns into the source card's simplified
+  equal-geometry comparison. That is a contextual disagreement with
+  the frozen key and a real prompt risk for valid simplifications;
+  the card itself gives no independent assertion of equal collection
+  fraction outside that teaching context.
+
+Estimated generation $0.762516; cumulative $2.005894 estimated,
+$15.350960 reserved. Keep three tasks for the next comparison.
+Give each a response contract containing only the verdicts it owns,
+require a short check rationale even on CLEAR, and separate binding
+authorization from the scientific entailment assigned to premises.
+The premise guard keeps idealized comparisons at the stated scope
+while preserving missing determinants. This is a combined protocol
+and scope intervention; effects cannot be attributed to any one
+sentence. Freeze it before repeating all eight compact cases.
