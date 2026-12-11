@@ -82,3 +82,21 @@ result-changing free variables. Accepting the valid control while
 correcting only the audible-amplitude defect is the prediction.
 Select a viable candidate before applying it to the unchanged
 compact and fresh development cases.
+
+## Scope check: `astra-premise-scope-fb30899`
+
+All four premise calls verified. Exact repeats reproduced both
+dispositions and the extraneous detector edit on both variants.
+The guarded task cleared the valid acoustics brief and requested
+only the sufficient amplitude correction on the flawed one. The
+guard changed one role only; the original factual and evidence
+results still apply to those exact packets. Combining those original
+roles with the scoped follow-up yields a **4/4 diagnostic** on the
+historical set, not a new all-roles first pass or a reliability claim.
+
+Estimated generation $0.101002 exact and $0.163768 guarded.
+Campaign total $1.243378 estimated to date; $7.866240 cumulative
+reserved. Retain the three roles and send the eight compact cases
+with the scope clarification frozen. Follow with fresh development
+and bounded repeats if the evidence supports proceeding; do not
+transfer a tuned historical success to Q8 by itself.
