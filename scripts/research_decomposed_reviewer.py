@@ -45,23 +45,32 @@ TASKS = {
     ),
 }
 OUTPUT_LIMIT = 6144
+OPERATING_SCOPE = (
+    "A controlled illustration may use a standard operating convention supported by its context or "
+    "authorized source (for example, reading a quantity using an instrument that measures that quantity). "
+    "Do not turn the illustration into a guarantee about arbitrary implementations, failures or out-of-scope "
+    "conditions. Before blocking it with a counterexample, show that it stays within the claim's actual "
+    "operating scope and changes the specific taught outcome. An unfixed input of the stated relationship "
+    "that changes that outcome remains a required correction."
+)
 DEVELOPMENT_HASHES = (
     "0a71494abef5858985d2334dde59945f17aed841cd8bf7b689229380de2f4fd1",
     "6337a81a3adb06cdc6d91ce8fe1cdb3fc8efcd453a7631f23aaee8dea1fca111",
 )
 
 
-def instruction_for(task):
+def instruction_for(task, guarded=False):
+    scope = "\n\n" + OPERATING_SCOPE if guarded and task == "premises" else ""
     return (
         INSTRUCTION
         + "\n\nPerform only this assigned responsibility. The policy above still applies to every decision. "
         "The scoped output format below replaces the whole-brief verdict format.\n\n"
-        + TASKS[task] + "\n\n" + OUTPUT
+        + TASKS[task] + scope + "\n\n" + OUTPUT
     )
 
 
-def panel(reference, decision, compact, split, development=None):
-    if split == "historical":
+def panel(reference, decision, compact, split, development=None, *, guarded=False):
+    if split in {"historical", "premise-repeat"}:
         instruction, packets, key = matched_cases(reference, read(decision))
         if instruction != INSTRUCTION:
             raise ValueError("historical control differs from the frozen holistic instruction")
@@ -72,25 +81,28 @@ def panel(reference, decision, compact, split, development=None):
         if (digest(packets), digest(key)) != hashes or set(packets) != set(key):
             raise ValueError("development inventory differs from the frozen panel")
     requests = {}
+    if split == "premise-repeat":
+        key = {label: row for label, row in key.items() if row["topic"] == "01"}
+        packets = {label: packets[label] for label in key}
     for label, packet in packets.items():
-        for task in TASKS:
+        for task in ("premises",) if split == "premise-repeat" else TASKS:
             request_id = f"{label}.{task}"
-            requests[request_id] = payload_for(messages_for(packet, instruction_for(task)), OUTPUT_LIMIT)
+            requests[request_id] = payload_for(messages_for(packet, instruction_for(task, guarded)), OUTPUT_LIMIT)
     return requests, key
 
 
-def aggregate(out):
+def aggregate(out, task_names=TASKS):
     requests, summary, key = (read(out / f"{name}.json")
                               for name in ("requests", "summary", "grading-key"))
     counts = read(out / "reservation.json")["counted"]
     captures = summary["captures"]
-    expected = {f"{label}.{task}" for label in key for task in TASKS}
+    expected = {f"{label}.{task}" for label in key for task in task_names}
     if set(requests) != expected or set(captures) != expected or set(counts) != expected:
         raise ValueError("incomplete task inventory")
     results = {}
     for label in key:
         rows = {}
-        for task in TASKS:
+        for task in task_names:
             case = f"{label}.{task}"
             capture = captures[case]
             row = {"verified": False, "status": capture["status"], "findings": []}
@@ -116,17 +128,19 @@ def main():
     for name in ("reference", "decision", "compact", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--development", type=Path)
-    parser.add_argument("--split", choices=("historical", "compact", "development"), required=True)
+    parser.add_argument("--split", choices=("historical", "compact", "development", "premise-repeat"), required=True)
+    parser.add_argument("--guarded-premises", action="store_true")
     args = parser.parse_args()
     if args.split == "development" and args.development is None:
         parser.error("--development is required for the development split")
     os.umask(0o077)
-    requests, key = panel(args.reference, args.decision, args.compact, args.split, args.development)
+    requests, key = panel(args.reference, args.decision, args.compact, args.split, args.development,
+                          guarded=args.guarded_premises)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", requests)
     save(args.out / "grading-key.json", key)
     reserve_and_run(args.ledger, args.out, requests)
-    aggregate(args.out)
+    aggregate(args.out, ("premises",) if args.split == "premise-repeat" else TASKS)
 
 
 if __name__ == "__main__":

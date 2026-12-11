@@ -53,3 +53,32 @@ the model messages. Packet hash:
 `0a71494abef5858985d2334dde59945f17aed841cd8bf7b689229380de2f4fd1`.
 The compact text and authored positives should not be equated with
 sealed or real-workload qualification.
+
+## Historical first pass: `astra-decomposition-history-b42bf0c`
+
+All 12 calls completed with verified reasoning, matched input counts
+and parsed scoped results. Joined disposition: **3/4**, with 1/2 valid
+accepts, 1/1 material defect detected, 1/1 sufficient citation repair,
+no false acceptance and no withhold. **Strict score 2/4** because the
+flawed acoustics result adds an unnecessary mandatory edit alongside
+the sufficient fix. Historical holistic Astra was 4/4.
+
+The binding task cleared both acoustic variants and correctly found
+`d5-4-58` at both required projection locations. The factual task
+cleared all four. The premise task properly found the missing
+audibility condition on flawed acoustics. On both acoustic variants
+it also turned the detector's illustrative A4 reading into a
+guarantee against arbitrary detector behavior, then required a
+qualification. The actual source (`d1-3-1`) uses this same-note
+controlled illustration. The brief does not claim robustness against
+an algorithm selecting an overtone. This is a concrete false-rejection
+mechanism; no change to the binding or factual task is indicated.
+
+Estimated generation $0.978608; cumulative reserved $5.778240.
+Save all first results. Compare exact repeats of the two original
+premise calls with a single scoped-operating-convention clarification
+on the same two packets. The clarification must preserve genuine
+result-changing free variables. Accepting the valid control while
+correcting only the audible-amplitude defect is the prediction.
+Select a viable candidate before applying it to the unchanged
+compact and fresh development cases.
