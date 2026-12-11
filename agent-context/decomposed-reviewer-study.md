@@ -133,3 +133,35 @@ The premise guard keeps idealized comparisons at the stated scope
 while preserving missing determinants. This is a combined protocol
 and scope intervention; effects cannot be attributed to any one
 sentence. Freeze it before repeating all eight compact cases.
+
+## Role-contract compact repeat and recovery checkpoint
+
+`astra-role-contract-compact-c66e1b3` completed **24/24**; 16/24
+reported nonzero native reasoning and all 16 parsed in role. The
+remaining eight reported zero native reasoning despite `high`. Two
+briefs passed the full gate (valid and flawed sorting); six were
+incomplete. No verified false acceptance, false rejection or explicit
+withhold. All final texts independently gave the right joined
+dispositions and proposed sufficient primary fixes when inspected,
+but that **descriptive 8/8 is unscorable as a benchmark result**.
+The earlier outcomes involving role overlap and the extra reflection
+mechanism no longer appeared. The role-contract change did not fix,
+and had more instances of, the zero-reasoning completion issue.
+
+After the interruption, the idle remote workstation retained all
+64 submitted responses across five batches, each with complete
+request, summary, and aggregation receipts. No outstanding or
+ambiguous requests. GPU and orchestration locks were free. Local
+`briefgen/runtime.py` remains modified from before the campaign;
+remote experiment worktrees are clean. $2.493610 estimated generation
+and $22.818400 originally reserved across the new campaign. The fresh
+development packet/key hashes still match the precommitment.
+
+Run the unchanged role-contract architecture on the fresh paired
+panel before deciding how to address compact zero reasoning. This
+discriminates a scope/coverage issue from repeated provider behavior
+on low-complexity checks; no exact retry of previous requests is
+submitted during recovery. Reconcile completed metered requests
+conservatively, retaining full allowances for anything ambiguous and
+recording the original ceiling alongside the new bound. No changes
+to production, weights or holdouts.
