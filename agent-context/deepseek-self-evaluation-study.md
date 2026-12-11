@@ -34,3 +34,14 @@ supplied, without finding the gap unaided. A useful intervention must
 detect missing premises on new inputs without rejecting valid matched
 premises. Recovery on the original unhinted case would demonstrate that
 reconsideration can work once, not first-pass or transfer reliability.
+
+The fresh development packet inventory is frozen at
+`self-evaluation-transfer-v1-frozen`. Four pairs cover watercolor
+concentration, reflected-light measurement, percentages with unequal
+denominators, and a retained-but-unbound map-catalog excerpt. The
+three quantitative negatives require a missing operand or an explicit
+condition; the fourth is a routing control. The answer key is a
+separate artifact. Packet hash:
+`62a5e72661a3e6e933708d0328929054be08ada2be508b8b6bead3669e93ca52`.
+These small authored cases are development diagnostics, not independent
+production qualification.
