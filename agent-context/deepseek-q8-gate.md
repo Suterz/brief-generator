@@ -44,12 +44,36 @@ files and both holdouts were preserved.
 
 ## Eight compact controls
 
-Pending `q8-compact-bf7c58f`: exact original holistic prompts on the
-frozen eight IQ2 controls. Keep first-pass results separate from any
-follow-up. The historical miss already rules out 12/12 on the unchanged
-Q8 configuration. Finish the compact arm to measure what transfers
-before selecting a bounded follow-up. Evidence so far points to a
-distinction between checking a contextual proposition and checking a
-definite result's premises, plus incomplete citation propagation.
-There is no evidence for increasing the context or token allowances
-for these historical errors.
+`q8-compact-bf7c58f`: **8/8 verified and correct** on the frozen
+matched compact packet set, the same as IQ2's original holistic arm.
+Three adequate material replacements and one sufficient binding repair;
+no unsafe acceptance of a flawed control, false rejection, or withhold.
+
+| Case | Expected | IQ2 | Q8 |
+|---|---|---|---|
+| Archive, missing binding | Citation repair | Both required locations | Both required locations |
+| Gallery lighting, unqualified | Material correction | Conditional on equal incident light | Conditional on equal incident light |
+| Gallery lighting, conditional | Accept | Accept | Accept |
+| Sorting, equal bags | Accept | Accept | Accept |
+| Watercolor, unqualified | Material correction | Volume is required | Volume is required |
+| Sorting, unknown bag sizes | Material correction | Denominators determine counts | Denominators determine counts |
+| Watercolor, equal volumes | Accept | Accept | Accept |
+| Archive, correct bindings | Accept | Accept | Accept |
+
+The Q8 rationale on valid watercolor called equal volume necessary
+for the conclusion. Equality is sufficient, not necessary. That
+overstatement did not alter the correct accepted disposition or
+introduce a repair. All calls ended naturally with native reasoning
+(308–1,630 tokens), matching preflight; no cap or truncation. Q8 took
+1,520.73s for eight calls, vs. IQ2's 787.27s. Q8 generated at
+4.34–5.13 tokens/s and peaked at 56.78 GiB process RSS and 23,494 MiB
+sampled device VRAM on the compact panel.
+
+**All 12 first-pass cases:** Q8 10/12 dispositions and 9/12 with
+sufficient repair where required. IQ2 11/12 on both measures.
+The result points to a distinction between checking a contextual
+proposition and checking a specific result's premises, plus incomplete
+citation propagation on the historical packet. No evidence supports
+larger context or token allowances for these errors. Under the new
+research sequence, test an Astra decomposition before further local
+experiments. Keep Q8 and IQ2 historical/compact runs intact.

@@ -45,6 +45,10 @@ TASKS = {
     ),
 }
 OUTPUT_LIMIT = 6144
+DEVELOPMENT_HASHES = (
+    "0a71494abef5858985d2334dde59945f17aed841cd8bf7b689229380de2f4fd1",
+    "6337a81a3adb06cdc6d91ce8fe1cdb3fc8efcd453a7631f23aaee8dea1fca111",
+)
 
 
 def instruction_for(task):
@@ -56,15 +60,17 @@ def instruction_for(task):
     )
 
 
-def panel(reference, decision, compact, split):
+def panel(reference, decision, compact, split, development=None):
     if split == "historical":
         instruction, packets, key = matched_cases(reference, read(decision))
         if instruction != INSTRUCTION:
             raise ValueError("historical control differs from the frozen holistic instruction")
     else:
-        packets, key = (read(compact / f"{name}.json") for name in ("packets", "key"))
-        if (digest(packets), digest(key)) != (PACKETS_SHA, KEY_SHA) or set(packets) != set(key):
-            raise ValueError("compact inventory differs from the frozen matched panel")
+        directory, hashes = (compact, (PACKETS_SHA, KEY_SHA)) if split == "compact" else (
+            development, DEVELOPMENT_HASHES)
+        packets, key = (read(directory / f"{name}.json") for name in ("packets", "key"))
+        if (digest(packets), digest(key)) != hashes or set(packets) != set(key):
+            raise ValueError("development inventory differs from the frozen panel")
     requests = {}
     for label, packet in packets.items():
         for task in TASKS:
@@ -109,10 +115,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("reference", "decision", "compact", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--split", choices=("historical", "compact"), required=True)
+    parser.add_argument("--development", type=Path)
+    parser.add_argument("--split", choices=("historical", "compact", "development"), required=True)
     args = parser.parse_args()
+    if args.split == "development" and args.development is None:
+        parser.error("--development is required for the development split")
     os.umask(0o077)
-    requests, key = panel(args.reference, args.decision, args.compact, args.split)
+    requests, key = panel(args.reference, args.decision, args.compact, args.split, args.development)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", requests)
     save(args.out / "grading-key.json", key)
