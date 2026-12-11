@@ -274,3 +274,28 @@ role must verify the specific brightness expectation with all
 context, and avoid the unfounded detector failure objection. One
 scope/tier issue in an otherwise valid group is insufficient to
 pass. Begin with both historical pairs on Astra high.
+
+`astra-passage-history-46fabff`: 14/14 completed, reasoned and
+parsed. **1/4 dispositions, 0/4 strict**. The application group
+fixed the amplitude condition and cleared its valid counterpart.
+The foundation and explanation groups identified both projection
+bindings; the term also refers to `f4` and inherits that fix, so
+there is no separate term attachment to edit. The conclusion-only
+group added unnecessary material wording edits on all four:
+"attack noise" on both acoustic twins and spatial depth on both
+projection twins. Each is a plausible precision suggestion, but
+in context neither changes the targeted teaching outcome under
+the frozen key. In particular, the projection verdict conflated
+the absence of directly projected perpendicular depth with the
+ability to depict depth cues. A correct defect elsewhere cannot
+compensate for these extra blockers.
+
+Estimated generation $1.178256, cumulative $5.093118 estimated
+and $16.200880 conservatively bound. Test only a regrouping:
+replace explanation plus isolated conclusion with one group owning
+the explanatory chain and its outcome. Hold the wording of the
+skill, the other verified groups, and the exact model messages and
+inference settings fixed (only designated locations change).
+Preserve the original results. If broader responsibility restores
+validity and retains both citation bindings, validate on compact
+and development cases before considering Q8.

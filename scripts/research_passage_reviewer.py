@@ -77,22 +77,25 @@ def instruction_for(locs, mapping):
     )
 
 
-def plan(packets):
+def plan(packets, teaching_only=False):
     tasks, jobs = {}, {}
     for label, packet in packets.items():
         tasks[label] = groups(packet)
+        if teaching_only:
+            original = tasks[label]
+            tasks[label] = {"teaching": sorted(original["explanation"] + original["synthesis"])}
         mapping = review_map(packet)
         for name, locs in tasks[label].items():
             jobs[f"{label}.{name}"] = payload_for(messages_for(packet, instruction_for(locs, mapping)), 6144)
     return tasks, jobs
 
 
-def collect(out, tasks, requests):
+def collect(out, tasks, requests, reused=None):
     captures = read(out / "summary.json")["captures"]
     expected = read(out / "reservation.json")["counted"]
     result = {}
     for label, check_groups in tasks.items():
-        rows = {}
+        rows = dict(reused[label]) if reused is not None else {}
         for name, locs in check_groups.items():
             case = f"{label}.{name}"
             capture = captures[case]
@@ -128,8 +131,11 @@ def main():
     for name in ("reference", "decision", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--development", type=Path)
+    parser.add_argument("--teaching-from", type=Path)
     parser.add_argument("--split", choices=("historical", "compact", "development"), required=True)
     args = parser.parse_args()
+    if args.teaching_from and args.split != "historical":
+        parser.error("the teaching-only ablation is defined only for the matched historical panel")
     os.umask(0o077)
     if args.split == "historical":
         instruction, packets, key = matched_cases(args.reference, read(args.decision))
@@ -142,13 +148,31 @@ def main():
         hashes = (PACKETS_SHA, KEY_SHA) if args.split == "compact" else DEVELOPMENT_HASHES
         if (digest(packets), digest(key)) != hashes:
             raise ValueError("input differs from frozen development inventory")
-    groups_by_case, jobs = plan(packets)
+    groups_by_case, jobs = plan(packets, teaching_only=bool(args.teaching_from))
+    reused = None
+    if args.teaching_from:
+        previous = read(args.teaching_from / "task-results.json")
+        previous_jobs = read(args.teaching_from / "requests.json")
+        if read(args.teaching_from / "grading-key.json") != key:
+            raise ValueError("historical teaching ablation grade commitments differ")
+        reused = {}
+        for label, row in previous.items():
+            reused[label] = {task: result for task, result in row["tasks"].items()
+                             if task not in {"explanation", "synthesis"}}
+            for task in reused[label]:
+                earlier = previous_jobs[f"{label}.{task}"]["input"]
+                original = messages_for(packets[label], instruction_for(groups(packets[label])[task],
+                                                                         review_map(packets[label])))
+                if earlier != original:
+                    raise ValueError("reused group input differs from the prior capture")
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "groups.json", groups_by_case)
     save(args.out / "requests.json", jobs)
     save(args.out / "grading-key.json", key)
+    if reused is not None:
+        save(args.out / "references.json", {"reused_groups": str(args.teaching_from / "task-results.json")})
     reserve_and_run(args.ledger, args.out, jobs)
-    collect(args.out, groups_by_case, jobs)
+    collect(args.out, groups_by_case, jobs, reused)
 
 
 if __name__ == "__main__":
