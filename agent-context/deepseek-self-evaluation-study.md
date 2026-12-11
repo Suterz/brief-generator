@@ -81,3 +81,45 @@ check will recover any missed missing-operand defects without raising
 false rejections or altering citation-only routing. If both arms pass,
 report no demonstrated lift. If detection gains come with inadequate
 repairs or over-refusal, keep those outcomes distinct.
+
+## Blind transfer result: `premise-transfer-a5b8abc`
+
+| Arm | Verified | Correct dispositions | Valid accepted | Material detected | Sufficient material corrections | Citation repair |
+|---|---:|---:|---:|---:|---:|---:|
+| Original holistic | 8/8 | 8/8 | 4/4 | 3/3 | 3/3 | 1/1 |
+| Holistic + premise witness | 8/8 | 8/8 | 4/4 | 3/3 | 3/3 | 1/1 |
+
+No false accepts, false rejections, or withholds. Both arms named
+the exact two locations and retained excerpt for the citation-only
+repair. The three material corrections remove the unsupported
+unconditional conclusions. Witness responses additionally supplied
+valid counterexamples for the material cases. The witness explanation
+on valid gallery lighting introduced “only if equal incident light”:
+equal light is sufficient, but an unequal pair can still give the
+white card a higher reading. The verdict correctly passed the original
+brief; the new necessity claim is an explanatory error, not a false
+rejection.
+
+Actual prompt counts matched rendering on all 16 calls. No cap
+or truncation. Reasoning ranges were 251–3,163 tokens (original)
+and 457–3,264 (witness). Total model-call times were 787.27 and
+927.00 seconds, before startup. The observed disposition gain is
+zero on these compact controls. In particular, each synthetic
+record made the missing variable conspicuous. The result establishes
+blind transfer on this panel, not a causal improvement from
+self-evaluation or reliability on the longer historical briefs.
+Keep the simpler holistic prompt as the matched model baseline.
+
+## Full-length challenge
+
+Freeze the same premise-witness instruction without further tuning.
+Reuse the original verified acoustics baseline rather than repeat a
+third tandem miss; run the witness instruction on both acoustics
+variants. Test both instructions on the full historical corrugation
+pair, an already labeled different topic. The correct inference
+distinguishes bending stiffness from failure load and does not hold
+distance from the neutral axis fixed when the cross-section changes.
+The valid case should still pass. Report proof quality and sufficiency
+of proposed edits, preserve all completions and any limits, and treat
+both historical pairs as challenge diagnostics distinct from the
+fresh development result and from qualification.
