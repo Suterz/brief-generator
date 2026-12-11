@@ -490,3 +490,43 @@ synthetic paired controls do not use the acoustics or projection cases
 and were authored and keyed before testing. Keep output proof,
 protocol completion, independent correction sufficiency, and actual
 final outcomes distinct.
+
+### Historical action typing and fresh task transfer
+
+`astra-typed-task-actions-1cfa24a/historical`: all three verified.
+Both mislabeled material rows were correctly declared BIND_ONLY
+with the same `d5-4-58` and same locations already verified by
+the binding role. The valid projection objection was dismissed
+as optional; the true amplitude correction remained active.
+Joined **4/4 strict** on the historical diagnostic. The typed
+validator, rather than a priority rule, is what allowed the join
+to discard conflicting duplicate labels without losing the edit.
+
+`fresh`: 28/28 completions, 22/28 verified. **4/8 strict**: both
+new worked-example positives accepted and both distinct
+missing-premise negatives got sufficient conditional repairs.
+Neither required a detector-specific policy exception. The
+ceramics attribution and railway citation pairs did not complete
+verification: six zero-reasoning calls across their four briefs.
+Raw text correctly identified the contradictory ceramics
+attribution and both missing railway bindings. The factual role
+also mislabeled the precise railway rebindings as material edits,
+independently reproducing the historical action-type problem.
+These visible findings do not turn the four incompletes into
+verified outcomes. $1.010654 estimated across the two batches;
+cumulative **$8.659746 estimated**, **$26.726080 bound**.
+
+Test only a cross-case closure for those six zero-reasoning role
+requests. Pair unlike subjects (ceramics with rail in each call),
+never both twins of one pair. Include each original user packet
+byte-for-byte as a separate message and keep every assigned role's
+evidence checks and outcome independently parseable. Do not pass
+prior final responses or grades. Prediction: reasoning about
+two substantively distinct sets of obligations avoids the
+unverified shortcut seen on one compact topic without causing
+cross-case anchoring. Functionally successful global reasoning
+and per-obligation checks can be observed; hidden reasoning
+cannot be attributed per obligation. This is an explicit one-shot
+diagnostic of execution, not another first-pass score or a
+transfer-ready architecture. Do not run downstream action typing
+on an incomplete joined result.
