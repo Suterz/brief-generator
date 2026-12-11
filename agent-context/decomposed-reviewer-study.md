@@ -897,3 +897,25 @@ dismiss only the verified optional sorting finding; preserve
 all five genuine corrections. This is a staged mechanism
 diagnostic. It cannot retroactively change the first repeat
 or qualify the architecture without fresh repeat evidence.
+
+`astra-inference-consistency-816a845`: both requests completed,
+but both reported zero native reasoning. Their text correctly
+dismissed the sorting objection while preserving the five real
+defects; no check is verified. This is another reason not to
+mandate a second model call for every clear inference. Estimated
+generation $0.103458; campaign total **$16.449732 estimated** and
+**$52.869720 conservatively bound**. The previous 11/12 remains.
+
+Test the consistency constraint at the primary-task boundary.
+Keep the exact prior paired explanation requests, native effort
+and budget; only append an output obligation before a MATERIAL
+line to quote the entire anchored sentence and show how an
+alleged counterexample satisfies its actual condition. Validate
+the exact full sentence against the existing sentence-location
+implementation. Keep verified factual and binding rows from the
+repeat. This ablation targets the observed shift from a correct
+scoped evidence check to a free-form unconditional paraphrase.
+The exact span verifies interpretation did not erase its text;
+human evidence still grades the logical account. Test both compact
+explanation batches so the five cases that should clear this
+role and three material comparisons are assessed together.
