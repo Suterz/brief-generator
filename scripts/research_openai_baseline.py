@@ -103,6 +103,22 @@ def estimate(tokens, limit):
     return INPUT_RESERVE * (tokens + INPUT_MARGIN) + OUTPUT_RATE * limit
 
 
+DECOMPOSITION_LEDGER = "astra-decomposition-50-ledger.json"
+DECOMPOSITION_EXTENSION = {"previous_microusd": BUDGET, "approved_microusd": 65_000_000,
+                           "purpose": "bounded composed-task reproducibility gate"}
+
+
+def campaign_limit(path, ledger):
+    recorded = ledger["budget_microusd"]
+    if recorded == BUDGET:
+        return recorded
+    if (path.name == DECOMPOSITION_LEDGER
+            and ledger.get("approved_extension") == DECOMPOSITION_EXTENSION
+            and recorded == DECOMPOSITION_EXTENSION["approved_microusd"]):
+        return recorded
+    raise ValueError("ledger limit has no matching campaign approval")
+
+
 def reserve_and_run(ledger_path, out, jobs):
     key = credential()
     # Reserve even token counts conservatively before sending any input to the endpoint.
@@ -112,10 +128,11 @@ def reserve_and_run(ledger_path, out, jobs):
         fcntl.flock(lock, fcntl.LOCK_EX)
         ledger = read(ledger_path) if ledger_path.exists() else {"budget_microusd": BUDGET, "runs": {}}
         run_id = str(out.resolve())
-        if ledger["budget_microusd"] != BUDGET or run_id in ledger["runs"]:
+        budget = campaign_limit(ledger_path, ledger)
+        if run_id in ledger["runs"]:
             raise ValueError("invalid ledger or duplicate run; no requests sent")
         used = sum(row["reserved_microusd"] for row in ledger["runs"].values())
-        if used + count_ceiling > BUDGET:
+        if used + count_ceiling > budget:
             raise ValueError("token-count reserve exceeds the remaining approval")
         ledger["runs"][run_id] = {"reserved_microusd": count_ceiling, "phase": "counting"}
         save(ledger_path, ledger)
@@ -126,7 +143,7 @@ def reserve_and_run(ledger_path, out, jobs):
             counts[case] = counted["input_tokens"]
         cost = INPUT_RESERVE * sum(counts.values())
         reservation = cost + sum(estimate(counts[case], data["max_output_tokens"]) for case, data in jobs.items())
-        if used + reservation > BUDGET or max(counts.values()) > 272000:
+        if used + reservation > budget or max(counts.values()) > 272000:
             raise ValueError("batch does not fit the remaining Standard tier approval")
         ledger["runs"][run_id] = {"reserved_microusd": reservation, "phase": "submitting"}
         save(ledger_path, ledger)

@@ -4,7 +4,9 @@ import fcntl
 from pathlib import Path
 
 from briefgen.contracts import read, save
-from scripts.research_openai_baseline import BUDGET, INPUT_RESERVE, OUTPUT_RATE, estimate
+from scripts.research_openai_baseline import (
+    BUDGET, DECOMPOSITION_EXTENSION, DECOMPOSITION_LEDGER, INPUT_RESERVE, OUTPUT_RATE, campaign_limit, estimate,
+)
 from scripts.research_openai_r1 import MODEL
 
 
@@ -47,8 +49,7 @@ def reconcile(ledger_path, folder):
         fcntl.flock(lock, fcntl.LOCK_EX)
         ledger = read(ledger_path)
         entry = ledger["runs"][str(folder.resolve())]
-        if ledger["budget_microusd"] != BUDGET:
-            raise ValueError("incorrect campaign approval")
+        campaign_limit(ledger_path, ledger)
         if entry["phase"] == "settled" and entry["reserved_microusd"] == new_bound:
             return
         if entry["phase"] != "submitting" or entry["reserved_microusd"] != ceiling:
@@ -62,8 +63,22 @@ def reconcile(ledger_path, folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ledger", type=Path, required=True)
-    parser.add_argument("receipts", type=Path, nargs="+")
+    parser.add_argument("--extend-for-repeat", action="store_true")
+    parser.add_argument("receipts", type=Path, nargs="*")
     args = parser.parse_args()
+    if not args.receipts and not args.extend_for_repeat:
+        parser.error("supply receipts or --extend-for-repeat")
+    if args.extend_for_repeat:
+        if args.ledger.name != DECOMPOSITION_LEDGER:
+            raise ValueError("extension only applies to the authorized task-decomposition ledger")
+        with args.ledger.with_suffix(".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            ledger = read(args.ledger)
+            if campaign_limit(args.ledger, ledger) == BUDGET:
+                ledger["approved_extension"] = DECOMPOSITION_EXTENSION
+                ledger["budget_microusd"] = DECOMPOSITION_EXTENSION["approved_microusd"]
+                save(args.ledger, ledger)
+                print("Raised the task-decomposition reservation ceiling to $65; retained all prior commitments.")
     for folder in args.receipts:
         reconcile(args.ledger, folder)
 

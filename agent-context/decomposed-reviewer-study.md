@@ -824,3 +824,40 @@ operating assumptions are preserved. A failure guides further
 controlled design; an 8/8 result still leaves the original
 real-length case disagreement visible. Both holdouts and Q8
 remain untouched pending a reliable reference.
+
+`astra-fresh-scope-408e146`: **8/8 strict**, all eight batched
+calls and 28 role obligations verified. It distinguished segment
+length from printed distance, an available edit from a mandatory
+counterproposal, a frozen firing comparison from an unconditional
+color claim, and the inverse lever relationship. All four material
+replacements were sufficient and all four positives passed.
+Duplicate same-location proposals agreed on the required change;
+they are evidence reports, not permissions to apply multiple
+edits. Estimated generation $0.612322; cumulative
+**$15.426133 estimated**, **$46.844400 conservatively bound**.
+
+Freeze the complete candidate as a provisional **research
+architecture** and re-execute the original twelve target inputs once
+from scratch before transfer. It uses the same four semantic
+responsibilities (only applicable worked examples), input packets,
+batched compact invocation, individual historical invocation, source
+relation checks, scope convention, and deterministic join. Only
+completed zero-reasoning application calls may trigger one bounded
+application retry. Follow with the frozen recorded-role context check
+at sites with a material witness from that role, without demanding a
+second review of uncontested application-only findings. If none is
+triggered, retain the joined first pass. Grade first pass and final
+outcomes separately. Require the original 12/12 verified strict
+outcomes and reproduce the bound citation additions individually
+before freezing a research reference for Q8. The two fresh
+development 8/8 results and the disputed historical 15 record
+must remain visible; no production qualification is implied.
+
+The user explicitly permitted exceeding the earlier campaign cap
+with justification. Raise this campaign's **conservative reservation
+ceiling to $65** for the directed reproducibility run. At the old
+ceiling the remaining reserve headroom is ~$3.16, less than the
+historical batch's ~$6.84 full-cap reservation; measured charges to
+date are ~$15.43. Preserve original reservations, settled bounds and
+transport uncertainty. No change to the original Astra campaigns or
+to permissions for other providers.
