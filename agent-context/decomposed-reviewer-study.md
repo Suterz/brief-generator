@@ -861,3 +861,39 @@ historical batch's ~$6.84 full-cap reservation; measured charges to
 date are ~$15.43. Preserve original reservations, settled bounds and
 transport uncertainty. No change to the original Astra campaigns or
 to permissions for other providers.
+
+`astra-task-repeat-fc14edb`: **11/12 final strict** on the recreated
+workflow. All 14 historical, two selected context checks and six
+compact batched requests reported native reasoning; no closure
+was needed. Historical first pass 2/4, recovered to 4/4 after both
+whole-context checks; compact first pass 7/8. The prior compact
+agreement was 8/8; new compact agreement 7/8, so the proposed
+12/12 reproducibility gate did not pass.
+
+The sorting positive is the single new error. The exact
+conclusion begins **“With equal bag sizes”**. The check records
+“equality is a condition for this argument, not an established
+fact,” but the MATERIAL line says the conclusion reports A sorted
+more and leaves only exact counts uncertain. The counterexample
+used unequal bags, which breaks the stated condition. That is
+an internally inconsistent transition from checking to action,
+not missing context, a parsing issue, or lack of reasoning tokens.
+The original compact holistic comparison made a related false
+rejection on this same positive: both modes can lose the scope
+at disposition time. Estimated generation $0.920141 across
+the repeat phases, cumulative **$16.346274 estimated** and
+**$52.502520 conservatively bound**.
+
+Hold Q8 for a targeted scope-consistency test. Give the
+adjudicator the exact original complete brief plus the two
+prior evidence checks and the proposed material result. Require
+the actual claim scope and ask whether the proposed contrasting
+case obeys it. Contrast the sorting positive with the sorting
+negative, real missing illumination and mixture volumes, and
+the asserted false lever and glaze outcomes. Test in two call
+batches of three unrelated subjects; no matched twins share a
+request and no expected labels are supplied. Predicted result:
+dismiss only the verified optional sorting finding; preserve
+all five genuine corrections. This is a staged mechanism
+diagnostic. It cannot retroactively change the first repeat
+or qualify the architecture without fresh repeat evidence.
