@@ -161,8 +161,10 @@ def checked_findings(text, packet, task, *, role_contract=False, presentation_qu
     return {"verified": True, "findings": findings}
 
 
-def check_witnesses(text, packet):
+def check_witnesses(text, packet, *, presentation=False):
     lines = text.strip().splitlines()
+    if presentation:
+        lines = [line.strip() for line in lines if line.strip()]
     locations = set()
     witnesses = []
     sources = {row["id"] for row in packet["retained_excerpts"]} | {"-"}
@@ -171,10 +173,15 @@ def check_witnesses(text, packet):
         if len(fields) != 5 or not all(fields) or fields[0] != "CHECK":
             raise ValueError("missing or malformed evidence check")
         _, location, source, basis, contrast = fields
-        if location not in packet["citation_map"] or location in locations or source not in sources:
+        declared = [part.strip() for part in source.split(";")] if presentation else [source]
+        if (location not in packet["citation_map"] or location in locations
+                or not set(declared) <= sources or ("-" in declared and len(declared) != 1)):
             raise ValueError("evidence check has an unknown source or invalid claim location")
         locations.add(location)
-        witnesses.append({"location": location, "source": source, "basis": basis, "contrast": contrast})
+        item = {"location": location, "source": source, "basis": basis, "contrast": contrast}
+        if len(declared) > 1:
+            item["sources"] = declared
+        witnesses.append(item)
     if len(witnesses) != 2:
         raise ValueError("both evidence checks must be present")
     return "\n".join(lines[2:]), witnesses

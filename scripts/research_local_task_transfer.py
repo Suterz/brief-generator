@@ -37,7 +37,7 @@ def final_text(directory, label):
     return (raw["choices"][0]["message"]["content"] or "").strip()
 
 
-def task_row(role, status, text, packet, *, anchored=False):
+def task_row(role, status, text, packet, *, anchored=False, presentation=False):
     result = {"verified": False, "status": status["status"], "findings": []}
     if not status["scorable"]:
         return result
@@ -45,7 +45,8 @@ def task_row(role, status, text, packet, *, anchored=False):
         targets = {}
         if anchored:
             text, targets = strip_targets(text, packet)
-        result.update(parse_task(text, packet, role, candidate=True, presentation_quotes=True),
+        result.update(parse_task(text, packet, role, candidate=True, presentation_quotes=True,
+                                 presentation=presentation),
                       exact_targets=targets)
     except (ValueError, KeyError) as error:
         result["protocol_error"] = str(error)

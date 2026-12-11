@@ -118,8 +118,8 @@ def build(reference, decision, compact, split, development, *, candidate=False, 
     return jobs, key, inventory
 
 
-def parse_task(text, packet, role, *, candidate=False, presentation_quotes=False):
-    verdict, checks = check_witnesses(text, packet)
+def parse_task(text, packet, role, *, candidate=False, presentation_quotes=False, presentation=False):
+    verdict, checks = check_witnesses(text, packet, presentation=presentation)
     if candidate and role == "recorded_facts":
         decision = relation_result(verdict, packet, presentation_quotes=presentation_quotes)
     else:

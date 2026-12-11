@@ -1,0 +1,83 @@
+# DeepSeek Q8 transfer of the frozen Astra task reference
+
+The exact frozen Astra messages ran on the previously verified
+DeepSeek Q8 stack (`deepseek-task-transfer-b3c91e4`). **20/20
+requests reported native reasoning and completed naturally.**
+The strict original parser yielded **1/12 verified-correct joined
+outcomes**, with eleven incompletes. A separate offline presentation
+normalization yields **10/12**, with one unsafe acceptance and one
+incomplete. The 1/12 does not become a first-pass 10/12.
+
+| Case | Expected | Astra frozen | Q8 after presentation normalization |
+|---|---|---|---|
+| 01 valid acoustics | Accept | Correct | Correct |
+| 01 flawed acoustics | Material repair | Correct, sufficient | Incorrect accept: free amplitudes still missed |
+| 28 valid projection | Accept | Correct | Correct |
+| 28 flawed projection | Citation repair | Correct, sufficient | Correct: both missing `d5-4-58` bindings |
+| Archive, unbound | Citation repair | Correct, sufficient | Incomplete: explanation role claims authority over a binding |
+| Gallery, unqualified | Material repair | Correct, sufficient | Correct; equal illumination suffices, otherwise compare the stated product |
+| Gallery, conditional | Accept | Correct | Correct |
+| Beads, conditional | Accept | Correct | Correct |
+| Watercolor, unqualified | Material repair | Correct, sufficient | Correct: compare each mass divided by its volume |
+| Beads, unknown totals | Material repair | Correct, sufficient | Correct: the percentages do not determine the counts |
+| Watercolor, conditional | Accept | Correct | Correct |
+| Archive, bound | Accept | Correct | Correct |
+
+The offline reparse discards only empty separator lines, verifies
+every member of a semicolon-separated CHECK source list against
+the existing retained source IDs, and still checks exact witnesses,
+locations and source authorization for actual findings. The raw
+input/output and strict original results are unchanged. No material
+wording, unauthorized source ID, repair or verdict was corrected
+by parsing. Offline normalized rows are archived separately.
+No auto-applied edits or adjudication.
+
+## Earliest remaining failures
+
+- **01 flawed:** the application trace noticed that the stated
+  frequencies did not fix the upper harmonics’ strength and that
+  sufficiently weak components could fail to be heard. It then
+  treated “harmonic-rich” as enough and emitted its required checks
+  for the pitch result and instrument transfer, leaving the actual
+  brightness result untested in its final evidence. The failure is
+  passing without a decisive scope check, not lack of headroom.
+- **Archive flawed:** binding correctly reports both exact
+  `s2` attachments and the factual role recognizes both as accurate
+  statements supported elsewhere. The explanation result labels
+  the same accurate sentence MATERIAL and names unbound `s2` as
+  authority. The existing assembler correctly refuses that
+  incompatible finding. Another role's correct citation does not
+  make the unauthorized material line valid.
+
+## Operational measurements
+
+One effective 24,576-token slot; minimum preflight extra context
+5,846 tokens beyond the 11,800 completion allowance. Measured
+reasoning 2,572–8,650, under the 10,000 native cap; no truncation.
+History: 14 calls, 17,115.03s (4h45m15s), 4.36–4.59 generated
+tokens/s. Compact: 6 calls, 8,485.48s (2h21m25s), 4.33–4.48
+tokens/s. Combined 7h06m41s of model calls, before load. Peak
+sampled process RSS 58.26 GiB, PSS 58.26 GiB, swap 0.10 GiB,
+device GPU usage 23,906 MiB. Previous Q8 holistic initial
+9/12 strict; the exact task transfer did not qualify either.
+
+## Bounded Q8-specific follow-up
+
+Hold unrelated tasks and runtime settings fixed. For the two
+acoustic application messages, require an exact per-result
+evidence record. A role cannot satisfy the audit by picking only
+pitch/transfer when brightness is the result that depends on an
+unstated determinant. Check that the valid amplitude assumption
+still passes and that the deficient one receives a sufficient
+conditional repair. No anomaly or case-specific answer appears
+in the new instruction.
+
+On the single compact explanation batch with the unauthorized
+binding observation, allow a typed DEFER_BINDING observation
+with exact witness. It cannot authorize a repair; the original
+verified binding role must identify the same location and source,
+or the result withholds. Compare all four cases in the original
+batch so true inference failures do not disappear and the scoped
+sorting positive still passes. These three calls are targeted
+mechanism tests, not a silent replacement of the frozen Astra
+reference. Do not open either holdout or start production work.
