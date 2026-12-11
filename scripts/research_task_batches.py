@@ -1,0 +1,103 @@
+"""Run the same responsibility on unrelated compact briefs in one stateless request."""
+import argparse
+from collections import defaultdict
+import json
+import os
+from pathlib import Path
+from random import Random
+
+from briefgen.contracts import read, save
+from scripts.research_decomposed_reviewer import check_witnesses, checked_findings
+from scripts.research_fixed_findings import decide
+from scripts.research_openai_baseline import reserve_and_run
+from scripts.research_openai_r1 import final_text
+from scripts.research_task_architecture import build
+
+
+ENVELOPE = (
+    "\n\nApply the assigned responsibility independently to each of the complete briefs below. "
+    "Each is an unrelated case with its own citation map. Never use one case's evidence or "
+    "interpretation for another. For each case give the same two CHECK lines and verdict lines. "
+    "Prefix each line with that case's ID and |. Do not combine or compare verdicts. "
+    "Judge scope only within each individual brief."
+)
+
+
+def batch(single, key, inventory):
+    by_subject = defaultdict(list)
+    for case, row in key.items():
+        by_subject[row["subject"]].append(case)
+    if len(by_subject) != 4 or any(len(pair) != 2 for pair in by_subject.values()):
+        raise ValueError("expected four distinct compact subjects")
+    roles, = {tuple(names) for names in inventory.values()}
+    pairs = [sorted(by_subject[subject]) for subject in sorted(by_subject)]
+    groups = list(zip(*pairs, strict=True))
+    rng = Random(341916)
+    jobs, assignment = {}, {}
+    for role in roles:
+        for number, group in enumerate(groups, 1):
+            cases = rng.sample(group, len(group))
+            label = f"{role}-batch-{number}"
+            selected = [single[f"{case}.{role}"] for case in cases]
+            instruction, = {payload["input"][0]["content"] for payload in selected}
+            content = [{"role": "system", "content": instruction + ENVELOPE}]
+            for case, payload in zip(cases, selected, strict=True):
+                content.extend([{"role": "user", "content": f"Case ID: {case}"}, payload["input"][1]])
+            jobs[label] = {**selected[0], "input": content}
+            assignment[label] = {"cases": cases, "role": role}
+    return jobs, assignment
+
+
+def collect(out, assignment, single):
+    captures = read(out / "summary.json")["captures"]
+    counts = read(out / "reservation.json")["counted"]
+    cases, diagnostics = defaultdict(dict), {}
+    for label, group in assignment.items():
+        role = group["role"]
+        capture = captures[label]
+        diagnostics[label] = {"verified_reasoning": capture["scorable"], "protocol_verified": False,
+                              "status": capture["status"]}
+        for case in group["cases"]:
+            cases[case][role] = {"verified": False, "findings": [], "status": capture["status"], "batch": label}
+        if not capture["scorable"] or capture["usage"]["input_tokens"] != counts[label]:
+            continue
+        scoped = {case: [] for case in group["cases"]}
+        try:
+            for line in final_text(read(out / f"{label}.response.json")).strip().splitlines():
+                case, text = line.split("|", 1)
+                scoped[case].append(text)
+            parsed = {}
+            for case, lines in scoped.items():
+                packet = json.loads(single[f"{case}.{role}"]["input"][1]["content"])
+                verdict, checks = check_witnesses("\n".join(lines), packet)
+                parsed[case] = {**checked_findings(verdict, packet, role, role_contract=True),
+                                "evidence_checks": checks}
+        except (ValueError, KeyError) as error:
+            diagnostics[label]["protocol_error"] = str(error)
+        else:
+            for case in group["cases"]:
+                cases[case][role].update(parsed[case])
+            diagnostics[label]["protocol_verified"] = True
+    save(out / "batch-results.json", diagnostics)
+    save(out / "task-results.json", {case: {"tasks": tasks, "disposition": decide(tasks.values())}
+                                     for case, tasks in cases.items()})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("compact", "out", "ledger"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    args = parser.parse_args()
+    os.umask(0o077)
+    single, key, inventory = build(None, None, args.compact, "compact", None)
+    jobs, assignment = batch(single, key, inventory)
+    args.out.mkdir(parents=True, exist_ok=False)
+    save(args.out / "requests.json", jobs)
+    save(args.out / "grading-key.json", key)
+    save(args.out / "assignment.json", assignment)
+    reserve_and_run(args.ledger, args.out, jobs)
+    collect(args.out, assignment, single)
+
+
+if __name__ == "__main__":
+    main()

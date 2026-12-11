@@ -530,3 +530,28 @@ cannot be attributed per obligation. This is an explicit one-shot
 diagnostic of execution, not another first-pass score or a
 transfer-ready architecture. Do not run downstream action typing
 on an incomplete joined result.
+
+`astra-paired-closure-ba9c93a`: both calls completed, but only the
+four-obligation call had reported native reasoning and a valid
+protocol. It recovered all three ceramic-positive tasks and the
+railway-negative binding task. The latter now exposes the independently
+reproduced action-type conflict rather than a missing result (send
+it to typed adjudication). The two-obligation call gave correct
+text but reported zero reasoning. First pass 4/8 strict is
+unchanged; after explicit closure, 5/8 strict, one conflict
+withhold and two incompletes. Estimated $0.117648; campaign
+**$8.777394 estimated** and **$27.081160 bound**.
+
+The difference motivates a controlled test, not a rule that two or
+four tasks cause a particular internal decision. Use the identical
+four-role instructions and compact packets with two invocation
+layouts: one brief per role-call, versus four distinct compact
+subjects per role-call (one variant per subject). The only
+model-facing change is the wrapper for isolated case labels and
+independent results. Measure native verification at the request
+level and all per-brief checks, proper separation of citations, and
+repair sufficiency before applying any verified typed adjudication.
+This is a workload test to avoid conditional retries and may
+permit a simpler deterministic execution on compact cases. Large
+historical briefs stay separate; do not assume packing four would
+fit a local context slot. No new transport or model is involved.
