@@ -220,3 +220,23 @@ defect hint. It cannot replace a verified result, rescue a semantic
 miss, or retry a transport-ambiguous request. Retain the first pass
 and score recovery individually. Test this on those three compact
 calls before committing to a wider validation of this architecture.
+
+`astra-witness-fallback-a9276d2`: two of the three calls recovered
+verified reasoning. Seven compact briefs now have correct verified
+outcomes and one valid archive brief remains incomplete because its
+factual call again reports zero reasoning. Both attempts remain
+preserved; no second fallback. $0.083012 measured generation,
+**$3.703530 cumulative estimated**, $11.923360 conservative bound.
+
+The next responsibility comparison combines factual accuracy and
+binding in one source-grounded task. The same retained record can
+show both that a fact is accurate and that its exact location is
+bound; requiring two independent short calls for that single
+evidentiary decision was the observed failure point. Reuse all
+eight unchanged verified premise results and regenerate only the
+joint source task on each full brief. Prediction: the joint task
+will reason over the evidence instead of skipping a trivial
+factual decision, without turning accurate under-citation into
+material rewriting. This tries a smaller architecture rather than
+automatically increasing task count. Grade all eight and extend
+only if verified and independently correct.
