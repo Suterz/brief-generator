@@ -92,3 +92,21 @@ For a lower-resource alternate, Qwen3.8-27B publisher revision
 The choice between them is review quality versus offload overhead,
 to be measured at identical prompts and fixed context/reasoning
 settings if a download is authorized.
+
+## Authorized high-precision experiment
+
+The pinned Unsloth Q4 and Q8 packages list 500.71 and 508.38 GB,
+respectively. Both use the same 202.76 GB MXFP8 lookup in shard 8 of 9
+(the LFS SHA-256 is identical). Bounded header reads identified
+native MXFP4 routed tensors in both sampled expert shards and
+BF16 in the Q8 dense shard (Q8_0 in the corresponding Q4 shard),
+with six routed experts active. `Q8_K_XL` is the build name; it
+does not mean its routed experts are stored at eight bits.
+The installed tandem build identifies MXFP4, BF16, Q8_0 and IQ4_NL
+but did not recognize the publisher's type-43 lookup in the
+library probe. The selected first download is therefore the
+**305.62 GB Q8 backbone**, retaining the local IQ4_NL lookup in
+a separately stamped copy. The Q8 backbone is only ~7.67 GB
+larger than Q4. Hold the prompt/template, lookup and trained
+routing fixed where the loader permits, and verify before scoring.
+No live support or inference quality is claimed from metadata.
