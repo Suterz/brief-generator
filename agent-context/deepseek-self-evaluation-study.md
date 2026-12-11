@@ -123,3 +123,33 @@ The valid case should still pass. Report proof quality and sufficiency
 of proposed edits, preserve all completions and any limits, and treat
 both historical pairs as challenge diagnostics distinct from the
 fresh development result and from qualification.
+
+### Result: `premise-history-ba6e6f7`
+
+All six new captures completed with verified native reasoning. The
+original prompt scored 1/2 on the corrugation pair; it left the valid
+brief alone and accepted the flawed one. With the frozen premise
+witness, both valid cases passed and both defective cases were accepted
+(2/4). There were no material corrections, false rejections or
+withholds. The original acoustic false acceptance is reused as the
+matched comparison, not counted as a new call.
+
+- **Acoustics:** the witness explicitly named the correct amplitude
+  condition on the valid case. On the flawed case it listed a shared
+  frequency, listed the extra frequencies and loudness, then falsely
+  asserted that these fix brightness. The required witness is not
+  independently checked by merely appearing in the final response.
+- **Corrugation:** both instructions treated support for the general
+  stiffness relationship as support for the brief's flawed separate
+  stress comparison. The added witness answered the stiffness
+  question without confronting the distance from the neutral axis
+  in the asserted stress conclusion.
+
+The two original corrugation calls took 862.84s; the four witness calls
+took 1,859.92s. Reasoning counts were 2,405–7,412 (original) and
+2,228–9,747 (witness). All ended below the 10K cap with matching
+preflight token counts. The longest witness was near the cap but
+terminated naturally; caps cannot explain both misses. The compact
+8/8 tie did not show that the intervention solved the hard cases.
+Retire this single-call amendment as an accuracy fix and keep the
+original instructions frozen for the priority Q8 comparison.
