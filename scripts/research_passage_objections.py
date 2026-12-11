@@ -33,7 +33,7 @@ ACTION_TYPES = (
 )
 
 
-def prepare(prior, typed_actions=False, packet_source=None, factual_only=False):
+def prepare(prior, typed_actions=False, packet_source=None, factual_only=False, recorded_overlap=False):
     policy, separator, _ = INSTRUCTION.partition("\n\nStart the final answer")
     if not separator:
         raise ValueError("the holistic verdict-format boundary changed")
@@ -47,10 +47,14 @@ def prepare(prior, typed_actions=False, packet_source=None, factual_only=False):
         group = {name: task for name, task in row["tasks"].items() if task["verified"]}
         confirmed = {finding["location"] for owner, task in group.items() if owner != "recorded_facts"
                      for finding in task["findings"] if finding["kind"] == "material_correction"}
+        factual_locations = {finding["location"] for finding in group.get("recorded_facts", {}).get("findings", [])
+                             if finding["kind"] == "material_correction"}
         candidates = [(owner, offset, finding) for owner, task in group.items()
                       for offset, finding in enumerate(task["findings"])
                       if finding["kind"] == "material_correction" and (
-                          not factual_only or (owner == "recorded_facts" and finding["location"] not in confirmed)
+                          (not factual_only and not recorded_overlap)
+                          or (factual_only and owner == "recorded_facts" and finding["location"] not in confirmed)
+                          or (recorded_overlap and finding["location"] in factual_locations)
                       )]
         if not candidates or row["disposition"] == "incomplete":
             continue
@@ -134,11 +138,15 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--typed-actions", action="store_true")
     parser.add_argument("--packet-source", type=Path)
-    parser.add_argument("--factual-only", action="store_true",
-                        help="verify material items unique to the recorded-facts role")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--factual-only", action="store_true",
+                           help="verify material items unique to the recorded-facts role")
+    selection.add_argument("--recorded-overlap", action="store_true",
+                           help="verify all material items at a location with a factual objection")
     args = parser.parse_args()
     os.umask(0o077)
-    jobs, inventory, results = prepare(args.prior, args.typed_actions, args.packet_source, args.factual_only)
+    jobs, inventory, results = prepare(args.prior, args.typed_actions, args.packet_source, args.factual_only,
+                                       args.recorded_overlap)
     if not jobs:
         print("No verified material objections to adjudicate.")
         return
@@ -146,8 +154,10 @@ def main():
     save(args.out / "requests.json", jobs)
     save(args.out / "grading-key.json", read(args.prior / "grading-key.json"))
     save(args.out / "candidates.json", inventory)
+    selector = ("unique factual material" if args.factual_only else
+                "locations with a factual objection" if args.recorded_overlap else "all material")
     save(args.out / "source.json", {"prior": str(args.prior), "packet_source": str(args.packet_source or args.prior),
-                                  "selector": "unique factual material" if args.factual_only else "all material"})
+                                  "selector": selector})
     reserve_and_run(args.ledger, args.out, jobs)
     collect(args.out, inventory, results, typed_actions=args.typed_actions)
 

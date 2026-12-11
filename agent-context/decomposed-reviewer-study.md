@@ -723,3 +723,51 @@ Neither had been tested in the composed candidate.
 This supplements synthetic transfer and tests a distinct
 missing determinant at production-like length. Keep the
 exact whole-brief policy and role additions fixed.
+
+`astra-selective-context-e430dc3/isolated`: both calls verified and
+cleared their isolated projection objections, yielding **4/4 strict**
+on 01/28, including the untouched application correction and both
+verified binding edits. This confirms the specific context mechanism
+on the original historical diagnostic, not independent qualification.
+
+`transfer`: 15/15 API completions, 14/15 verified role results.
+**2/4 strict against the frozen key**. Astra passed valid 02 and
+fixed flawed 02's actual stress inference (peak stress depends on
+outermost distance as well as second moment of area). Topic 15
+received both a source-binding finding and an overlapping material
+objection about whether both chambers necessarily table amendments.
+The latter is an optional clarification in this packet: f3 says
+either chamber or both may amend, the final explanation correctly
+describes agreement, and the source uses a similar explanatory
+shorthand with “or insisting on its own position.” Concurrence
+between two roles on the same literal reading is not independent
+support for blocking.
+
+The topic 15 binding finding independently identifies a real v2
+benchmark issue: the earlier f2 repair added `d2-1-1`, whose final
+sentence ends at “the standing committees that had considered
+the.” `d2-1-2` supplies “bill initially.” and remains unbound for
+`steps/1[1]`. Grade the original unchanged under its frozen label,
+and report the independently verified citation gap separately.
+No silent relabel or alteration of v2 was made.
+
+The topic 19 application produced correct conditional text on
+immediate, king-safe capture and expiry, but reported no native
+reasoning. It is incomplete, not a semantic failure. Its
+recorded-facts objection about “may capture” concerns the
+redundant source caveat: the brief already cites the exact
+permission and teaches an available option, so the edit would
+not change the lesson.
+
+Estimated generation $0.125858 and $1.442520, cumulative
+**$14.319191 estimated**, **$43.479760 conservative bound**.
+Use one new application-evidence contrast for the exact
+zero-reasoning obligation in 19 (no prior reply or grade). Then
+run typed adjudication on verified material objections involving
+the factual role, including independently emitted explanations
+at the same location. This tests the **wrong skip condition**:
+two role outputs can repeat a scope error, whereas isolated
+application findings do not need another gate. Compare nested
+selector results with both prior versions. Preserve 15's verified
+citation repair and the frozen benchmark discrepancy separately;
+never suppress a genuine error just to recover a score.
