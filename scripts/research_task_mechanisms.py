@@ -79,9 +79,30 @@ def closure(prior):
     return jobs, key, missing
 
 
+def holistic(prior):
+    archived = read(prior / "requests.json")
+    key = read(prior / "grading-key.json")
+    if len(key) != 8:
+        raise ValueError("holistic comparator requires the eight frozen compact briefs")
+    jobs = {case: payload_for([{"role": "system", "content": INSTRUCTION},
+                              archived[f"{case}.facts"]["input"][1]], 6144) for case in key}
+    return jobs, key, {}
+
+
 def evaluate(prior, out, mode, jobs, roles):
     captures = read(out / "summary.json")["captures"]
     counts = read(out / "reservation.json")["counted"]
+    if mode == "holistic":
+        results = {}
+        for case, capture in captures.items():
+            raw_file = out / f"{case}.response.json"
+            results[case] = {
+                "verified": capture["scorable"] and capture["usage"]["input_tokens"] == counts[case],
+                "status": capture["status"],
+                "final": final_text(read(raw_file)) if raw_file.is_file() else "",
+            }
+        save(out / "task-results.json", results)
+        return
     results = read(prior / "task-results.json")
     for label, request in jobs.items():
         capture = captures[label]
@@ -119,10 +140,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("prior", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--mode", choices=("framing", "closure"), required=True)
+    parser.add_argument("--mode", choices=("framing", "closure", "holistic"), required=True)
     args = parser.parse_args()
     os.umask(0o077)
-    jobs, key, roles = (framing if args.mode == "framing" else closure)(args.prior)
+    jobs, key, roles = {"framing": framing, "closure": closure, "holistic": holistic}[args.mode](args.prior)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", jobs)
     save(args.out / "grading-key.json", key)

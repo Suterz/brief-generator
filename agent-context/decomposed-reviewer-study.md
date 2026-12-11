@@ -389,3 +389,35 @@ unneeded completion budget. Next establish that the join preserves
 actionable corrections and protects genuinely unresolved claims.
 Do not resume passage or local experiments before this task-based
 architecture has clear independent evidence and fresh transfer.
+
+### Mechanism results and next tests
+
+`astra-task-mechanisms-bde63a7`: holistic-first recovered a clean
+corrective finding on the flawed acoustics brief, but the valid
+one still drew the unnecessary detector warning. Both were verified.
+The ordering clause alone does not explain the successful holistic
+response or fix the scoped false positive. The explicit
+operating-scope clause is the better intervention on this pair;
+it distinguishes a valid measuring convention from genuinely
+uncontrolled inputs.
+
+Pooling unverified roles recovered one more factual check on
+watercolor in this comparison. The two-role archive closure returned
+correct text but reported zero reasoning, just as the smaller
+archive task and combined-source variants did. That rejects a
+reliable "just bundle the clear checks" fix on the observed case.
+Do not recursively retry. These two diagnostics added $0.287446
+estimated generation; cumulative $6.005122 and $18.860960 bound.
+
+Send the same eight full compact user messages under the original
+holistic Astra instruction, at the same high effort, 6,144 output
+allowance and no response-affecting tools. Compare per-input
+reasoning verification (including the archive cases) and strict
+end-to-end semantics against the earlier witnessed task contract.
+This tests whether the zero-reasoning issue also exists when the
+same inputs are reviewed holistically rather than assuming it is
+exclusive to the architecture. Separately, run the frozen four-role
+sequence on the historical pairs. Inspect which role finds each
+required repair or emits a duplicate, and whether the checked
+application scope retained the source-supported operating
+convention. No Q8 or passage submission follows from these results.
