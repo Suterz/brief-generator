@@ -134,7 +134,7 @@ def pinned_identity(weights):
 
 @contextmanager
 def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_effort=None,
-            deepseek_runtime="tandem"):
+            deepseek_runtime="tandem", qwen38_gpu_layers=38):
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     started = time.monotonic()
     runtime = root / STOCK
@@ -151,7 +151,7 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
         if (directory / "verified.sha256").read_text().strip() != expected or sha(weights) != expected:
             raise ValueError("Qwen3.8 Q8 does not match its pinned download receipt")
         weight_identity = {"revision": "04022f64f79dd60cc01a1916a0021683f6bf5a06", "weights_sha256": expected}
-        setting = ["-ngl", "38", "--reasoning", "on", "--reasoning-format", "deepseek"]
+        setting = ["-ngl", str(qwen38_gpu_layers), "--reasoning", "on", "--reasoning-format", "deepseek"]
     elif model == "deepseek-q8":
         directory = root / "models/deepseek-q8-dfcee0e"
         pin = read(directory / "assembly.json")

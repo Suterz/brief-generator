@@ -207,3 +207,30 @@ load and performance uncertain. [Local reference plan](local-reference-plan.md)
 records the observed metadata and hardware constraints. Higher-precision
 inference remains untested. No model weights were downloaded, and there
 were no production or hardware changes.
+
+## Qwen3.8 Q8 serving diagnosis
+
+`qwen38-q8-0442038` failed to load the verified ggml-org Q8 weights
+with `b11870` (`blk.0.ssm_beta.weight` missing). The verified
+`b13146` CUDA 12.8 release loaded the same artifact and confirmed one
+24,576-token slot. `qwen38-q8-85d825a` reserved all 16,384 output
+tokens, with at least 957 tokens extra context. Two stopped responses
+had measurable reasoning but malformed, repetitive final text; they
+pass capture checks but had no interpretable disposition. A third
+stopped at one output token with no final or reasoning. The fourth
+was canceled at the 1,200-second client limit. **Zero usable verdicts**;
+no valid rejection or defect-detection score can be inferred. One
+could extend the timeout, but that does not explain the malformed
+short completions.
+
+Use the same verified model, server, prompts and sampling on
+short and multi-thousand-token arithmetic controls, comparing
+38-layer GPU offload with CPU only. A coherent CPU answer but
+malformed mixed answer would implicate the mixed backend path and
+motivate an isolation test before another reviewer run. If both are
+coherent on both lengths, investigate the exact review packet or
+sampling. If both fail, a common weight/conversion/runtime issue
+remains plausible. A [community quantization study](https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/discussions/135)
+reports some long-reasoning regressions across engines with lower
+precision, but results are mixed and do not diagnose these Q8
+malformed outputs. Keep these controls out of semantic scores.
