@@ -323,3 +323,69 @@ larger checkpoint, DeepSeek's published API offers `deepseek-v4-pro`
 (V4-Pro-0813, native thinking, peak $1.32/$3.96 per million uncached
 input/output tokens). No credential, access, inference, data
 submission, or expenditure for that provider has been assumed.
+
+`astra-passage-objections-9b99fcc`: 3/3 verified checks correctly
+dismissed both optional depth objections and kept the amplitude
+correction. Joined **4/4 historical strict** after the adapted
+checks. This is a diagnostic on reused historical controls; the
+passage architecture has not transferred or qualified. Estimated
+generation $0.223002; campaign cumulative $5.717676 estimated and
+$18.020800 conservatively bound. Pause passage testing per the
+latest direction.
+
+## Task-based investigation resumed: four responsibilities
+
+The next architecture separates recorded facts/observations,
+general explanatory reasoning, worked applications, and evidence
+bindings. This changes the part that previously spent a general
+premise review on both the teaching explanation and the synthetic
+prediction; it keeps the selected original educational policy,
+evidence and full user packet. A worked application task is omitted
+only when both example and transfer are absent. General explanations
+still cover substantive inferences in compact conclusions. Validate
+two claim/evidence checks and the owned finding formats; an
+application finding outside its designated fields, or vice versa,
+cannot silently pass.
+
+Begin with historical 01/28. The prediction is that going from a
+single premises responsibility to a distinct application review
+preserves valid contextual approximations and still verifies the
+actual specific outcomes. In case of zero reasoning, test a pooled
+closure call that fills independent unresolved responsibilities
+with full context rather than increasing blind retries. Use a
+separate materiality adjudication only if observed errors justify
+it; preserve first-pass results and all real required fixes.
+Revalidate on fresh development before DeepSeek Q8. The $50 tranche
+continues to track cumulative API costs; it is no longer a final
+research stopping rule. Document an increase only when further
+meaningful tests need it. No holdout or larger-model work follows
+automatically.
+
+## Immediate priority: isolate failure mechanisms
+
+Hold the four-role launch until the following diagnostics determine
+which controls belong in it. The four-role implementation is staged
+offline; no requests have been sent for it. The relevant differences
+are visible in the receipts, despite identical historical user packets:
+
+| Failure layer | Direct observation | Testable competing explanations |
+|---|---|---|
+| Task framing | Holistic Astra cleared the acoustic positive. The premise task demanded an arbitrary-detector qualification on both twins, including exact repeats; its scoped-operating-convention ablation removed that objection and retained the amplitude defect. | Scope-limited instructions encourage finding any locally defensible objection, or they obscure the actual educational operating convention. A holistic-first decision followed by filtering to the same role tests the former without making a special exception for detectors. |
+| Role overlap and aggregation | In watercolor the verified premise task gave a sufficient correction while the binding task withheld on the unreported volume. The correct formula and original source were already attached. In museum timing the source supports the separate measured group, so the wrong cohort is an actionable factual contradiction, not missing original evidence. | The join's fail-closed rule may be appropriate for a real unresolved source, but the role conflates inference/attribution with unavailable evidence. Do not remove WITHHOLD globally; record whether its own cited gap actually prevents adjudication or is covered by a verified actionable finding. |
+| Native completion | Eight role-contract compact calls and eleven fresh calls reported zero reasoning. Their justified text was often right. Requiring two evidence checks reduced this to three on the compact run. One direct factual archive task still failed one bounded follow-up. | Short independent jobs can skip native deliberation; separately awaiting every role compounds this. Higher output caps are not indicated: the responses stopped normally far below the existing limits. A combined completion call for only unverified obligations tests whether integrating role comparison restores reasoning while preserving their distinct outcomes. |
+
+Run four new high-effort calls only: two original acoustics premise
+requests with the holistic-first ordering clause, compared against the
+already saved exact repeats; and two compact verification-closure
+requests for roles with completed, exactly matched input but zero
+reasoning. The second comparison uses the unchanged prior role
+contracts, excludes prior answers/labels, and leaves verified outputs
+untouched. Count each as diagnosis or explicit second-stage recovery,
+not a new first pass. If the framing effect reproduces, test it on
+fresh controls specifically designed to separate acceptable
+simplification from a genuine missing premise. If the closure call
+still produces zero, do not bypass verified execution or escalate an
+unneeded completion budget. Next establish that the join preserves
+actionable corrections and protects genuinely unresolved claims.
+Do not resume passage or local experiments before this task-based
+architecture has clear independent evidence and fresh transfer.
