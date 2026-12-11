@@ -240,3 +240,37 @@ factual decision, without turning accurate under-citation into
 material rewriting. This tries a smaller architecture rather than
 automatically increasing task count. Grade all eight and extend
 only if verified and independently correct.
+
+`astra-joined-sources-b8d522b`: six of eight new joint-source tasks
+verified, giving **6/8 strict** with reused verified premise results.
+The two archive variants again reported zero reasoning, despite
+the correct retained binding repair and correct acceptance in their
+final text. Estimated generation $0.211332, cumulative estimated
+**$3.914862** and conservatively bound **$12.506080**. Task-based
+research has no verified reference to transfer. Further optional
+splits would increase required short-call count, with no observed
+distinct responsibility left uncovered that justifies doing so now.
+
+## Phase 2: linked-passage review
+
+Change the boundary from responsibility to content. Every model
+call applies the same factual, premise and attribution policy to a
+group of substantive claim locations, using the complete original
+packet. Start with four possible groups: foundations and terms;
+explanatory steps and visible relationships; examples and transfer;
+and conclusions. In a compact packet without an example, combine
+foundation/step claims in one record group and keep conclusions as
+another group. This is a fixed structural rule, not model routing.
+Verify that every mapped location is covered once; blank sections
+do not cause extra calls. Terms and derivations, when present,
+carry additional derived stable IDs backed by their existing fact
+and operand references, without changing the original user message.
+
+Check qualifications, support and contradictions in other groups
+but require any finding to anchor at a designated claim. The
+historical projection repair must surface both affected bindings
+from their separate owners. On the acoustics case, the application
+role must verify the specific brightness expectation with all
+context, and avoid the unfounded detector failure objection. One
+scope/tier issue in an otherwise valid group is insufficient to
+pass. Begin with both historical pairs on Astra high.
