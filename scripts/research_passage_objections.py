@@ -33,7 +33,7 @@ ACTION_TYPES = (
 )
 
 
-def prepare(prior, typed_actions=False, packet_source=None):
+def prepare(prior, typed_actions=False, packet_source=None, factual_only=False):
     policy, separator, _ = INSTRUCTION.partition("\n\nStart the final answer")
     if not separator:
         raise ValueError("the holistic verdict-format boundary changed")
@@ -45,8 +45,13 @@ def prepare(prior, typed_actions=False, packet_source=None):
     jobs, inventory = {}, {}
     for case, row in results.items():
         group = {name: task for name, task in row["tasks"].items() if task["verified"]}
+        confirmed = {finding["location"] for owner, task in group.items() if owner != "recorded_facts"
+                     for finding in task["findings"] if finding["kind"] == "material_correction"}
         candidates = [(owner, offset, finding) for owner, task in group.items()
-                      for offset, finding in enumerate(task["findings"]) if finding["kind"] == "material_correction"]
+                      for offset, finding in enumerate(task["findings"])
+                      if finding["kind"] == "material_correction" and (
+                          not factual_only or (owner == "recorded_facts" and finding["location"] not in confirmed)
+                      )]
         if not candidates or row["disposition"] == "incomplete":
             continue
         labels = {f"candidate-{n}": item for n, item in enumerate(candidates, 1)}
@@ -129,9 +134,11 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--typed-actions", action="store_true")
     parser.add_argument("--packet-source", type=Path)
+    parser.add_argument("--factual-only", action="store_true",
+                        help="verify material items unique to the recorded-facts role")
     args = parser.parse_args()
     os.umask(0o077)
-    jobs, inventory, results = prepare(args.prior, args.typed_actions, args.packet_source)
+    jobs, inventory, results = prepare(args.prior, args.typed_actions, args.packet_source, args.factual_only)
     if not jobs:
         print("No verified material objections to adjudicate.")
         return
@@ -139,7 +146,8 @@ def main():
     save(args.out / "requests.json", jobs)
     save(args.out / "grading-key.json", read(args.prior / "grading-key.json"))
     save(args.out / "candidates.json", inventory)
-    save(args.out / "source.json", {"prior": str(args.prior), "packet_source": str(args.packet_source or args.prior)})
+    save(args.out / "source.json", {"prior": str(args.prior), "packet_source": str(args.packet_source or args.prior),
+                                  "selector": "unique factual material" if args.factual_only else "all material"})
     reserve_and_run(args.ledger, args.out, jobs)
     collect(args.out, inventory, results, typed_actions=args.typed_actions)
 

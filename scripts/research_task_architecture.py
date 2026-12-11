@@ -9,7 +9,7 @@ from scripts.research_decomposed_reviewer import (
     CITATION_LINE, MATERIAL_LINE, OPERATING_SCOPE, ROLE_SCOPES, check_witnesses, checked_findings, panel,
 )
 from scripts.research_fixed_findings import decide
-from scripts.research_holistic import messages_for
+from scripts.research_holistic import frozen_cases, messages_for
 from scripts.research_openai_baseline import INSTRUCTION, reserve_and_run
 from scripts.research_openai_r1 import final_text, payload_for
 from scripts.research_task_fact_relations import RELATIONS, relation_result
@@ -84,12 +84,17 @@ def instruction(task, candidate=False):
     )
 
 
-def build(reference, decision, compact, split, development, *, candidate=False):
+def build(reference, decision, compact, split, development, *, candidate=False, root=None, manifest=None):
     if split in {"transfer", "validation"}:
         packets, key = (read(development / f"{name}.json") for name in ("packets", "key"))
         expected = TRANSFER_HASHES if split == "transfer" else VALIDATION_HASHES
         if (digest(packets), digest(key)) != expected or set(packets) != set(key):
             raise ValueError("fresh transfer packet or grading commitment changed")
+        bases = {case: messages_for(packet, INSTRUCTION)[1] for case, packet in packets.items()}
+    elif split == "historical-transfer":
+        packets, key = frozen_cases(root, read(manifest), "02,15,19")
+        if len(packets) != 4:
+            raise ValueError("expected the corrugation pair and the two versioned positive controls")
         bases = {case: messages_for(packet, INSTRUCTION)[1] for case, packet in packets.items()}
     else:
         templates, key = panel(reference, decision, compact, split, development)
@@ -163,15 +168,20 @@ def main():
     for name in ("reference", "decision", "compact", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--development", type=Path)
+    parser.add_argument("--root", type=Path)
+    parser.add_argument("--manifest", type=Path)
     parser.add_argument("--candidate", action="store_true")
-    parser.add_argument("--split", choices=("historical", "compact", "development", "transfer", "validation"),
+    parser.add_argument("--split", choices=("historical", "historical-transfer", "compact", "development",
+                                           "transfer", "validation"),
                         required=True)
     args = parser.parse_args()
     if args.split in {"development", "transfer", "validation"} and args.development is None:
         parser.error("--development is required for a development or transfer split")
+    if args.split == "historical-transfer" and (not args.candidate or not args.root or not args.manifest):
+        parser.error("historical transfer requires --candidate, --root and --manifest")
     os.umask(0o077)
     jobs, key, inventory = build(args.reference, args.decision, args.compact, args.split, args.development,
-                                 candidate=args.candidate)
+                                 candidate=args.candidate, root=args.root, manifest=args.manifest)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", jobs)
     save(args.out / "grading-key.json", key)

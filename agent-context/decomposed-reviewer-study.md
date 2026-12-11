@@ -683,3 +683,43 @@ unchanged candidate on the four full historical cases as
 separate requests under the same Astra high reasoning and
 output budget. Inspect both verdicts and repair sufficiency before
 declaring a reference or moving to Q8. No sealed cases are used.
+
+`astra-candidate-validation-3a71f89/fresh`: **8/8** on the new,
+pre-keyed compact cases, all eight calls and 28 responsibilities
+verified. The three true errors got sufficient replacements,
+including the wrong bookbinding cohort; the accession-year
+repair named both original bindings. Two roles independently
+proposed equivalent wording changes for the bookbinding
+location; the experiment grades their adequacy, not whether
+multiple patches would safely apply. Only one edit should be
+planned for a location in a workflow.
+
+`history`: 14/14 calls verified and **2/4 strict** on the original
+long briefs. Both projections again got an extra factual-role
+objection to “cannot show spatial depth”; the other roles did
+not share that finding. The acoustic application and both
+projection binding locations were correct. The exact quote confirms
+the existence of graphic cues, but does not contradict the narrower
+educational claim about directly projected distance. The source
+relation schema fixed action typing, not this semantic scope error.
+
+Estimated generation $0.794542 fresh and $0.885808 history;
+cumulative **$12.750813 estimated** and **$38.565440 bound**.
+Evaluate a narrower adjudicator trigger: only a verified factual
+material objection with no independently reported material
+finding at the same location. The two projection observations
+are the target; the sound acoustic application requires no extra
+approval. This deterministic trigger reduces execution risks from
+redundantly adjudicating a scope already handled by the assigned
+role. Report a failure if it suppresses a true factual error;
+a repeated location alone is not proof that two replacements
+are equivalent.
+
+Freeze a separate real-length transfer panel in parallel:
+historical topic 02's valid/flawed corrugation pair, and both
+versioned valid repairs 15 and 19. The latter are positive
+evidence-binding controls, not tuning or new content repairs.
+Neither had been tested in the composed candidate.
+This supplements synthetic transfer and tests a distinct
+missing determinant at production-like length. Keep the
+exact whole-brief policy and role additions fixed.
