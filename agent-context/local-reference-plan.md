@@ -110,3 +110,17 @@ a separately stamped copy. The Q8 backbone is only ~7.67 GB
 larger than Q4. Hold the prompt/template, lookup and trained
 routing fixed where the loader permits, and verify before scoring.
 No live support or inference quality is claimed from metadata.
+
+The Unsloth Qwen3.8 Q8 download matched the published length
+but failed the LFS SHA-256 (`5b51e2b0…` observed versus
+`a680f44a…` expected). Three byte-range spot checks matched the
+repository response; this does not establish the rest of the file,
+so it was quarantined without inference. The independently pinned
+`ggml-org/Qwen3.8-27B-GGUF` Q8 at revision
+`04022f64f79dd60cc01a1916a0021683f6bf5a06` (**28.60 GB**)
+verified against its published SHA-256 (`33adc123…`).
+The installed `b11870` loader failed before inference on a
+missing `blk.0.ssm_beta.weight` tensor. The retry uses a separate
+verified `b13146` CUDA 12.8 release, keeping the verified model
+artifact and matched study messages unchanged. Both startup paths
+have independent receipts.
