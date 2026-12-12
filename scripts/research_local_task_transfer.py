@@ -37,7 +37,7 @@ def final_text(directory, label):
     return (raw["choices"][0]["message"]["content"] or "").strip()
 
 
-def task_row(role, status, text, packet, *, anchored=False, presentation=False):
+def task_row(role, status, text, packet, *, anchored=False, presentation=False, retain_overlaps=False):
     result = {"verified": False, "status": status["status"], "findings": []}
     if not status["scorable"]:
         return result
@@ -46,14 +46,14 @@ def task_row(role, status, text, packet, *, anchored=False, presentation=False):
         if anchored:
             text, targets = strip_targets(text, packet)
         result.update(parse_task(text, packet, role, candidate=True, presentation_quotes=True,
-                                 presentation=presentation),
+                                  presentation=presentation, retain_overlaps=retain_overlaps),
                       exact_targets=targets)
     except (ValueError, KeyError) as error:
         result["protocol_error"] = str(error)
     return result
 
 
-def historical(call, out, requests, key, assignment):
+def historical(call, out, requests, key, assignment, *, adapter=None, parser=None, allow_closure=True):
     out.mkdir()
     call.out = out
     save(out / "requests.json", requests)
@@ -65,11 +65,15 @@ def historical(call, out, requests, key, assignment):
             label = f"{case}.{role}"
             messages = requests[label]["input"]
             packet = json.loads(messages[1]["content"])
-            status = receipt(call, label, messages)
+            status = receipt(call, label, adapter(role, messages) if adapter else messages)
             statuses[label] = status
             text = final_text(out, label) if status["scorable"] else ""
-            tasks[case][role] = task_row(role, status, text, packet)
+            tasks[case][role] = (parser(role, status, text, packet) if parser else
+                                 task_row(role, status, text, packet))
     save(out / "task-results.json", {case: joined(rows) for case, rows in tasks.items()})
+    if not allow_closure:
+        adjudicate(call, out, out, out)
+        return
     recover = out / "application-closure"
     recover.mkdir()
     call.out = recover

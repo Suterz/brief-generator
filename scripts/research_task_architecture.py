@@ -118,18 +118,26 @@ def build(reference, decision, compact, split, development, *, candidate=False, 
     return jobs, key, inventory
 
 
-def parse_task(text, packet, role, *, candidate=False, presentation_quotes=False, presentation=False):
+def parse_task(text, packet, role, *, candidate=False, presentation_quotes=False, presentation=False,
+               retain_overlaps=False):
     verdict, checks = check_witnesses(text, packet, presentation=presentation)
     if candidate and role == "recorded_facts":
         decision = relation_result(verdict, packet, presentation_quotes=presentation_quotes)
     else:
         decision = checked_findings(verdict, packet, role, role_contract=True,
                                     presentation_quotes=presentation_quotes)
+    overlaps, owned = [], []
     for finding in decision["findings"]:
         loc = finding.get("location", "")
         application = loc.startswith(("example/", "transfer/"))
         if loc and ((role == "applications" and not application) or (role == "explanations" and application)):
-            raise ValueError("finding crossed the application responsibility boundary")
+            if not retain_overlaps or role != "explanations":
+                raise ValueError("finding crossed the application responsibility boundary")
+            overlaps.append(finding)
+        else:
+            owned.append(finding)
+    if overlaps:
+        decision.update(findings=owned, application_observations=overlaps)
     return {**decision, "evidence_checks": checks}
 
 
@@ -141,9 +149,16 @@ def joined(tasks):
     unresolved = [item for task in tasks.values() if task["verified"]
                   for item in task.get("binding_observations", [])
                   if (item["location"], item["source"]) not in bindings]
-    if unresolved and disposition != "incomplete":
+    application = tasks.get("applications", {})
+    application_targets = {(item["location"], item["source"]) for item in application.get("findings", [])
+                           if item["kind"] == "material_correction" and application.get("verified")}
+    unmatched = [item for task in tasks.values() if task["verified"]
+                 for item in task.get("application_observations", [])
+                 if (item["location"], item["source"]) not in application_targets]
+    if (unresolved or unmatched) and disposition != "incomplete":
         disposition = "withhold"
-    return {"tasks": tasks, "disposition": disposition, "unmatched_binding_observations": unresolved}
+    return {"tasks": tasks, "disposition": disposition, "unmatched_binding_observations": unresolved,
+            "unmatched_application_observations": unmatched}
 
 
 def collect(out, jobs, inventory, *, candidate=False):

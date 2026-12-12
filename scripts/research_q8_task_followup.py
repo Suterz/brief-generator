@@ -111,11 +111,12 @@ def parse_application(role, status, text, packet, *, allow_transfer=False):
     return {**task_row(role, status, verdict, packet, presentation=True), "result_proof": proof}
 
 
-def parse_explanation(status, text, packet):
+def parse_explanation(status, text, packet, *, anchored=True, retain_overlaps=False):
     observations = [line.replace("DEFER_BINDING|", "COVERED_ELSEWHERE|", 1)
                     for line in text.splitlines() if line.startswith("DEFER_BINDING|")]
     verdict = "\n".join(line for line in text.splitlines() if not line.startswith("DEFER_BINDING|"))
-    row = task_row("explanations", status, verdict, packet, anchored=True, presentation=True)
+    row = task_row("explanations", status, verdict, packet, anchored=anchored, presentation=True,
+                   retain_overlaps=retain_overlaps)
     if row["verified"] and observations:
         try:
             row["binding_observations"] = relation_result("\n".join(observations), packet,

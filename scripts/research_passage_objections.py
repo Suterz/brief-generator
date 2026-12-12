@@ -71,6 +71,8 @@ def prepare(prior, typed_actions=False, packet_source=None, factual_only=False, 
 def classify(text, inventory, *, typed_actions=False):
     decisions = {}
     for line in text.strip().splitlines():
+        if not line.strip():
+            continue
         action, label, explanation = [field.strip() for field in line.split("|", 2)]
         if label not in inventory or label in decisions or not explanation:
             raise ValueError("invalid objection disposition")

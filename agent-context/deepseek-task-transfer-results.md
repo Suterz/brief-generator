@@ -158,3 +158,38 @@ citation-only case must retain proper routing. If output ownership
 improves, a fresh end-to-end repeat and any applicable adjudication
 are still needed. Do not accept evidence just because two roles
 put their objection at the same location.
+
+`deepseek-role-boundary-f1a5fe3`: the one changed batch completed
+with verified reasoning. Its explanation role cleared the pendulum
+and shadow cases, leaving their sufficient small-angle and common
+sunlight-angle corrections to the application role. It preserved
+the general bookbinding attribution correction and correctly
+deferred both accession bindings. The eight reconstructed
+dispositions are correct and the necessary repairs sufficient;
+compatible same-location proposals are not counted as errors.
+
+## Clean 20-case Q8 gate
+
+Freeze the 4 historical, 8 original compact, and 8 independent
+transfer briefs. Recompute all 28 primary role calls from scratch,
+in the pinned Astra batch assignments where applicable. Use the
+verified Q8 weights/runtime, 24,576 context, effort 50, 10,000
+native reasoning cap and 11,800 completion allowance. Every call
+retains the full original brief and evidence for each assigned case.
+The proven result coverage, binding deferral, and explanation
+action eligibility are fixed rules, not case-specific interventions.
+Use the existing standard selective adjudication when triggered;
+no retries or reused verdicts.
+
+Ignore blank separators and accept only validated source lists,
+exact quotations and complete worked-result checks. An out-of-role
+application overlap can be retained as a diagnostic observation
+when the application role independently confirms its target and
+source; unmatched observations are unresolved. Group proposed
+edits at their targets and preserve distinct wording options for
+independent sufficiency and compatibility review; do not apply
+multiple edits or assume that matching IDs prove compatibility.
+Grade first-pass and final outcomes separately. Only an
+independently correct 20/20 can advance to the original 40 compact
+and then 35 historical cases. Both holdouts stay sealed; no other
+models, downloads or brief edits.
