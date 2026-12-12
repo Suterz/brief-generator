@@ -122,3 +122,39 @@ known locations and exact full claims. This tests independent
 local transfer from scratch, with no old Q8 results or answers
 in the model context. Use the same verified native serving
 settings and selective fact adjudication.
+
+### Fresh adapted Q8 result: `deepseek-q8-fresh-90c3df3`
+
+**6/8 strict** from scratch, including all four valid acceptances,
+the material bookbinding repair, and accession citation-only repair
+at both locations. The pendulum and shadow cases remained incomplete.
+Both had sufficient premise fixes from the application task and
+corroborating factual findings. Their explanation role repeated
+the same fixes at `example/result[0]`, which it does not own; the
+parser rejected both out-of-role material lines. This is a broader
+role-boundary failure than the archive citation problem. It is not
+a semantic miss of the original defects or a signal to add budget.
+There was no unsafe acceptance or false rejection. The bookbinding
+material finding retained both independently supported reports through
+one selective whole-context check; no edit was applied.
+
+All eight task calls and one adjudication completed with verified
+reasoning: 832–7,432 reasoning tokens and at least 7,084 tokens of
+reserved context headroom. Model time 10,897.78s (3h01m38s).
+Peak process RSS 58.08 GiB; peak sampled device usage 23,774 MiB.
+Against the same eight briefs, Astra was 8/8. Do not relabel the
+two Q8 incompletes as passes because their owned task was correct.
+
+Test one intervention only: for the already archived explanation
+batch containing both out-of-role findings, provide an explicit
+per-case list of eligible material targets, derived from the exact
+same citation map and responsibility boundary. All hypothetical
+example and transfer fields remain visible; the restriction applies
+to authorship of findings, not access. Keep the prior local prompts,
+budgets and all other roles unchanged. Regrade the complete
+batch: both application-owned defects must remain actionable without
+duplicating them; the genuine general-cohort correction and
+citation-only case must retain proper routing. If output ownership
+improves, a fresh end-to-end repeat and any applicable adjudication
+are still needed. Do not accept evidence just because two roles
+put their objection at the same location.
