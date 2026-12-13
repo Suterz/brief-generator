@@ -24,6 +24,16 @@ RESULT_PROOF = (
     "particular stated result, reconcile that in your final verdict. Preserve valid "
     "hypotheticals and the real limits of the stated comparison."
 )
+RESULT_PROOF_CONDITIONAL = (
+    "\n\nBefore the two CHECK lines and verdict, give one RESULT line for each example/result sentence. "
+    "If the controlling premise is supplied, use RESULT|claim ID|exact full target sentence|quoted stated "
+    "condition or authorized evidence that fixes the decisive input. If a decisive premise is missing, "
+    "use RESULT|claim ID|exact full target sentence|MISSING|a concrete contrast that obeys the supplied "
+    "conditions and changes the result. Do not assume a label fixes an input's strength or value. A simple "
+    "description of the conclusion is not an input condition. The two CHECK lines still require a "
+    "contrast or scope boundary. Keep valid hypotheticals and distinguish optional precision from errors. "
+    "Only add supplemental transfer/answer checks if they quote the exact full assigned claim."
+)
 BINDING_DEFER = (
     "\n\nWhen the issue is that an accurate assertion would need a different retained citation, "
     "do not issue MATERIAL or treat that unbound source as authorized support. If you notice "
@@ -45,7 +55,7 @@ def adjusted(messages, appendix):
     return [{**system, "content": system["content"] + appendix}, *users]
 
 
-def application_text(text, packet, *, allow_transfer=False):
+def application_text(text, packet, *, allow_transfer=False, conditional_contrast=False):
     claims = exact_claims(packet)
     required = {loc for loc in claims if loc.startswith("example/result[")}
     allowed = required | ({loc for loc in claims if loc.startswith("transfer/answer[")} if allow_transfer else set())
@@ -54,8 +64,12 @@ def application_text(text, packet, *, allow_transfer=False):
         if not line.startswith("RESULT|"):
             remaining.append(line)
             continue
-        _, loc, target, premise, contrast = [field.strip() for field in line.split("|", 4)]
-        if loc not in allowed or loc in proof or claims[loc] != target or not premise or not contrast:
+        fields = [field.strip() for field in line.split("|", 4)]
+        if conditional_contrast and len(fields) == 4 and fields[3] != "MISSING":
+            fields.append("")
+        _, loc, target, premise, contrast = fields
+        if (loc not in allowed or loc in proof or claims[loc] != target or not premise
+                or (not contrast and (not conditional_contrast or premise == "MISSING"))):
             raise ValueError("RESULT must prove one exact example result")
         proof[loc] = {"claim": target, "premise": premise, "contrast": contrast}
     if not required <= proof.keys():
@@ -101,11 +115,12 @@ def explanation(call, prior, out, rows):
     save(out / "task-results.json", {case: joined(row["tasks"]) for case, row in rows.items()})
 
 
-def parse_application(role, status, text, packet, *, allow_transfer=False):
+def parse_application(role, status, text, packet, *, allow_transfer=False, conditional_contrast=False):
     if not status["scorable"]:
         return task_row(role, status, "", packet, presentation=True)
     try:
-        verdict, proof = application_text(text, packet, allow_transfer=allow_transfer)
+        verdict, proof = application_text(text, packet, allow_transfer=allow_transfer,
+                                          conditional_contrast=conditional_contrast)
     except ValueError as error:
         return {"verified": False, "status": status["status"], "findings": [], "protocol_error": str(error)}
     return {**task_row(role, status, verdict, packet, presentation=True), "result_proof": proof}

@@ -118,6 +118,23 @@ def adjudicate(call, out, prior, packet_source):
     save(out / "final-results.json", results)
 
 
+def split_case_output(text, case_ids, *, presentation=False):
+    groups = {case: [] for case in case_ids}
+    records = {"CHECK", "TARGET", "RESULT", "CLEAR", "MATERIAL", "CITATION", "WITHHOLD",
+               "CONTRADICTED", "COVERED_ELSEWHERE", "DEFER_BINDING"}
+    for line in text.splitlines():
+        if presentation and not line.strip():
+            continue
+        first, entry = line.split("|", 1)
+        if presentation and first in records:
+            case, payload = entry.split("|", 1)
+            entry = first + "|" + payload
+        else:
+            case = first
+        groups[case].append(entry)
+    return groups
+
+
 def compact(call, out, requests, key, assignment, *, adapter=None, parser=None):
     out.mkdir()
     call.out = out
@@ -141,11 +158,7 @@ def compact(call, out, requests, key, assignment, *, adapter=None, parser=None):
         grouped = {case: [] for case in ordered}
         try:
             if status["scorable"]:
-                for line in final_text(out, label).splitlines():
-                    if parser and not line.strip():
-                        continue
-                    case, entry = line.split("|", 1)
-                    grouped[case].append(entry)
+                grouped = split_case_output(final_text(out, label), ordered, presentation=bool(parser))
         except (KeyError, ValueError) as error:
             status = {**status, "scorable": False, "protocol_error": str(error)}
         for case in ordered:
