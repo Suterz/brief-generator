@@ -53,7 +53,8 @@ def task_row(role, status, text, packet, *, anchored=False, presentation=False, 
     return result
 
 
-def historical(call, out, requests, key, assignment, *, adapter=None, parser=None, allow_closure=True):
+def historical(call, out, requests, key, assignment, *, adapter=None, parser=None, allow_closure=True,
+               capture=receipt):
     out.mkdir()
     call.out = out
     save(out / "requests.json", requests)
@@ -65,14 +66,14 @@ def historical(call, out, requests, key, assignment, *, adapter=None, parser=Non
             label = f"{case}.{role}"
             messages = requests[label]["input"]
             packet = json.loads(messages[1]["content"])
-            status = receipt(call, label, adapter(role, messages) if adapter else messages)
+            status = capture(call, label, adapter(role, messages) if adapter else messages)
             statuses[label] = status
             text = final_text(out, label) if status["scorable"] else ""
             tasks[case][role] = (parser(role, status, text, packet) if parser else
                                  task_row(role, status, text, packet))
     save(out / "task-results.json", {case: joined(rows) for case, rows in tasks.items()})
     if not allow_closure:
-        adjudicate(call, out, out, out)
+        adjudicate(call, out, out, out, capture=capture)
         return
     recover = out / "application-closure"
     recover.mkdir()
@@ -94,7 +95,7 @@ def historical(call, out, requests, key, assignment, *, adapter=None, parser=Non
     adjudicate(call, out, after_closure, out)
 
 
-def adjudicate(call, out, prior, packet_source):
+def adjudicate(call, out, prior, packet_source, *, capture=receipt):
     jobs, candidates, results = prepare(prior, typed_actions=True, recorded_overlap=True, packet_source=packet_source)
     adjudication = out / "adjudication"
     adjudication.mkdir()
@@ -102,7 +103,7 @@ def adjudicate(call, out, prior, packet_source):
     save(adjudication / "candidates.json", candidates)
     save(adjudication / "requests.json", jobs)
     for case, payload in jobs.items():
-        status = receipt(call, case, payload["input"])
+        status = capture(call, case, payload["input"])
         row = results[case]
         verdict = {"verified": False, "findings": [], "status": status["status"]}
         if status["scorable"]:
@@ -131,11 +132,13 @@ def split_case_output(text, case_ids, *, presentation=False):
             entry = first + "|" + payload
         else:
             case = first
+        if presentation and case not in groups and case.startswith("CASE "):
+            case = case.removeprefix("CASE ")
         groups[case].append(entry)
     return groups
 
 
-def compact(call, out, requests, key, assignment, *, adapter=None, parser=None):
+def compact(call, out, requests, key, assignment, *, adapter=None, parser=None, capture=receipt):
     out.mkdir()
     call.out = out
     save(out / "requests.json", requests)
@@ -154,7 +157,7 @@ def compact(call, out, requests, key, assignment, *, adapter=None, parser=None):
             if case in isolated and isolated[case]["input"][1] != request["input"][1]:
                 raise ValueError("different roles received different complete brief packets")
             isolated[case] = request
-        status = receipt(call, label, adapter(role, messages) if adapter else messages)
+        status = capture(call, label, adapter(role, messages) if adapter else messages)
         grouped = {case: [] for case in ordered}
         try:
             if status["scorable"]:
@@ -173,7 +176,7 @@ def compact(call, out, requests, key, assignment, *, adapter=None, parser=None):
     packet_source.mkdir()
     save(packet_source / "grading-key.json", key)
     save(packet_source / "requests.json", {f"{case}.packet": request for case, request in isolated.items()})
-    adjudicate(call, out, out, packet_source)
+    adjudicate(call, out, out, packet_source, capture=capture)
 
 
 def checked_reference(root, decision, suite):

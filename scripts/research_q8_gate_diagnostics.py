@@ -84,9 +84,16 @@ def merge_repairs(call, prior, out):
     status = receipt(call, "replacement-comparison", messages, reasoning=REASONING, completion=COMPLETION)
     report = {"verified": False, "status": status["status"]}
     if status["scorable"]:
+        report = replacement_results(final_text(out, "replacement-comparison"), status, inventory)
+    save(out / "repair-comparison.json", report)
+
+
+def replacement_results(text, status, inventory):
+    report = {"verified": False, "status": status["status"]}
+    if status["scorable"]:
         try:
             proposals = {}
-            groups = split_case_output(final_text(out, "replacement-comparison"), inventory, presentation=True)
+            groups = split_case_output(text, inventory, presentation=True)
             for case, lines in groups.items():
                 line, = lines
                 action, location, text = [field.strip() for field in line.split("|", 2)]
@@ -101,11 +108,11 @@ def merge_repairs(call, prior, out):
                     proposals[case] = {"withhold": text, "location": location}
                 else:
                     raise ValueError("unknown repair action")
-        except ValueError as error:
+        except (KeyError, ValueError) as error:
             report["protocol_error"] = str(error)
         else:
             report.update(verified=True, proposals=proposals)
-    save(out / "repair-comparison.json", report)
+    return report
 
 
 def main():

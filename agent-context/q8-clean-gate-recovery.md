@@ -173,3 +173,51 @@ all real conditions. This tests the actual app-level repair
 contract, not whether a reviewer can point at the original
 error. Independently grade the consolidated wording. Preserve
 all first-pass results; no broader qualification or holdout use.
+
+## Iteration 4 — projection recovery and edit consolidation
+
+**Initial state.** Clean repeat 18/20 dispositions and 15/20
+strict, with both projection cases incomplete and three disputed
+replacement targets.
+
+**Failure analysis and result.** `q8-gate-diagnostics-b4d2d26`:
+all four requests verified native reasoning. Replacing only the
+three originally capped rows gives **2/2 correct projection
+outcomes** (previously 0/2 verified): valid projection passed
+and flawed projection retained both independent citation fixes.
+The explanation role no longer attempted a material citation edit.
+Binding requests were identical to the capped originals; this
+repeat used 4,075 and 5,700 reasoning tokens. The explanation,
+with typed deferral, used 8,443. All were below the old cap after
+replay, so the capacity-only comparison does **not** establish a
+causal benefit from the higher cap. It confirms the original
+cap hits were variable with the otherwise unchanged requests.
+
+The consolidated replacement response contained three correct
+edits, but followed the prompt's literal `CASE` prefix and
+triggered an uncaught case-ID lookup. No inference was lost.
+Offline, accept one `CASE ` prefix only if the rest is an exact
+assigned ID. Keep unknown and incorrect IDs invalid. All three
+saved edits then parse and were independently verified:
+lighting and watercolor distinguish sufficient conditions from
+requirements, and shadow wording conditions the *estimate*
+on a common angle and level ground. **0/3 resolved repair
+conflicts to 3/3** in this targeted comparison. Neither result
+is a clean benchmark pass or evidence of an applied edit.
+
+**Cost.** 5,212.26 seconds (1h26m52s) for four calls, from 2,392
+to 8,443 reasoning tokens, minimum context headroom 5,471 tokens
+at the tested allowance. Peak RSS 58.08 GiB, device VRAM
+23,750 MiB. Zero API spend; parser replay used no inference.
+
+**Next.** Freeze another clean 20-case run with the already
+tested 12,000/13,800 reservation, typed historical explanation
+deferral, and one same-target consolidation stage only where
+verified findings offer distinct replacement texts. Keep the
+earlier conditional proof contract, neutral format compatibility,
+complete packets and ordinary adjudication. Consolidation
+uses the exact original packet and binding, never past benchmark
+grades, and cannot return an edit for another location. If it
+withholds or fails, leave the brief unverified. Preserve
+primary and final results separately. No retry, production
+edit, expansion or holdout use; stop for the report if it passes.
