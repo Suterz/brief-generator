@@ -75,3 +75,43 @@ repair on the matched flawed version; a genuine omission or
 unsupported correction still fails. If both work, freeze the
 corrected configuration and independently verify it on a new
 clean 20-case run. Stop for the report before any expansion.
+
+## Iteration 2 — conditional worked-result proof
+
+**Initial state.** 15/20 original clean, 19/20 with display-only
+recovery; valid acoustics was the only remaining incomplete.
+
+**Failure analysis.** Its complete exact RESULT sentences and
+stated premises were present, as were both ordinary scoped CHECK
+records, but the model omitted the separate contrast on each RESULT
+line. A result whose determinant is actually supplied does not
+need a repeated hypothetical just to pass the response contract.
+The flawed twin remains a mandatory material control.
+
+**Intervention.** Only the application prompt and parser changed:
+the full exact result and the stated premise/authorized evidence
+remain mandatory; MISSING still needs a concrete counterexample
+that obeys the actual assumptions. Both ordinary scoped CHECK
+records remain mandatory. Neither case packet, the recorded
+ambiguity policy, nor inference settings were changed.
+
+**Results and improvement.** `q8-result-contract-7430175`: the
+application pair improved **1/2 to 2/2 verified-correct**. Valid
+acoustics cleared and supplied evidence for the fixed relative
+amplitudes. Flawed acoustics identified negligible upper components
+as a counterexample at the same frequencies and comparable
+loudness, and proposed a sufficient amplitude-conditional
+replacement. No false acceptance or rejection. This is a matched
+task check, not a clean 20/20 outcome.
+
+**Cost.** Both captures verified native reasoning (5,457 and
+4,799 tokens; at least 5,699 context headroom). Model-call time
+2,860.76 seconds (47m41s); peak RSS 57.41 GiB, device VRAM
+23,692 MiB. No additional API expense.
+
+**Next.** Freeze the deterministic type-first/case-first adapter
+and this conditional proof contract in a new full clean 20-case
+run. Keep source snapshots, other role wording, ownership,
+grouped repairs and selective adjudication fixed. No reused
+answers, retries, expansion queue, or sealed holdouts. Stop and
+report if the clean gate meets 20/20.

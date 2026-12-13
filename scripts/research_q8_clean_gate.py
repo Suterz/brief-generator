@@ -10,7 +10,8 @@ from scripts.research_local_task_transfer import (
 )
 from scripts.research_q8_task_boundary import ELIGIBLE
 from scripts.research_q8_task_followup import (
-    FRESH_HASHES, RESULT_PROOF, adapt_fresh, adjusted, parse_application, parse_explanation,
+    FRESH_HASHES, RESULT_PROOF, RESULT_PROOF_CONDITIONAL, adapt_fresh, adjusted,
+    parse_application, parse_explanation,
 )
 
 
@@ -18,7 +19,10 @@ def target_locations(packet):
     return sorted(loc for loc in packet["citation_map"] if not loc.startswith(("example/", "transfer/")))
 
 
-def adapted_messages(role, messages, *, batched):
+def adapted_messages(role, messages, *, batched, conditional_contrast=False):
+    if role == "applications" and conditional_contrast:
+        prefix = "\nIn a batch prefix each RESULT line with its case ID." if batched else ""
+        return adjusted(messages, RESULT_PROOF_CONDITIONAL + prefix)
     if batched:
         messages = adapt_fresh(role, messages)
     elif role == "applications":
@@ -34,9 +38,10 @@ def adapted_messages(role, messages, *, batched):
     return messages
 
 
-def parse(role, status, text, packet, *, batched):
+def parse(role, status, text, packet, *, batched, conditional_contrast=False):
     if role == "applications":
-        return parse_application(role, status, text, packet, allow_transfer=True)
+        return parse_application(role, status, text, packet, allow_transfer=True,
+                                 conditional_contrast=conditional_contrast)
     if role == "explanations":
         return parse_explanation(status, text, packet, anchored=batched, retain_overlaps=True)
     return task_row(role, status, text, packet, presentation=True)
@@ -75,6 +80,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "reference", "fresh", "out"):
         cli.add_argument(f"--{name}", type=Path, required=True)
+    cli.add_argument("--conditional-result-contract", action="store_true")
     args = cli.parse_args()
     frozen = read(args.reference)
     if (frozen["status"], frozen["target"]) != ("bounded-task-reference", "deepseek-q8"):
@@ -88,7 +94,9 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "config.json", {"reference": frozen, "fresh_hashes": FRESH_HASHES,
                                    "context": CONTEXT, "reasoning": REASONING, "completion": COMPLETION,
-                                   "temperature": 1.0, "seed": 437, "task_retries": 0})
+                                   "temperature": 1.0, "seed": 437, "task_retries": 0,
+                                   "conditional_result_contract": args.conditional_result_contract,
+                                   "batch_records": "case-first or validated record-type-first"})
     with serving("deepseek-q8", args.root, args.out, CONTEXT, reasoning_budget=REASONING,
                  reasoning_effort="low") as call, sample_gpu(args.out), host_memory(args.out, call.runtime_pid):
         props = api(call.endpoint, "/props")
@@ -97,8 +105,10 @@ def main():
         save(args.out / "runtime.json", {"model": call.identity, "props": props})
         for suite, values in inputs.items():
             batched = suite != "history"
-            adapter = lambda role, messages: adapted_messages(role, messages, batched=batched)
-            parser = lambda role, status, text, packet: parse(role, status, text, packet, batched=batched)
+            adapter = lambda role, messages: adapted_messages(
+                role, messages, batched=batched, conditional_contrast=args.conditional_result_contract)
+            parser = lambda role, status, text, packet: parse(
+                role, status, text, packet, batched=batched, conditional_contrast=args.conditional_result_contract)
             directory = args.out / suite
             if batched:
                 compact(call, directory, *values, adapter=adapter, parser=parser)
