@@ -115,3 +115,61 @@ run. Keep source snapshots, other role wording, ownership,
 grouped repairs and selective adjudication fixed. No reused
 answers, retries, expansion queue, or sealed holdouts. Stop and
 report if the clean gate meets 20/20.
+
+## Iteration 3 — clean repeat exposes caps and incompatible wording
+
+**Initial state.** Prior clean 15/20 (19/20 after offline format
+replay); the matched revised acoustics application passed 2/2.
+
+**Results.** `q8-clean-20-3e27eda`, no retries or reused responses:
+**18/20 correct dispositions** (history 2/4, compact 8/8, fresh
+8/8). Both acoustics cases now pass, and no compact case has the
+old batch-prefix failure. Nine of ten valid briefs accepted.
+All seven material defects and two of three citation cases had
+verified matching dispositions. No unsafe acceptance or
+substantive false rejection. On independent repair-quality grading,
+**15/20 strict**: three correctly detected defects still had
+incompatible proposals without a verified single replacement.
+Both historical projection variants are incomplete, not scored
+wrong semantic decisions.
+
+| Case | Failing stage | Concrete problem |
+|---|---|---|
+| 28 flawed | Explanations, bindings | Both hit 10,000 reasoning tokens; the binding text names both correct attachments, but the explanation text tries to make the same citation change MATERIAL. |
+| 28 valid | Bindings | Exactly 10,000 reasoning tokens despite a correct unverified CLEAR. Multiple sources in one CHECK were comma-delimited, a separate presentation issue. |
+| Lighting flawed `transfer-02` | Repair consolidation | Equal incident light suffices; the explanation's “only if … at least as great” incorrectly makes it necessary. |
+| Watercolor flawed `transfer-05` | Repair consolidation | The blue mixture may have a greater volume and still be more concentrated if the volume ratio is below 1.5. A competing “only if equal or smaller” rewrite would teach a false rule. |
+| Shadow flawed `dev-07` | Repair consolidation | A common angle and level ground justify the estimate; they are not conditions on the lamp post’s actual height. The proposals do not both preserve this distinction and its premises. |
+
+**Failure analysis.** Three requests stopped at the exact
+reasoning cap, with short finals, original prompt counts matched,
+and 7,572–7,906 extra context tokens after reserving completion.
+This is native reasoning exhaustion, not input truncation. The
+binding traces repeatedly reconsider which locations belong in
+the two CHECK records after identifying the correct disposition.
+The explanation trace repeatedly restates the global citation
+policy and decides that a binding-only action belongs in MATERIAL
+despite its role. For the three material cases, detection and
+same-location agreement did not guarantee a compatible repair:
+the claims in their replacement fields differ. Do not make all
+overlap an error; verify only the disputed wording.
+
+**Cost.** 34 requests, 31 verified reasoning completions; three
+cap hits. Model call time 39,975.17s (11h06m15s); peak process RSS
+58.25 GiB, device VRAM 23,856 MiB. Minimum reserved context
+headroom 5,607 tokens. No API spend. No other model or quantization.
+
+**Next intervention.** On the two exact projection binding
+requests, test capacity only: native cap 12,000 with 13,800 total
+completion; keep the same 24,576 context and other settings. On
+the one capped explanation call, also add the already tested
+typed binding deferral adapted to a single-brief response.
+Distinguish the explanation result from the capacity-only
+comparison. Validate comma-delimited CHECK IDs individually.
+Separately, run one batched review of the three conflicting edit
+targets. Supply full original briefs and proposals as hypotheses;
+require one sufficient replacement per target, preserving
+all real conditions. This tests the actual app-level repair
+contract, not whether a reviewer can point at the original
+error. Independently grade the consolidated wording. Preserve
+all first-pass results; no broader qualification or holdout use.

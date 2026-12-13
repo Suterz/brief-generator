@@ -16,17 +16,17 @@ from scripts.research_task_architecture import joined, parse_task
 CONTEXT, REASONING, COMPLETION = 24576, 10000, 11800
 
 
-def receipt(call, label, messages):
+def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION):
     try:
-        ready = preflight(call, "deepseek-q8", messages, CONTEXT, completion_limit=COMPLETION, reasoning_effort="low")
+        ready = preflight(call, "deepseek-q8", messages, CONTEXT, completion_limit=completion, reasoning_effort="low")
     except (ValueError, RuntimeError, OSError) as error:
         result = {"status": "preflight_failure", "scorable": False, "error": str(error)}
     else:
         save(call.out / f"{label}.preflight.json", ready)
-        result = transact(call, label, messages, limit=COMPLETION, cache_prompt=False, temperature=1.0,
+        result = transact(call, label, messages, limit=completion, cache_prompt=False, temperature=1.0,
                           timeout_seconds=4200)
-        result.update(scorable=complete_capture(result, ready, "deepseek-q8", reasoning_budget=REASONING),
-                      utilization=utilization(result, ready, REASONING))
+        result.update(scorable=complete_capture(result, ready, "deepseek-q8", reasoning_budget=reasoning),
+                      utilization=utilization(result, ready, reasoning))
     save(call.out / f"{label}.verification.json", result)
     print(call.out.name, label, result["status"], result["scorable"], flush=True)
     return result
@@ -121,7 +121,7 @@ def adjudicate(call, out, prior, packet_source):
 def split_case_output(text, case_ids, *, presentation=False):
     groups = {case: [] for case in case_ids}
     records = {"CHECK", "TARGET", "RESULT", "CLEAR", "MATERIAL", "CITATION", "WITHHOLD",
-               "CONTRADICTED", "COVERED_ELSEWHERE", "DEFER_BINDING"}
+               "CONTRADICTED", "COVERED_ELSEWHERE", "DEFER_BINDING", "EDIT"}
     for line in text.splitlines():
         if presentation and not line.strip():
             continue

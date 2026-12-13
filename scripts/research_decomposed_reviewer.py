@@ -173,7 +173,7 @@ def check_witnesses(text, packet, *, presentation=False):
         if len(fields) != 5 or not all(fields) or fields[0] != "CHECK":
             raise ValueError("missing or malformed evidence check")
         _, location, source, basis, contrast = fields
-        declared = [part.strip() for part in source.split(";")] if presentation else [source]
+        declared = [part.strip() for part in source.replace(",", ";").split(";")] if presentation else [source]
         if (location not in packet["citation_map"] or location in locations
                 or not set(declared) <= sources or ("-" in declared and len(declared) != 1)):
             raise ValueError("evidence check has an unknown source or invalid claim location")
