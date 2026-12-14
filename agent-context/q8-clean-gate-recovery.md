@@ -329,3 +329,36 @@ answers. Recompute all 20 cases without reuse or retries.
 Advance to the original 40 only after independently graded
 20/20 with sufficient repairs; then to 35 only after the 40
 pass. Both holdouts remain sealed. Keep all previous runs intact.
+
+## Frozen single-brief execution profile
+
+The next clean matched run uses 14 historical, 24 compact and 28
+fresh primary semantic calls (66 total), plus only ordinary
+same-brief adjudication and same-target replacement selection.
+All user packets are recovered from the immutably hashed Astra
+inputs, extracted without retelling or shortening the brief.
+Each primary role receives exactly one packet. The application
+role remains structurally inapplicable only when both example
+and transfer are absent. The individual explanation role keeps
+verbatim scope anchoring, explicit target ownership and citation
+deferral; binding keeps the independently tested citation-necessity
+check. Replacement selection has exactly one brief and one target.
+
+Native enabled is checked before submission through the full
+render and effort marker. Keep the verified Q8 placement, slot
+24,576, effort 50, reasoning cap 12,000, completion 13,800,
+temperature 1.0 and seed 437. Record zero versus nonzero versus
+unreported reasoning separately; zero alone is not an error.
+Cap hits, unverifiable completion when usage could hide a cap,
+truncation, missing final text, preflight mismatch and semantic
+failure remain distinct. This applies to primary, adjudication,
+and consolidation calls. No capped or malformed result can
+silently authorize release.
+
+Prediction: the single-brief envelope removes ambiguous case
+identity errors without dropping evidence or role coverage.
+It does not guarantee fewer model errors or shorter total time.
+Log each call, suite and final operation separately for time and
+accuracy reports. Keep 40 compact and 35 historical execution
+gated, even though their frozen loaders are available. The
+original two sealed holdouts are never used by this runner.

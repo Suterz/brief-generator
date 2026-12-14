@@ -232,14 +232,15 @@ def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL
             "reserved_headroom": reserve}
 
 
-def complete_capture(receipt, ready, model, *, reasoning_budget=BUDGET):
+def complete_capture(receipt, ready, model, *, reasoning_budget=BUDGET, require_trace=True):
     prompt = receipt.get("usage", {}).get("prompt_tokens", 0)
     generated = receipt.get("usage", {}).get("completion_tokens", 0)
-    reasoning = receipt.get("reasoning_tokens") or 0
+    reasoning = receipt.get("reasoning_tokens")
+    measured = reasoning if reasoning is not None else generated
     return (receipt.get("status") == "complete" and receipt.get("finish_reason") == "stop"
-            and not receipt.get("server_truncated") and receipt.get("reasoning_chars", 0) > 0
-            and receipt.get("final_chars", 0) > 0 and reasoning > 0
-            and (model not in {"deepseek", "deepseek-q8"} or reasoning < reasoning_budget - 16)
+            and not receipt.get("server_truncated") and receipt.get("final_chars", 0) > 0
+            and (not require_trace or (receipt.get("reasoning_chars", 0) > 0 and (reasoning or 0) > 0))
+            and (model not in {"deepseek", "deepseek-q8"} or measured < reasoning_budget - 16)
             and abs(prompt - ready["rendered_tokens"]) <= 16
             and 0 < generated < ready["completion_limit"])
 

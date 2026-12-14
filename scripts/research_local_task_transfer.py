@@ -16,16 +16,22 @@ from scripts.research_task_architecture import joined, parse_task
 CONTEXT, REASONING, COMPLETION = 24576, 10000, 11800
 
 
-def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION):
+def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION, require_trace=True):
     try:
         ready = preflight(call, "deepseek-q8", messages, CONTEXT, completion_limit=completion, reasoning_effort="low")
     except (ValueError, RuntimeError, OSError) as error:
-        result = {"status": "preflight_failure", "scorable": False, "error": str(error)}
+        result = {"status": "preflight_failure", "scorable": False, "error": str(error),
+                  "reasoning_state": "native-preflight-not-verified"}
     else:
         save(call.out / f"{label}.preflight.json", ready)
         result = transact(call, label, messages, limit=completion, cache_prompt=False, temperature=1.0,
                           timeout_seconds=4200)
-        result.update(scorable=complete_capture(result, ready, "deepseek-q8", reasoning_budget=reasoning),
+        count = result.get("reasoning_tokens")
+        state = ("not-reported" if count is None else "zero-reported" if count == 0 else
+                 "cap-or-near-cap" if count >= reasoning - 16 else "reported")
+        result.update(scorable=complete_capture(result, ready, "deepseek-q8", reasoning_budget=reasoning,
+                                                require_trace=require_trace),
+                      native_reasoning_rendered=True, reasoning_state=state,
                       utilization=utilization(result, ready, reasoning))
     save(call.out / f"{label}.verification.json", result)
     print(call.out.name, label, result["status"], result["scorable"], flush=True)

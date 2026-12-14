@@ -2,6 +2,7 @@ from unittest import TestCase
 
 from scripts.research_q8_clean_gate import adapted_messages
 from scripts.research_q8_final_contracts import BINDING, single_replacement_result
+from scripts.research_holistic import complete_capture
 
 
 class Q8CleanGateContractTests(TestCase):
@@ -26,3 +27,19 @@ class Q8CleanGateContractTests(TestCase):
         self.assertEqual(updated[1:], messages[1:])
         self.assertEqual(updated[0]["content"], messages[0]["content"] + BINDING.format(ids="doc-1, doc-2"))
         self.assertEqual(adapted_messages("bindings", messages, batched=False), messages)
+
+    def test_zero_reasoning_only_passes_with_complete_uncapped_execution(self):
+        response = {"status": "complete", "finish_reason": "stop", "server_truncated": False,
+                    "final_chars": 50, "reasoning_chars": 0, "reasoning_tokens": 0,
+                    "usage": {"prompt_tokens": 1000, "completion_tokens": 30}}
+        ready = {"rendered_tokens": 1000, "completion_limit": 13800}
+        self.assertFalse(complete_capture(response, ready, "deepseek-q8", reasoning_budget=12000))
+        self.assertTrue(complete_capture(response, ready, "deepseek-q8", reasoning_budget=12000,
+                                         require_trace=False))
+        for change in ({"reasoning_tokens": 12000}, {"finish_reason": "length"}, {"server_truncated": True},
+                       {"final_chars": 0}, {"usage": {"prompt_tokens": 900, "completion_tokens": 30}},
+                       {"reasoning_tokens": None,
+                        "usage": {"prompt_tokens": 1000, "completion_tokens": 12100}}):
+            with self.subTest(change=change):
+                self.assertFalse(complete_capture({**response, **change}, ready, "deepseek-q8",
+                                                  reasoning_budget=12000, require_trace=False))
