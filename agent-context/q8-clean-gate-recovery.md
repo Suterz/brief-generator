@@ -266,3 +266,25 @@ previous native allowance and all other results fixed. A bound
 single-case selection cannot be reinterpreted as an outcome for
 another case. Grade these diagnostics before any clean rerun.
 No expansion, model changes, writes to briefs or holdout use.
+
+**Precommitted decision rule for the running diagnostic.** The
+projection comparison must deliver verified CLEAR on the valid
+twin and exactly the two necessary `d5-4-58` attachments (to
+`facts/f4` and `steps/1[1]`) on the flawed one, preserving the
+witness and the original wording. Do not count a new introduction
+or visible-relationship attachment as necessary if the existing
+vertical elevation and opening-dimension excerpts already support
+the sentence. Single-brief repairs must preserve the small-angle
+model, the measured bookbinding cohort, and the shared solar
+angle/level ground condition for the inferred height, respectively.
+Missing case IDs are harmless only in an independently bound
+single-brief request; wrong target, ambiguous case, or unverified
+reasoning is not.
+
+The `--single-repair` integration is staged for a possible clean
+repeat, not yet used in a clean run. Offline tests verify valid
+implicit identity on one-case requests, rejection of a different
+case or locus, and byte preservation of the user packet when
+appending exact binding identifiers. All 140 offline tests pass.
+Evaluate the detached `911aa4d` diagnostics before deciding
+whether to activate this configuration.

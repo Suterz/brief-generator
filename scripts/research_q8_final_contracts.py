@@ -72,11 +72,15 @@ def replacements(call, prior, out):
                     {"role": "user", "content": f"Edit target {locus}\n" + json.dumps(alternatives)}]
         status = receipt(call, case, messages, reasoning=REASONING, completion=COMPLETION)
         text = final_text(out, case) if status["scorable"] else ""
-        lines = [line for line in text.splitlines() if line.strip()]
-        if lines and all(line.startswith(("EDIT|", "WITHHOLD|")) for line in lines):
-            text = "\n".join(f"{case}|{line}" for line in lines)
-        reports[case] = replacement_results(text, status, {case: locus})
+        reports[case] = single_replacement_result(text, status, case, locus)
         save(out / "repair-comparison.json", reports)
+
+
+def single_replacement_result(text, status, case, locus):
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if len(lines) == 1 and lines[0].startswith(("EDIT|", "WITHHOLD|")):
+        text = f"{case}|{lines[0]}"
+    return replacement_results(text, status, {case: locus})
 
 
 def main():

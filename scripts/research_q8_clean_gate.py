@@ -11,6 +11,7 @@ from scripts.research_local_task_transfer import (
 )
 from scripts.research_q8_task_boundary import ELIGIBLE
 from scripts.research_q8_gate_diagnostics import DEFER, MERGE, replacement_results
+from scripts.research_q8_final_contracts import BINDING, SINGLE_MERGE, single_replacement_result
 from scripts.research_q8_task_followup import (
     FRESH_HASHES, RESULT_PROOF, RESULT_PROOF_CONDITIONAL, adapt_fresh, adjusted,
     parse_application, parse_explanation,
@@ -21,7 +22,8 @@ def target_locations(packet):
     return sorted(loc for loc in packet["citation_map"] if not loc.startswith(("example/", "transfer/")))
 
 
-def adapted_messages(role, messages, *, batched, conditional_contrast=False, consolidate=False):
+def adapted_messages(role, messages, *, batched, conditional_contrast=False, consolidate=False,
+                     single_repair=False):
     if role == "applications" and conditional_contrast:
         prefix = "\nIn a batch prefix each RESULT line with its case ID." if batched else ""
         return adjusted(messages, RESULT_PROOF_CONDITIONAL + prefix)
@@ -38,6 +40,10 @@ def adapted_messages(role, messages, *, batched, conditional_contrast=False, con
             targets = {"this brief": target_locations(json.loads(messages[1]["content"]))}
         suffix = DEFER if consolidate and not batched else ""
         messages = adjusted(messages, ELIGIBLE + json.dumps(targets) + suffix)
+    if single_repair and role == "bindings" and not batched:
+        packet = json.loads(messages[1]["content"])
+        ids = ", ".join(source["id"] for source in packet["retained_excerpts"])
+        messages = adjusted(messages, BINDING.format(ids=ids))
     return messages
 
 
@@ -79,7 +85,7 @@ def repair_targets(results):
     return output
 
 
-def consolidate_repairs(call, directory, results, targets, capture, *, batched):
+def consolidate_repairs(call, directory, results, targets, capture, *, batched, single_repair=False):
     """Choose one grounded replacement only when a target has distinct alternatives."""
     pending = [(case, locus, item["replacement_options"])
                for case, rows in targets.items() for locus, item in rows.items()
@@ -99,29 +105,38 @@ def consolidate_repairs(call, directory, results, targets, capture, *, batched):
         out.mkdir()
         call.out = out
     batch_no = 0
+    batch_size = 3 if batched and not single_repair else 1
     while pending:
         batch_no += 1
         selected_rows, held, subjects = [], [], set()
         for proposal in pending:
             case = proposal[0]
             subject = key[case].get("subject", key[case].get("topic", case))
-            if subject in subjects or len(selected_rows) >= (3 if batched else 1):
+            if subject in subjects or len(selected_rows) >= batch_size:
                 held.append(proposal)
             else:
                 selected_rows.append(proposal)
                 subjects.add(subject)
         pending = held
-        messages = [{"role": "system", "content": MERGE}]
+        messages = [{"role": "system", "content": SINGLE_MERGE if single_repair else MERGE}]
         inventory = {}
         for case, locus, options in selected_rows:
             packet = next(row["input"][1] for label, row in requests.items() if label.startswith(case + "."))
-            messages.extend([{"role": "user", "content": f"CASE {case}; edit target {locus}"}, packet,
-                             {"role": "user", "content": json.dumps(options, ensure_ascii=False)}])
+            if single_repair:
+                messages.extend([packet, {"role": "user", "content":
+                                           f"Edit target {locus}\n" + json.dumps(options)}])
+            else:
+                messages.extend([{"role": "user", "content": f"CASE {case}; edit target {locus}"}, packet,
+                                 {"role": "user", "content": json.dumps(options, ensure_ascii=False)}])
             inventory[case] = locus
         label = f"selection-{batch_no:02}"
         status = capture(call, label, messages)
         text = final_text(out, label) if status["scorable"] else ""
-        report = replacement_results(text, status, inventory)
+        if single_repair:
+            (case, locus), = inventory.items()
+            report = single_replacement_result(text, status, case, locus)
+        else:
+            report = replacement_results(text, status, inventory)
         save(out / f"{label}.selection.json", report)
         for case, locus in inventory.items():
             proposal = report.get("proposals", {}).get(case, {})
@@ -138,7 +153,11 @@ def main():
         cli.add_argument(f"--{name}", type=Path, required=True)
     cli.add_argument("--conditional-result-contract", action="store_true")
     cli.add_argument("--resolve-repair-options", action="store_true")
+    cli.add_argument("--single-repair", action="store_true",
+                     help="use the tested individual repair and historical binding contracts")
     args = cli.parse_args()
+    if args.single_repair and not args.resolve_repair_options:
+        cli.error("--single-repair also requires --resolve-repair-options")
     frozen = read(args.reference)
     if (frozen["status"], frozen["target"]) != ("bounded-task-reference", "deepseek-q8"):
         raise ValueError("expected the frozen Astra task reference")
@@ -156,7 +175,8 @@ def main():
                                    "temperature": 1.0, "seed": 437, "task_retries": 0,
                                    "conditional_result_contract": args.conditional_result_contract,
                                    "batch_records": "case-first or validated record-type-first",
-                                   "resolve_distinct_replacements": args.resolve_repair_options})
+                                   "resolve_distinct_replacements": args.resolve_repair_options,
+                                   "single_repair_contract": args.single_repair})
     with serving("deepseek-q8", args.root, args.out, CONTEXT, reasoning_budget=reasoning,
                  reasoning_effort="low") as call, sample_gpu(args.out), host_memory(args.out, call.runtime_pid):
         props = api(call.endpoint, "/props")
@@ -167,7 +187,7 @@ def main():
             batched = suite != "history"
             adapter = lambda role, messages: adapted_messages(
                 role, messages, batched=batched, conditional_contrast=args.conditional_result_contract,
-                consolidate=args.resolve_repair_options)
+                consolidate=args.resolve_repair_options, single_repair=args.single_repair)
             parser = lambda role, status, text, packet: parse(
                 role, status, text, packet, batched=batched, conditional_contrast=args.conditional_result_contract)
             directory = args.out / suite
@@ -180,7 +200,8 @@ def main():
             targets = repair_targets(results)
             save(directory / "repair-targets.json", targets)
             if args.resolve_repair_options:
-                consolidate_repairs(call, directory, results, targets, capture, batched=batched)
+                consolidate_repairs(call, directory, results, targets, capture, batched=batched,
+                                    single_repair=args.single_repair)
 
 
 if __name__ == "__main__":
