@@ -49,7 +49,13 @@ def relation_result(text, packet, *, presentation_quotes=False):
     if text.startswith(("CLEAR|", "WITHHOLD|")):
         return checked_findings(text, packet, "recorded_facts", role_contract=True)
     findings, observations = [], []
+    clear_reason = None
     for line in text.splitlines():
+        if presentation_quotes and line.startswith("CLEAR|") and line[6:].strip():
+            if clear_reason is not None:
+                raise ValueError("multiple factual verdicts")
+            clear_reason = line[6:].strip()
+            continue
         relation, loc, source, quote, rest = [part.strip() for part in line.split("|", 4)]
         binding = packet["citation_map"][loc]
         authorized = set().union(*binding.values())
@@ -69,7 +75,10 @@ def relation_result(text, packet, *, presentation_quotes=False):
             raise ValueError("factual relation does not fit the source's authorization")
     if not (findings or observations):
         raise ValueError("empty source relation")
-    return {"verified": True, "findings": findings, "binding_observations": observations}
+    if clear_reason is not None and findings:
+        raise ValueError("CLEAR conflicts with a factual correction")
+    return {"verified": True, "findings": findings, "binding_observations": observations,
+            **({"clear_reason": clear_reason} if clear_reason is not None else {})}
 
 
 def collect(out, jobs, *, presentation_quotes=False, result_file="task-results.json"):

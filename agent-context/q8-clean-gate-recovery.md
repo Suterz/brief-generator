@@ -221,3 +221,48 @@ grades, and cannot return an edit for another location. If it
 withholds or fails, leave the brief unverified. Preserve
 primary and final results separately. No retry, production
 edit, expansion or holdout use; stop for the report if it passes.
+
+## Iteration 5 — completed clean run; citation and edit-binding failures
+
+**Initial state.** Previous clean repeat 18/20 dispositions and
+15/20 strict; targeted projection and repair checks succeeded.
+The detached workstation run `q8-clean-20-6b113f7` finished
+despite a disconnected collector; recovered all raw receipts.
+
+**Results.** 19/20 matching dispositions *before* the new
+replacement-selection stage. **16/20 strict final**: 10/10
+valid accepts, all ten original defects identified in the raw
+findings, and six verified defects with sufficient final
+repairs. The other four remained incomplete. No unsafe
+acceptance or substantive false rejection. Both acoustics and
+valid projection passed; compact **8/8 strict**, including
+correct consolidated light and volume comparisons. Previous
+shadow-precision conflict was still present as two proposals;
+it was not safe to apply both. Below are the four non-passes.
+
+| Case | Failure and evidence |
+|---|---|
+| 28 flawed | Binding CHECKs use document IDs `d5-4` and `d4-4` instead of exact excerpt IDs. `d5-4` identifies two excerpts, so cannot be silently normalized. The output also requests two unnecessary additions to the introduction and visible relationship. Those claims about elevation height are supported by opening dimensions on a vertical plane; the missing true-size and foreshortening clauses are different. Recorded facts structurally mixes a nonblocking support-elsewhere observation with CLEAR. |
+| Pendulum, bookbinding, shadow | Primary findings and exact targeted corrections were detected and verified, but a shared replacement-selection call returned literal `CASE` without any of its three assigned IDs. Two cases even share the same local `example/result[0]` locator. Do not reconstruct case identity from order or subject words. The intended rewrites appear sufficient but cannot enter the clean score. |
+
+**Cost and improvement.** 36/36 calls completed with verified
+native reasoning, range 269–10,206, minimum extra context headroom
+3,506. Model-call time 41,511.37s (11h31m51s), peak process RSS
+58.13 GiB, device VRAM 23,860 MiB. Zero API spend. The cap failures
+did not recur. Strict score improved one point; the shared edit
+selection identity failure is a new regression.
+
+**Intervention and next.** Keep all raw outputs. Validate a
+factual CLEAR alongside evidence-only observations, rejecting
+CLEAR with a material change. Test projection binding accuracy
+with exact allowed excerpt IDs and a test for the actual missing
+proposition after considering all authorized excerpts together.
+This targets a semantic over-citation as well as a syntax mismatch.
+Reissue only the three failed repair selections, **one brief per
+call**, to remove cross-case ID reproduction as a source of
+failure. Each still gets full original context and must return
+one sufficient edit at its exact assigned target. Keep the
+previous native allowance and all other results fixed. A bound
+single-case selection cannot be reinterpreted as an outcome for
+another case. Grade these diagnostics before any clean rerun.
+No expansion, model changes, writes to briefs or holdout use.
