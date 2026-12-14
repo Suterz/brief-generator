@@ -288,3 +288,44 @@ case or locus, and byte preservation of the user packet when
 appending exact binding identifiers. All 140 offline tests pass.
 Evaluate the detached `911aa4d` diagnostics before deciding
 whether to activate this configuration.
+
+## Iteration 6 — exact citation necessity and single-brief edit results
+
+**Initial state.** The clean `6b113f7` run was 16/20 strict.
+Flawed projection was incomplete with two extra citation proposals;
+three distinct repair selections were incomplete because their
+shared response omitted case identity. The detached diagnostic
+was left to finish under its original rules.
+
+**Intervention and results.** `q8-final-contracts-911aa4d`:
+5/5 verified under the original positive-reasoning requirement.
+The binding task used exact excerpt IDs and tested what existing
+evidence already establishes. The flawed projection brief now
+received exactly `facts/f4` and `steps/1[1]` additions from
+`d5-4-58`; the valid projection brief remained CLEAR. The
+separate factual presentation recovery accepted a nonblocking
+support observation with CLEAR, without admitting a simultaneous
+material rewrite. Each independently bound replacement then passed:
+pendulum retained the small-angle condition, bookbinding correctly
+attributed four of thirty to the durability-test copies, and
+shadow conditioned its estimate on equal sunlight angle and level
+ground. No false rejection, repair insufficiency, or protocol
+failure in this diagnostic.
+
+**Improvement and cost.** The projection pair is 2/2 verified
+instead of 1/2; repair selection is 3/3 instead of 0/3, with no
+regression on the valid mate. These are targeted results only:
+the original benchmark remains 16/20 first pass. Model time
+2,955.35 seconds (49m15s); 387–6,036 reasoning tokens, at least
+5,743 tokens of reserved context headroom; peak process RSS
+58.14 GiB and device VRAM 23,746 MiB. No API spend.
+
+**Next.** Apply the newly approved one-brief-per-call execution
+policy. Keep four responsibilities and complete context, single
+edit identity, native reasoning enabled, and evidence-based
+checks. No longer require nonzero reasoning telemetry, while
+retaining checks for caps, truncated output and incomplete
+answers. Recompute all 20 cases without reuse or retries.
+Advance to the original 40 only after independently graded
+20/20 with sufficient repairs; then to 35 only after the 40
+pass. Both holdouts remain sealed. Keep all previous runs intact.
