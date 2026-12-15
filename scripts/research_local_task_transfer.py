@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
+from scripts.diagnose_reasoning import schema_response_format
 from scripts.research_decomposition_retry import APPLICATION_FALLBACK
 from scripts.research_holistic import (
     api, complete_capture, host_memory, preflight, sample_gpu, serving, transact, utilization,
@@ -16,15 +17,17 @@ from scripts.research_task_architecture import joined, parse_task
 CONTEXT, REASONING, COMPLETION = 24576, 10000, 11800
 
 
-def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION, require_trace=True):
+def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION, require_trace=True, schema=None):
+    response_format = schema_response_format(schema) if schema is not None else None
     try:
-        ready = preflight(call, "deepseek-q8", messages, CONTEXT, completion_limit=completion, reasoning_effort="low")
+        ready = preflight(call, "deepseek-q8", messages, CONTEXT, completion_limit=completion,
+                          reasoning_effort="low", response_format=response_format)
     except (ValueError, RuntimeError, OSError) as error:
         result = {"status": "preflight_failure", "scorable": False, "error": str(error),
                   "reasoning_state": "native-preflight-not-verified"}
     else:
         save(call.out / f"{label}.preflight.json", ready)
-        result = transact(call, label, messages, limit=completion, cache_prompt=False, temperature=1.0,
+        result = transact(call, label, messages, schema, limit=completion, cache_prompt=False, temperature=1.0,
                           timeout_seconds=4200)
         count = result.get("reasoning_tokens")
         state = ("not-reported" if count is None else "zero-reported" if count == 0 else

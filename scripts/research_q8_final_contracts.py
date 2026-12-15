@@ -83,6 +83,14 @@ def replacements(call, prior, out):
         save(out / "repair-comparison.json", reports)
 
 
+def locator_only(text, locus, section_alias=None):
+    text = text.strip(' `\"“”')
+    return bool(text and (text in {locus, section_alias}
+                          or re.fullmatch(r"(?:introduction|conclusion|steps/\d+|visible_relationships/\d+|"
+                                          r"example/(?:scenario|assumptions|result|limits)|"
+                                          r"transfer/(?:question|answer|reasoning))\[\d+\]|facts/f\d+", text)))
+
+
 def single_replacement_result(text, status, case, locus, *, implicit_target=False, section_alias=None):
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if len(lines) == 1 and lines[0].startswith(("EDIT|", "WITHHOLD|")):
@@ -98,12 +106,7 @@ def single_replacement_result(text, status, case, locus, *, implicit_target=Fals
     report = replacement_results(text, status, {case: locus})
     if not report["verified"]:
         return report
-    replacement = report["proposals"][case].get("replacement", "").strip(' `\"“”')
-    if replacement and (replacement in {locus, section_alias}
-                        or re.fullmatch(r"(?:introduction|conclusion|steps/\d+|visible_relationships/\d+|"
-                                        r"example/(?:scenario|assumptions|result|limits)|"
-                                        r"transfer/(?:question|answer|reasoning))\[\d+\]|facts/f\d+",
-                                        replacement)):
+    if locator_only(report["proposals"][case].get("replacement", ""), locus, section_alias):
         return {"verified": False, "status": status["status"],
                 "protocol_error": "an edit target is not replacement teaching text"}
     return report

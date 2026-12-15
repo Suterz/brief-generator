@@ -52,6 +52,10 @@ def sample_gpu(out):
             sampler.wait()
 
 
+def schema_response_format(schema):
+    return {"type": "json_schema", "json_schema": {"name": "result", "schema": generation_schema(schema)}}
+
+
 def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_prompt=None,
              temperature=0, timeout_seconds=1200):
     path = call.out / f"{name}.json"
@@ -59,8 +63,7 @@ def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_p
     if cache_prompt is not None:
         data["cache_prompt"] = cache_prompt
     if schema is not None:
-        data["response_format"] = {"type": "json_schema",
-                                   "json_schema": {"name": "result", "schema": generation_schema(schema)}}
+        data["response_format"] = schema_response_format(schema)
     fingerprint = digest({"model": call.identity, "request": data})
     if path.exists():
         receipt = read(path)

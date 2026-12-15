@@ -204,8 +204,11 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
         yield call
 
 
-def rendered_input(call, model, messages, reasoning_effort=None):
-    rendered = api(call.endpoint, "/apply-template", {"messages": messages})["prompt"]
+def rendered_input(call, model, messages, reasoning_effort=None, *, response_format=None):
+    body = {"messages": messages}
+    if response_format is not None:
+        body["response_format"] = response_format
+    rendered = api(call.endpoint, "/apply-template", body)["prompt"]
     active = (rendered.rstrip().endswith("<think>") if model != "oss" else
               "Reasoning: high" in rendered and "<|start|>assistant" in rendered)
     if not active or any(message["content"] not in rendered for message in messages):
@@ -222,8 +225,8 @@ def rendered_input(call, model, messages, reasoning_effort=None):
 
 
 def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL_TOKENS,
-              reasoning_effort=None):
-    rendered = rendered_input(call, model, messages, reasoning_effort)
+              reasoning_effort=None, response_format=None):
+    rendered = rendered_input(call, model, messages, reasoning_effort, response_format=response_format)
     prompt = rendered["rendered_tokens"]
     reserve = context - prompt - completion_limit
     if reserve < HEADROOM:

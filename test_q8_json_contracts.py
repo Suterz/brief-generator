@@ -1,0 +1,49 @@
+import json
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+from scripts.diagnose_reasoning import schema_response_format
+from scripts.research_holistic import preflight
+from scripts.research_q8_json_repair import REPAIR_SCHEMA, parse_replacement
+
+
+class Q8JsonRepairTests(TestCase):
+    def test_json_edit_uses_request_identity_without_model_echo(self):
+        status = {"scorable": True, "status": "complete"}
+        answer = {"action": "edit", "replacement": "The record does not establish the counts.",
+                  "justification": "Neither bag size was recorded."}
+        result = parse_replacement(json.dumps(answer), status, "case-1", "conclusion[0]")
+        self.assertEqual(result["proposals"], {"case-1": {"location": "conclusion[0]",
+                         "replacement": answer["replacement"], "reason": answer["justification"]}})
+        self.assertFalse(parse_replacement(json.dumps(answer), {**status, "scorable": False},
+                                           "case-1", "conclusion[0]")["verified"])
+
+    def test_shape_does_not_displace_semantic_contract(self):
+        status = {"scorable": True, "status": "complete"}
+        for invalid in (
+            '{"action":"edit","justification":"Something changed."}',
+            '{"action":"edit","replacement":"conclusion[9]","justification":"The target."}',
+            '{"action":"edit","replacement":"A sentence.","justification":" "}',
+            '{"action":"edit","replacement":"A sentence.","justification":"Reason","target":"conclusion[9]"}',
+            '{"action":"withhold","replacement":"A sentence.","justification":"Unresolved."}',
+            '{"action":"withhold","action":"edit","replacement":"A sentence.","justification":"Reason"}',
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertFalse(parse_replacement(invalid, status, "case", "conclusion[0]")["verified"])
+        valid = parse_replacement('{"action":"withhold","justification":"The source is unavailable."}',
+                                  status, "case", "conclusion[0]")
+        self.assertEqual(valid["proposals"]["case"]["withhold"], "The source is unavailable.")
+
+    def test_preflight_uses_schema_bearing_render_and_checks_native_prefix(self):
+        call = SimpleNamespace(endpoint="http://local")
+        messages = [{"role": "system", "content": "review instruction"},
+                    {"role": "user", "content": "the complete case"}]
+        fmt = schema_response_format(REPAIR_SCHEMA)
+        rendered = "Reasoning Effort: 50 (range 1-100)\nreview instruction\nschema\nthe complete case<think>"
+        with patch("scripts.research_holistic.api", side_effect=[{"prompt": rendered}, {"tokens": list(range(200))}]) as api:
+            ready = preflight(call, "deepseek-q8", messages, 24576, completion_limit=13800,
+                              reasoning_effort="low", response_format=fmt)
+        self.assertEqual(api.call_args_list[0].args[2], {"messages": messages, "response_format": fmt})
+        self.assertEqual(api.call_args_list[1].args[2]["content"], rendered)
+        self.assertEqual(ready["reserved_headroom"], 24576 - 13800 - 200)
