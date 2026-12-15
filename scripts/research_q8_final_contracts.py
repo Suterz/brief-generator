@@ -26,6 +26,12 @@ SINGLE_MERGE = (
     "EDIT|claim ID|replacement teaching text|evidence-based justification, "
     "or WITHHOLD|claim ID|reason."
 )
+IMPLICIT_TARGET_MERGE = (
+    MERGE.partition("Return CASE|")[0]
+    + "Only one brief and one edit target are assigned. Do not repeat their identifiers. "
+    "Return exactly one line: EDIT|replacement teaching text|evidence-based justification, "
+    "or WITHHOLD|reason."
+)
 
 
 def projection(call, prior, out):
@@ -76,10 +82,18 @@ def replacements(call, prior, out):
         save(out / "repair-comparison.json", reports)
 
 
-def single_replacement_result(text, status, case, locus):
+def single_replacement_result(text, status, case, locus, *, implicit_target=False, section_alias=None):
     lines = [line.strip() for line in text.splitlines() if line.strip()]
     if len(lines) == 1 and lines[0].startswith(("EDIT|", "WITHHOLD|")):
-        text = f"{case}|{lines[0]}"
+        line = lines[0]
+        if implicit_target:
+            action, *fields = line.split("|")
+            needed = 2 if action == "EDIT" else 1
+            if len(fields) == needed:
+                line = "|".join([action, locus, *fields])
+            elif len(fields) == needed + 1 and section_alias and fields[0] == section_alias:
+                line = "|".join([action, locus, *fields[1:]])
+        text = f"{case}|{line}"
     return replacement_results(text, status, {case: locus})
 
 

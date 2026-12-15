@@ -24,6 +24,8 @@ CONFIG = {
     "native_reasoning": True, "require_nonzero_reasoning": False,
     "context": CONTEXT, "reasoning": REASONING, "completion": COMPLETION,
     "temperature": 1.0, "seed": 437, "task_retries": 0,
+    "check_format": "scope contrast may be included in the basis field",
+    "replacement_target": "single target bound by caller",
 }
 
 
@@ -88,10 +90,12 @@ def task_plan(packets):
 
 def parse(role, status, text, packet):
     if role == "explanations":
-        return parse_explanation(status, text, packet, anchored=True, retain_overlaps=True)
+        return parse_explanation(status, text, packet, anchored=True, retain_overlaps=True,
+                                 combined_check_text=True)
     if role == "applications":
-        return parse_application(role, status, text, packet, allow_transfer=True, conditional_contrast=True)
-    return task_row(role, status, text, packet, presentation=True)
+        return parse_application(role, status, text, packet, allow_transfer=True, conditional_contrast=True,
+                                 combined_check_text=True)
+    return task_row(role, status, text, packet, presentation=True, combined_check_text=True)
 
 
 def main():
@@ -123,7 +127,8 @@ def main():
             results = read(directory / "final-results.json")
             targets = repair_targets(results)
             save(directory / "repair-targets.json", targets)
-            consolidate_repairs(call, directory, results, targets, capture, batched=False, single_repair=True)
+            consolidate_repairs(call, directory, results, targets, capture, batched=False, single_repair=True,
+                                implicit_target=True)
 
 
 if __name__ == "__main__":

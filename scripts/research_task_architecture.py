@@ -119,8 +119,9 @@ def build(reference, decision, compact, split, development, *, candidate=False, 
 
 
 def parse_task(text, packet, role, *, candidate=False, presentation_quotes=False, presentation=False,
-               retain_overlaps=False):
-    verdict, checks = check_witnesses(text, packet, presentation=presentation)
+               retain_overlaps=False, combined_check_text=False):
+    verdict, checks = check_witnesses(text, packet, presentation=presentation,
+                                      combined_check_text=combined_check_text)
     if candidate and role == "recorded_facts":
         decision = relation_result(verdict, packet, presentation_quotes=presentation_quotes)
     else:

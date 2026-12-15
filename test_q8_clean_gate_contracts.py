@@ -3,6 +3,7 @@ from unittest import TestCase
 from scripts.research_q8_clean_gate import adapted_messages
 from scripts.research_q8_final_contracts import BINDING, single_replacement_result
 from scripts.research_holistic import complete_capture
+from scripts.research_decomposed_reviewer import check_witnesses
 
 
 class Q8CleanGateContractTests(TestCase):
@@ -43,3 +44,25 @@ class Q8CleanGateContractTests(TestCase):
             with self.subTest(change=change):
                 self.assertFalse(complete_capture({**response, **change}, ready, "deepseek-q8",
                                                   reasoning_budget=12000, require_trace=False))
+
+    def test_single_edit_accepts_an_implicit_target_but_not_the_wrong_locator(self):
+        status = {"scorable": True, "status": "complete"}
+        for text, verified in (
+            ("EDIT|The record does not decide the count.|The bag totals are unknown.", True),
+            ("EDIT|conclusion|The record does not decide the count.|The bag totals are unknown.", True),
+            ("EDIT|steps/0|The record does not decide the count.|The bag totals are unknown.", False),
+        ):
+            with self.subTest(text=text):
+                row = single_replacement_result(text, status, "case", "conclusion[0]",
+                                                implicit_target=True, section_alias="conclusion")
+                self.assertEqual(row["verified"], verified)
+
+    def test_combined_check_text_preserves_scope_without_accepting_unknown_evidence(self):
+        packet = {"citation_map": {"a": {}, "b": {}}, "retained_excerpts": [{"id": "s1"}]}
+        text = ("CHECK|a|s1|Evidence and its scope in one field.\n"
+                "CHECK|b|s1|Evidence.|Contrast.\nCLEAR|No binding gap.")
+        verdict, checks = check_witnesses(text, packet, combined_check_text=True)
+        self.assertEqual(verdict, "CLEAR|No binding gap.")
+        self.assertIsNone(checks[0]["contrast"])
+        with self.assertRaisesRegex(ValueError, "unknown source"):
+            check_witnesses(text.replace("a|s1", "a|unassigned"), packet, combined_check_text=True)

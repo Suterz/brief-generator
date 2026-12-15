@@ -115,7 +115,8 @@ def explanation(call, prior, out, rows):
     save(out / "task-results.json", {case: joined(row["tasks"]) for case, row in rows.items()})
 
 
-def parse_application(role, status, text, packet, *, allow_transfer=False, conditional_contrast=False):
+def parse_application(role, status, text, packet, *, allow_transfer=False, conditional_contrast=False,
+                      combined_check_text=False):
     if not status["scorable"]:
         return task_row(role, status, "", packet, presentation=True)
     try:
@@ -123,15 +124,16 @@ def parse_application(role, status, text, packet, *, allow_transfer=False, condi
                                           conditional_contrast=conditional_contrast)
     except ValueError as error:
         return {"verified": False, "status": status["status"], "findings": [], "protocol_error": str(error)}
-    return {**task_row(role, status, verdict, packet, presentation=True), "result_proof": proof}
+    return {**task_row(role, status, verdict, packet, presentation=True, combined_check_text=combined_check_text),
+            "result_proof": proof}
 
 
-def parse_explanation(status, text, packet, *, anchored=True, retain_overlaps=False):
+def parse_explanation(status, text, packet, *, anchored=True, retain_overlaps=False, combined_check_text=False):
     observations = [line.replace("DEFER_BINDING|", "COVERED_ELSEWHERE|", 1)
                     for line in text.splitlines() if line.startswith("DEFER_BINDING|")]
     verdict = "\n".join(line for line in text.splitlines() if not line.startswith("DEFER_BINDING|"))
     row = task_row("explanations", status, verdict, packet, anchored=anchored, presentation=True,
-                   retain_overlaps=retain_overlaps)
+                   retain_overlaps=retain_overlaps, combined_check_text=combined_check_text)
     if row["verified"] and observations:
         try:
             row["binding_observations"] = relation_result("\n".join(observations), packet,

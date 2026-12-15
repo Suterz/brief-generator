@@ -362,3 +362,62 @@ Log each call, suite and final operation separately for time and
 accuracy reports. Keep 40 compact and 35 historical execution
 gated, even though their frozen loaders are available. The
 original two sealed holdouts are never used by this runner.
+
+## Iteration 7 — first clean single-brief benchmark
+
+**Initial state.** The prior clean multi-brief 20-case run was
+16/20 strict. Targeted citation and single-brief edit diagnostics
+passed, but did not qualify the reviewer.
+
+**Intervention.** `q8-single-20-9290999` froze one complete
+brief per primary, adjudication and replacement-selection call.
+Kept the four responsibilities, native Q8 settings, role evidence
+checks, conditional worked proof and scoped repair grading.
+Zero reasoning was not disqualifying by itself; no case was
+retried and no verdict reused.
+
+**Results.** **18/20 strict first pass**: historical 4/4, compact
+6/8, fresh 8/8. All ten valid briefs accepted; all ten defects
+recognized in the verified role outputs; eight defective
+briefs had sufficient verified final repairs. No unsafe
+acceptance, substantive false rejection, unnecessary blocking
+edit, cap hit or execution failure. Notably, both original
+projection and both acoustic controls pass. The two incompletes
+are:
+
+| Case | Earliest failure |
+|---|---|
+| Compact lighting negative `transfer-02` | The binding role's two CHECK records combine the evidence and scope contrast within one field, rather than using a second separator. Both actual IDs and evidence are correct; the inference role supplies a sufficient conditional fix. The failed parse prevented verified consolidation from running. |
+| Compact sorting negative `transfer-06` | The isolated selector gives a sufficient edit to the only assigned sentence, but echoes `conclusion` rather than `conclusion[0]`. The original field has exactly one sentence. The raw fixed-location check fails despite the unambiguous identity. |
+
+**Offline evidence and next change.** In the separate
+`format-replay-offline/` receipt, accept combined evidence/scope
+text without inventing a missing contrast; still require two
+distinct checked locations and valid source IDs. Verify a
+legacy section alias only if it uniquely denotes the assigned
+sentence. This recovers both dispositions and the sorting edit
+without an extra model call. The lighting drafts are compatible
+and sufficient as proposals, but no verified single replacement
+was selected in the original run, so offline this is **20/20
+dispositions, 19/20 with completed repair selection**. The raw
+18/20 remains. Do not silently create an edit or count
+unexecuted selection as pass.
+
+Freeze the two format allowances on the single-brief reviewer.
+For its isolated repair call, also stop requiring the model to
+restate the single assigned target; reject any wrong explicit
+target and retain the full original brief and exact locator
+in the receipt. Keep the original conditions for verification,
+scope, and sufficiency. Re-run every case from scratch before
+the 40-case gate. This is supported progress on two specific
+protocol obstacles, not another model or budget trial.
+
+**Cost and regressions.** 76/76 calls completed with reported
+reasoning; zero-reasoning acceptance was available but unused.
+Minimum extra context headroom 3,372 tokens. Model-call
+time 44,787.85s (12h26m28s): historical 4h57m54s, compact
+3h10m18s, fresh 4h18m16s. Peak process RSS 58.32 GiB,
+device VRAM 23,874 MiB. No API spend or offline replay inference.
+The prior projection-citation and unlabeled multi-case repair
+failures were not reproduced. Both holdouts remain sealed,
+and 40/35 have not started.

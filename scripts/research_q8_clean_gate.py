@@ -11,11 +11,14 @@ from scripts.research_local_task_transfer import (
 )
 from scripts.research_q8_task_boundary import ELIGIBLE
 from scripts.research_q8_gate_diagnostics import DEFER, MERGE, replacement_results
-from scripts.research_q8_final_contracts import BINDING, SINGLE_MERGE, single_replacement_result
+from scripts.research_q8_final_contracts import (
+    BINDING, IMPLICIT_TARGET_MERGE, SINGLE_MERGE, single_replacement_result,
+)
 from scripts.research_q8_task_followup import (
     FRESH_HASHES, RESULT_PROOF, RESULT_PROOF_CONDITIONAL, adapt_fresh, adjusted,
     parse_application, parse_explanation,
 )
+from scripts.research_task_anchors import exact_claims
 
 
 def target_locations(packet):
@@ -85,7 +88,15 @@ def repair_targets(results):
     return output
 
 
-def consolidate_repairs(call, directory, results, targets, capture, *, batched, single_repair=False):
+def sole_sentence_alias(locus, packet):
+    section, marker, _ = locus.rpartition("[")
+    if marker and [loc for loc in exact_claims(packet) if loc.startswith(section + "[")] == [locus]:
+        return section
+    return None
+
+
+def consolidate_repairs(call, directory, results, targets, capture, *, batched, single_repair=False,
+                        implicit_target=False):
     """Choose one grounded replacement only when a target has distinct alternatives."""
     pending = [(case, locus, item["replacement_options"])
                for case, rows in targets.items() for locus, item in rows.items()
@@ -118,13 +129,17 @@ def consolidate_repairs(call, directory, results, targets, capture, *, batched, 
                 selected_rows.append(proposal)
                 subjects.add(subject)
         pending = held
-        messages = [{"role": "system", "content": SINGLE_MERGE if single_repair else MERGE}]
+        prompt = IMPLICIT_TARGET_MERGE if implicit_target else SINGLE_MERGE if single_repair else MERGE
+        messages = [{"role": "system", "content": prompt}]
         inventory = {}
+        aliases = {}
         for case, locus, options in selected_rows:
             packet = next(row["input"][1] for label, row in requests.items() if label.startswith(case + "."))
             if single_repair:
                 messages.extend([packet, {"role": "user", "content":
                                            f"Edit target {locus}\n" + json.dumps(options)}])
+                if implicit_target:
+                    aliases[case] = sole_sentence_alias(locus, json.loads(packet["content"]))
             else:
                 messages.extend([{"role": "user", "content": f"CASE {case}; edit target {locus}"}, packet,
                                  {"role": "user", "content": json.dumps(options, ensure_ascii=False)}])
@@ -134,7 +149,8 @@ def consolidate_repairs(call, directory, results, targets, capture, *, batched, 
         text = final_text(out, label) if status["scorable"] else ""
         if single_repair:
             (case, locus), = inventory.items()
-            report = single_replacement_result(text, status, case, locus)
+            report = single_replacement_result(text, status, case, locus, implicit_target=implicit_target,
+                                               section_alias=aliases.get(case))
         else:
             report = replacement_results(text, status, inventory)
         save(out / f"{label}.selection.json", report)
