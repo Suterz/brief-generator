@@ -6,6 +6,7 @@ from unittest.mock import patch
 from scripts.diagnose_reasoning import schema_response_format
 from scripts.research_holistic import preflight
 from scripts.research_q8_json_repair import REPAIR_SCHEMA, parse_replacement
+from scripts.research_q8_json_roles import parse_role
 
 
 class Q8JsonRepairTests(TestCase):
@@ -47,3 +48,39 @@ class Q8JsonRepairTests(TestCase):
         self.assertEqual(api.call_args_list[0].args[2], {"messages": messages, "response_format": fmt})
         self.assertEqual(api.call_args_list[1].args[2]["content"], rendered)
         self.assertEqual(ready["reserved_headroom"], 24576 - 13800 - 200)
+
+    def test_json_citation_requires_exact_unbound_evidence_and_witness(self):
+        status = {"scorable": True, "status": "complete"}
+        packet = {"citation_map": {"facts/f1": {"direct": ["s1"]}, "conclusion[0]": {"direct": ["s1"]}},
+                  "retained_excerpts": [{"id": "s1", "quote": "The records are organized by date."},
+                                       {"id": "s2", "quote": "The recorded date is 1912."}]}
+        answer = {"checks": [{"location": loc, "sources": ["s1"], "basis": "Check the stated date scope."}
+                             for loc in packet["citation_map"]],
+                  "summary": "The year needs its retained original entry.",
+                  "findings": [{"location": "facts/f1", "source": "s2", "quote": "The recorded date is 1912.",
+                                "reason": "The unbound excerpt supplies the year."}]}
+        good = parse_role(json.dumps(answer), status, packet, "bindings")
+        self.assertEqual(good["findings"][0]["source"], "s2")
+        for field, wrong in (("source", "s1"), ("quote", "The recorded date is 1921."),
+                             ("location", "conclusion[9]")):
+            with self.subTest(field=field):
+                bad = {**answer, "findings": [{**answer["findings"][0], field: wrong}]}
+                self.assertFalse(parse_role(json.dumps(bad), status, packet, "bindings")["verified"])
+
+    def test_factual_json_summary_is_not_a_second_verdict(self):
+        status = {"scorable": True, "status": "complete"}
+        packet = {"citation_map": {"facts/f1": {"direct": ["s1"]}, "conclusion[0]": {"direct": ["s1"]}},
+                  "retained_excerpts": [{"id": "s1", "quote": "The rule applies only to small swings."}]}
+        answer = {"checks": [{"location": loc, "sources": ["s1"], "basis": "Check the small-angle scope."}
+                             for loc in packet["citation_map"]],
+                  "summary": "The first fact correctly limits the rule.",
+                  "findings": [{"location": "conclusion[0]", "source": "s1",
+                                "quote": "The rule applies only to small swings.",
+                                "reason": "The conclusion extends the rule beyond small swings.",
+                                "replacement": "For small swings, the rule gives the comparison."}],
+                  "binding_observations": []}
+        row = parse_role(json.dumps(answer), status, packet, "recorded_facts")
+        self.assertTrue(row["verified"])
+        self.assertEqual(row["findings"][0]["kind"], "material_correction")
+        bad = {**answer, "unresolved": "The task cannot be resolved."}
+        self.assertFalse(parse_role(json.dumps(bad), status, packet, "recorded_facts")["verified"])

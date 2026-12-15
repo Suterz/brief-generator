@@ -60,6 +60,54 @@ reasoning/output lengths and model time against saved
 delimiter calls. No policy, role or wider benchmark changes
 occur in this pilot.
 
+## Iteration 2 — live JSON repair compatibility
+
+**Initial state.** The saved delimiter repair controls were
+3/3 sufficient (pendulum, bookbinding and shadow). The full
+delimiter benchmark is the separately preserved 19/20.
+
+**Intervention and result.** `q8-json-repair-03593c2` changed
+only the final serialization request on those three exact
+single-brief selections. All **3/3** returned verified native
+reasoning and schema-valid final objects. All edits were
+independently sufficient: the pendulum ratio is under the
+small-angle model, the bookbinding damage count is assigned
+to test copies, and the three-meter shadow prediction is
+conditional on the same sunlight angle and level ground.
+No target echo, no incorrect binding, no cap hit, and no
+additional model call. The previous 3/3 quality is preserved,
+not improved by counting structure alone.
+
+**Cost.** Delimiter 547.84s and 1,543 reasoning tokens across
+three calls; JSON 511.46s and 1,220. Each schema-bearing prompt
+was 106 input tokens larger. Peak JSON RSS 56.29 GiB,
+device VRAM 23,498 MiB. No API spend. This small pilot
+does not prove a general speed advantage.
+
+**Next experiment.** Use role-specific JSON objects with two
+grounded checks, a neutral summary, and findings. Derive clear
+from the absence of findings after validation, not from an
+independent terminal token that can contradict them. Retain
+an explicit unresolved reason, exact applied source witnesses,
+authorized excerpts, example results and controlling premises
+or contrasts, full TARGET sentence for a material explanation,
+and nonblocking binding observations. Existing Python
+evidence and role checks remain independent of the grammar.
+JSON is parsed directly; no intermediary delimiter or
+model-based formatting pass.
+
+The eight-call first-role comparison is preselected:
+both historical acoustic application tasks, both projection
+binding tasks, conditional versus flawed sorting explanations,
+archive explanation deferral, and the previously contradictory
+pendulum factual result. Identical full user packets and native
+settings. Grade verified semantic sufficiency and newly
+introduced errors separately from schema completion. Offline
+conversion of seven previously valid role results reproduces
+the original action data; negative controls preserve exact
+authorization and prohibit unresolved results alongside edits.
+The running pilot does not qualify the full role pipeline.
+
 ## Delimiter baseline completed — `q8-single-20-654c29c`
 
 **Initial state and intervention.** The previous single-brief

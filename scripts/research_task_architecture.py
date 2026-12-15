@@ -126,7 +126,11 @@ def parse_task(text, packet, role, *, candidate=False, presentation_quotes=False
         decision = relation_result(verdict, packet, presentation_quotes=presentation_quotes)
     else:
         decision = checked_findings(verdict, packet, role, role_contract=True,
-                                    presentation_quotes=presentation_quotes)
+                                     presentation_quotes=presentation_quotes)
+    return {**scope_findings(decision, role, retain_overlaps=retain_overlaps), "evidence_checks": checks}
+
+
+def scope_findings(decision, role, *, retain_overlaps=False):
     overlaps, owned = [], []
     for finding in decision["findings"]:
         loc = finding.get("location", "")
@@ -139,7 +143,7 @@ def parse_task(text, packet, role, *, candidate=False, presentation_quotes=False
             owned.append(finding)
     if overlaps:
         decision.update(findings=owned, application_observations=overlaps)
-    return {**decision, "evidence_checks": checks}
+    return decision
 
 
 def joined(tasks):

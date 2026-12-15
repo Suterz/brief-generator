@@ -71,6 +71,39 @@ def resolve_witness(excerpt, quote, *, presentation_quotes=False):
     return offsets
 
 
+def finding_from_fields(kind, location, source, first, last, packet, *, fragments=None, presentation_quotes=False):
+    binding = packet["citation_map"].get(location)
+    if binding is None:
+        raise ValueError("unknown claim location")
+    authorized = set().union(*binding.values())
+    if kind == "MATERIAL":
+        bound = authorized_source(source, authorized, packet["retained_excerpts"])
+        item = {"kind": "material_correction", "location": location, "source": bound,
+                "reason": first, "replacement": last}
+        if source != bound:
+            item["reported_source"] = source
+        return item
+    if kind != "CITATION":
+        raise ValueError("unknown finding type")
+    retained = [row["quote"] for row in packet["retained_excerpts"] if row["id"] == source]
+    if source in authorized or len(retained) != 1:
+        raise ValueError("citation repair must supply a retained unbound source")
+    if fragments is None:
+        offsets = resolve_witness(retained[0], first, presentation_quotes=presentation_quotes)
+    else:
+        fragment = fragments.get(first)
+        if fragment is None or fragment["span"] != source:
+            raise ValueError("citation fragment ID is not bound to the reported excerpt")
+        start, end = fragment["start"], fragment["end"]
+        if not 0 <= start < end <= len(retained[0]) or retained[0][start:end] != fragment["quote"]:
+            raise ValueError("citation fragment does not match the original excerpt")
+        offsets = (start, end)
+    if offsets is None:
+        raise ValueError("citation witness is not uniquely present in the original excerpt")
+    return {"kind": "citation_repair", "location": location, "source": source,
+            "witness_offsets": offsets, "reason": last}
+
+
 def parse_findings(text, packet, *, fragments=None, presentation_quotes=False):
     lines = text.strip().splitlines()
     if lines == ["CLEAR"]:
@@ -84,38 +117,8 @@ def parse_findings(text, packet, *, fragments=None, presentation_quotes=False):
         fields = [value.strip() for value in line.split("|", 4)]
         if len(fields) != 5 or not all(fields):
             raise ValueError("invalid finding line")
-        kind, location, source, first, last = fields
-        binding = packet["citation_map"].get(location)
-        if binding is None:
-            raise ValueError("unknown claim location")
-        authorized = set().union(*binding.values())
-        if kind == "MATERIAL":
-            bound = authorized_source(source, authorized, packet["retained_excerpts"])
-            item = {"kind": "material_correction", "location": location, "source": bound,
-                    "reason": first, "replacement": last}
-            if source != bound:
-                item["reported_source"] = source
-        elif kind == "CITATION":
-            retained = [row["quote"] for row in packet["retained_excerpts"] if row["id"] == source]
-            if source in authorized or len(retained) != 1:
-                raise ValueError("citation repair must supply a retained unbound source")
-            if fragments is None:
-                offsets = resolve_witness(retained[0], first, presentation_quotes=presentation_quotes)
-            else:
-                fragment = fragments.get(first)
-                if fragment is None or fragment["span"] != source:
-                    raise ValueError("citation fragment ID is not bound to the reported excerpt")
-                start, end = fragment["start"], fragment["end"]
-                if not 0 <= start < end <= len(retained[0]) or retained[0][start:end] != fragment["quote"]:
-                    raise ValueError("citation fragment does not match the original excerpt")
-                offsets = (start, end)
-            if offsets is None:
-                raise ValueError("citation witness is not uniquely present in the original excerpt")
-            item = {"kind": "citation_repair", "location": location, "source": source,
-                    "witness_offsets": offsets, "reason": last}
-        else:
-            raise ValueError("unknown finding type")
-        findings.append(item)
+        findings.append(finding_from_fields(*fields, packet, fragments=fragments,
+                                            presentation_quotes=presentation_quotes))
     return findings
 
 
