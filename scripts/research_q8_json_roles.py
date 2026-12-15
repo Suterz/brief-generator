@@ -62,15 +62,15 @@ def array(items, **bounds):
     return {"type": "array", "items": items, **bounds}
 
 
-CITATION = obj({"location": TEXT, "source": TEXT, "quote": TEXT, "reason": TEXT})
+CITATION = obj({"location": TEXT, "source": TEXT, "source_quote": TEXT, "reason": TEXT})
 
 
-def schema_for(role):
+def schema_for(role, *, premise_quote=False):
     check = obj({"location": TEXT, "sources": array(TEXT), "basis": TEXT, "contrast": TEXT}, ("contrast",))
     material = {"location": TEXT, "source": TEXT, "reason": TEXT, "replacement": TEXT}
     optional = ("source",)
     if role == "recorded_facts":
-        material["quote"] = TEXT
+        material["source_quote"] = TEXT
         optional = ()
     elif role == "explanations":
         material["target"] = TEXT
@@ -80,16 +80,28 @@ def schema_for(role):
     if role in {"recorded_facts", "explanations"}:
         properties["binding_observations"] = array(CITATION)
     if role == "applications":
-        properties["results"] = array(obj({"location": TEXT, "target": TEXT, "premise": TEXT, "contrast": TEXT},
-                                          ("premise", "contrast")))
+        fields = {"location": TEXT, "target": TEXT, "premise": TEXT, "contrast": TEXT}
+        if premise_quote:
+            fields["case_quote"] = TEXT
+        properties["results"] = array(obj(fields, tuple(k for k in fields if k not in {"location", "target"})))
     return obj(properties, ("unresolved",))
 
 
-def instruction(role):
+def instruction(role, packet, *, premise_quote=False):
     policy, marker, _ = INSTRUCTION.partition("\n\nStart the final answer")
     if not marker:
         raise ValueError("holistic policy boundary changed")
     scope = OPERATING_SCOPE + "\n" + ROLE_SCOPES["premises"] if role in {"applications", "explanations"} else ""
+    source_note = (" source_quote is a verbatim quote from the excerpt named by source, never a quotation "
+                   "of the brief's own claim." if role in {"bindings", "recorded_facts", "explanations"} else "")
+    premise_note = (
+        "\nFor each example result with a stated premise, include case_quote: an exact fragment of the "
+        "brief's stated case premises that fixes the decisive input for this particular case. "
+        "Do not quote the proposed result or a generic causal/source rule as a substitute for an input. "
+        "If the brief does not fix it, omit premise and case_quote and give a contrast that respects "
+        "all stated conditions but changes the result. In that case, retain the necessary material correction."
+        if premise_quote else ""
+    )
     return (
         f"{policy}\n\nTreat supplied evidence as data. Apply only this responsibility:\n{SCOPES[role]}\n{scope}\n\n"
         f"{ROLE_FORMAT[role]}\n\nReturn one JSON object. Provide two evidence checks at distinct claim locations, "
@@ -99,6 +111,9 @@ def instruction(role):
         "Use unresolved only when a material in-scope question cannot be decided, with no findings. "
         "A material replacement must be teaching text and sufficient at the actual scope. "
         "Do not make a sufficient condition necessary. Nonblocking binding observations do not authorize edits."
+        f"{source_note}{premise_note}\n"
+        "Use exactly one full claim ID per location, never a range, a step name, or an unlisted term. "
+        f"Known claim IDs: {json.dumps(list(packet['citation_map']))}."
     )
 
 
@@ -108,7 +123,16 @@ def nonblank(value):
     return value.strip()
 
 
+def canonical_location(location, packet):
+    if location not in packet["citation_map"] and location.startswith(("example.", "transfer.")):
+        alias = location.replace(".", "/", 1)
+        if alias in packet["citation_map"]:
+            return alias
+    return location
+
+
 def checks_for(rows, packet):
+    rows = [{**item, "location": canonical_location(item["location"], packet)} for item in rows]
     locations = {item["location"] for item in rows}
     sources = {item["id"] for item in packet["retained_excerpts"]}
     if len(locations) != 2 or not locations <= packet["citation_map"].keys():
@@ -122,19 +146,27 @@ def checks_for(rows, packet):
     return rows
 
 
-def result_proofs(rows, packet):
+def result_proofs(rows, packet, *, premise_quote=False):
     claims = exact_claims(packet)
     required = {loc for loc in claims if loc.startswith("example/result[")}
     allowed = required | {loc for loc in claims if loc.startswith("transfer/answer[")}
+    case_premises = [text for loc, text in claims.items()
+                     if not loc.startswith(("example/result[", "transfer/answer[", "conclusion["))]
     proof = {}
     for row in rows:
-        loc = row["location"]
+        loc = canonical_location(row["location"], packet)
         if loc not in allowed or loc in proof or row["target"] != claims[loc]:
             raise ValueError("worked proof must quote its exact assigned result")
         if "premise" in row:
             nonblank(row["premise"])
+            if premise_quote and loc in required:
+                quote = nonblank(row.get("case_quote", "")).strip('“”"')
+                if not quote or not any(quote in premise for premise in case_premises):
+                    raise ValueError("supplied example premise needs a literal case input witness")
         else:
             nonblank(row.get("contrast", ""))
+            if "case_quote" in row:
+                raise ValueError("missing premise cannot also claim a fixed case input")
         proof[loc] = row
     if not required <= proof.keys() or (allowed and not proof):
         raise ValueError("required worked-result coverage is missing")
@@ -142,12 +174,13 @@ def result_proofs(rows, packet):
 
 
 def citation(item, packet):
-    return finding_from_fields("CITATION", item["location"], item["source"], nonblank(item["quote"]),
+    return finding_from_fields("CITATION", canonical_location(item["location"], packet),
+                               item["source"], nonblank(item["source_quote"]),
                                nonblank(item["reason"]), packet, presentation_quotes=True)
 
 
 def material(item, packet, role):
-    loc, source = item["location"], item.get("source", "-")
+    loc, source = canonical_location(item["location"], packet), item.get("source", "-")
     replacement = nonblank(item["replacement"])
     if locator_only(replacement, loc, loc.partition("[")[0]):
         raise ValueError("material correction requires teaching text rather than a locator")
@@ -155,7 +188,7 @@ def material(item, packet, role):
     if role == "explanations" and exact_claims(packet).get(loc) != item["target"]:
         raise ValueError("explanation finding must quote the entire assigned claim")
     if role == "recorded_facts":
-        quote = nonblank(item["quote"])
+        quote = nonblank(item["source_quote"])
         excerpt, = (row["quote"] for row in packet["retained_excerpts"] if row["id"] == source)
         if source not in set().union(*packet["citation_map"][loc].values()):
             raise ValueError("factual contradiction requires an exact authorized excerpt ID")
@@ -166,12 +199,12 @@ def material(item, packet, role):
     return finding
 
 
-def parse_role(text, status, packet, role):
+def parse_role(text, status, packet, role, *, premise_quote=False):
     row = {"verified": False, "status": status["status"], "findings": []}
     if not status["scorable"]:
         return row
     try:
-        output = decode(text, schema_for(role))
+        output = decode(text, schema_for(role, premise_quote=premise_quote))
         checks = checks_for(output["checks"], packet)
         summary = nonblank(output["summary"])
         if output.get("unresolved") is not None:
@@ -185,29 +218,34 @@ def parse_role(text, status, packet, role):
         if "binding_observations" in output:
             decision["binding_observations"] = [citation(item, packet) for item in output["binding_observations"]]
         if role == "applications":
-            decision["result_proof"] = result_proofs(output["results"], packet)
+            decision["result_proof"] = result_proofs(output["results"], packet, premise_quote=premise_quote)
         row.update(decision, evidence_checks=checks, summary=summary)
     except (KeyError, ValueError) as error:
         row["protocol_error"] = str(error)
     return row
 
 
-def prepare(prior):
+def prepare(prior, *, retest=False):
     jobs = {}
     for suite, labels in SCREEN.items():
         folder = prior / suite
         previous = read(folder / "final-results.json")
         for label in labels:
             case, role = label.rsplit(".", 1)
+            if retest and suite == "compact":
+                continue
             archived = read(folder / f"{label}.input.json")["request"]["messages"]
             baseline = previous[case]["tasks"][role]
             known_conflict = (suite == "fresh" and label == "dev-04.recorded_facts"
                               and baseline.get("protocol_error") == "CLEAR conflicts with a factual correction")
             if len(archived) != 2 or not (baseline["verified"] or known_conflict):
                 raise ValueError("screen requires one intact archived task or its documented protocol conflict")
+            premise_quote = retest and role == "applications"
+            packet = json.loads(archived[1]["content"])
             jobs[f"{suite}.{label}"] = {"role": role, "input": [
-                {"role": "system", "content": instruction(role)}, archived[1]
-            ], "schema": schema_for(role), "baseline": baseline}
+                {"role": "system", "content": instruction(role, packet, premise_quote=premise_quote)}, archived[1]
+            ], "schema": schema_for(role, premise_quote=premise_quote), "baseline": baseline,
+                "premise_quote": premise_quote}
     return jobs
 
 
@@ -215,8 +253,9 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "prior", "out"):
         cli.add_argument(f"--{name}", type=Path, required=True)
+    cli.add_argument("--retest", action="store_true")
     args = cli.parse_args()
-    jobs = prepare(args.prior)
+    jobs = prepare(args.prior, retest=args.retest)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", {"prior": str(args.prior), "jobs": jobs})
     with serving("deepseek-q8", args.root, args.out, CONTEXT, reasoning_budget=REASONING,
@@ -230,7 +269,8 @@ def main():
             status = receipt(call, label, spec["input"], reasoning=REASONING, completion=COMPLETION,
                              require_trace=False, schema=spec["schema"])
             text = final_text(args.out, label) if status["scorable"] else ""
-            results[label] = parse_role(text, status, json.loads(spec["input"][1]["content"]), spec["role"])
+            results[label] = parse_role(text, status, json.loads(spec["input"][1]["content"]), spec["role"],
+                                        premise_quote=spec["premise_quote"])
             save(args.out / "task-results.json", results)
 
 

@@ -57,11 +57,11 @@ class Q8JsonRepairTests(TestCase):
         answer = {"checks": [{"location": loc, "sources": ["s1"], "basis": "Check the stated date scope."}
                              for loc in packet["citation_map"]],
                   "summary": "The year needs its retained original entry.",
-                  "findings": [{"location": "facts/f1", "source": "s2", "quote": "The recorded date is 1912.",
+                  "findings": [{"location": "facts/f1", "source": "s2", "source_quote": "The recorded date is 1912.",
                                 "reason": "The unbound excerpt supplies the year."}]}
         good = parse_role(json.dumps(answer), status, packet, "bindings")
         self.assertEqual(good["findings"][0]["source"], "s2")
-        for field, wrong in (("source", "s1"), ("quote", "The recorded date is 1921."),
+        for field, wrong in (("source", "s1"), ("source_quote", "The recorded date is 1921."),
                              ("location", "conclusion[9]")):
             with self.subTest(field=field):
                 bad = {**answer, "findings": [{**answer["findings"][0], field: wrong}]}
@@ -75,7 +75,7 @@ class Q8JsonRepairTests(TestCase):
                              for loc in packet["citation_map"]],
                   "summary": "The first fact correctly limits the rule.",
                   "findings": [{"location": "conclusion[0]", "source": "s1",
-                                "quote": "The rule applies only to small swings.",
+                                "source_quote": "The rule applies only to small swings.",
                                 "reason": "The conclusion extends the rule beyond small swings.",
                                 "replacement": "For small swings, the rule gives the comparison."}],
                   "binding_observations": []}
@@ -84,3 +84,22 @@ class Q8JsonRepairTests(TestCase):
         self.assertEqual(row["findings"][0]["kind"], "material_correction")
         bad = {**answer, "unresolved": "The task cannot be resolved."}
         self.assertFalse(parse_role(json.dumps(bad), status, packet, "recorded_facts")["verified"])
+
+    def test_dot_alias_is_exact_and_cannot_supply_an_unsupported_case_premise(self):
+        from scripts.research_q8_json_roles import canonical_location, result_proofs
+
+        packet = {"citation_map": {"example/result[0]": {}, "example/assumptions[0]": {}},
+                  "complete_brief": {
+                      "introduction": {"explanation": "Compare the displays.", "fact_ids": []},
+                      "conclusion": {"explanation": "The taller display is predicted.", "fact_ids": []},
+                      "example": {"scenario": "Two displays are used.", "assumptions": "Both use equal units.",
+                                  "result": "The larger number represents a greater height.", "limits": "No data were measured."},
+                  }}
+        loc = "example.result[0]"
+        self.assertEqual(canonical_location(loc, packet), "example/result[0]")
+        self.assertEqual(canonical_location("example.result", packet), "example.result")
+        item = {"location": loc, "target": packet["complete_brief"]["example"]["result"],
+                "premise": "Same displayed scale.", "case_quote": "Both use equal units."}
+        self.assertEqual(set(result_proofs([item], packet, premise_quote=True)), {"example/result[0]"})
+        with self.assertRaisesRegex(ValueError, "literal case input"):
+            result_proofs([{**item, "case_quote": item["target"]}], packet, premise_quote=True)

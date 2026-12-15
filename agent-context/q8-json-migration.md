@@ -143,3 +143,43 @@ both expansion gates remain closed. Run the precommitted
 three-call JSON repair comparison. This isolates format
 and runtime compatibility without changing the model,
 semantic instructions, source evidence or adjudication rule.
+
+## Iteration 3 — four-role JSON screen and targeted revision
+
+**Initial state.** Delimiter reference 19/20; JSON repair
+compatibility 3/3. The eight matched role calls are a
+diagnostic, not a clean benchmark.
+
+**Results.** `q8-json-roles-30dc864`: **8/8 schema-valid finals
+and verified native completions; only 3/8 strict role outcomes**.
+The compact archive deferral and both sorting explanations
+passed without changing scope. Five failed; one also involved
+a genuine semantic miss:
+
+| Role case | Earliest failure |
+|---|---|
+| Valid acoustics | Exact full result sentences and evidence were present, but `example.result[1]` and related dotted paths were not canonical. A narrow offline dot alias maps only an exact known loc, recovering this case without inference. |
+| Flawed acoustics | Noncanonical locations and an unsafe proposed CLEAR. It treats the source's general brightness relationship as fixing energy in this particular example, despite absent relative amplitudes. Normalizing IDs would not fix the semantic decision. |
+| Flawed projection | The correct fact attachment is present; another proposal names a whole step instead of a specific sentence, and another adds a separate term attachment not represented in the citation map. Do not guess either target. |
+| Valid projection | Both reasoning summaries are sound, but the check records contain free-text ranges rather than unique claim locations. |
+| Flawed pendulums | The earlier conflicting terminal CLEAR is gone. A sufficient repair was proposed, but its witness quotes the brief's false assertion instead of the authorized source. |
+
+**Cost.** 8,066.19s (2h14m26s) and 28,966 reasoning tokens
+versus 8,220.18s (2h17m00s) and 31,298 for the same delimiter
+task slots. JSON peak process RSS 58.25 GiB, device VRAM
+23,844 MiB. No API spend. The schema is structurally compatible;
+semantic and identity regressions block rollout.
+
+**Next intervention.** Hold the passing compact tasks and
+test only the five failures. Provide the canonical claim IDs
+and make `source_quote` explicitly name the cited excerpt's
+quote, never the brief's claim. Accept dotted aliases only
+for exact known example/transfer locations; never guess from
+paragraphs or ranges. Test an additional, separately identified
+**case input witness** on the acoustic pair: a claimed fixed
+determinant must quote the specific supplied condition; a
+generic source relation cannot stand in for an example input.
+If absent, require a counterexample within the actual assumptions.
+This change addresses the observed false accept directly, rather
+than assuming an effect of serialization alone. Same weights,
+settings, full user packets and evidence. No expansion or holdouts.
