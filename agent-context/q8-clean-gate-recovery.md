@@ -421,3 +421,23 @@ device VRAM 23,874 MiB. No API spend or offline replay inference.
 The prior projection-citation and unlabeled multi-case repair
 failures were not reproduced. Both holdouts remain sealed,
 and 40/35 have not started.
+
+### Offline parser safeguard (no change to the running gate)
+
+The raw-response audit found one unsafe parser interpretation:
+`EDIT|conclusion[9]|reason` looked syntactically like an
+implicit-target edit whose replacement text was just `conclusion[9]`.
+An explicit wrong locator can never stand in for teaching text.
+The narrow guard rejects a bare locator in the replacement field
+(even with surrounding display quotes) while leaving the exact
+replacement and external target assignment untouched for real edits.
+
+Offline regression tests now cover that malformed response and
+other supported locator forms. Replayed all 66 archived primary
+outputs and five archived repair selections: all parse with the
+new parser, and no previously valid finding or replacement changed.
+The offline completeness limit remains 19/20 because one selector
+never ran, and the original clean result remains 18/20. The
+detached `654c29c` run was not modified or interrupted; use its
+own frozen rules for its report. This change spent no GPU time
+or API budget. All 144 offline tests passed. No gate expansion.

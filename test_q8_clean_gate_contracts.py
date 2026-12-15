@@ -57,6 +57,16 @@ class Q8CleanGateContractTests(TestCase):
                                                 implicit_target=True, section_alias="conclusion")
                 self.assertEqual(row["verified"], verified)
 
+    def test_locator_alone_is_not_accepted_as_implicit_replacement_text(self):
+        status = {"scorable": True, "status": "complete"}
+        for locator in ("conclusion[9]", "`steps/0[1]`", "facts/f4", "conclusion"):
+            with self.subTest(locator=locator):
+                row = single_replacement_result(
+                    f"EDIT|{locator}|The totals do not justify the ranking.", status,
+                    "case", "conclusion[0]", implicit_target=True, section_alias="conclusion")
+                self.assertFalse(row["verified"])
+                self.assertIn("not replacement teaching text", row["protocol_error"])
+
     def test_combined_check_text_preserves_scope_without_accepting_unknown_evidence(self):
         packet = {"citation_map": {"a": {}, "b": {}}, "retained_excerpts": [{"id": "s1"}]}
         text = ("CHECK|a|s1|Evidence and its scope in one field.\n"

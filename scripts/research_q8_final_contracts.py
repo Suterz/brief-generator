@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 
 from briefgen.contracts import read, save
 from scripts.research_holistic import api, host_memory, sample_gpu, serving
@@ -94,7 +95,18 @@ def single_replacement_result(text, status, case, locus, *, implicit_target=Fals
             elif len(fields) == needed + 1 and section_alias and fields[0] == section_alias:
                 line = "|".join([action, locus, *fields[1:]])
         text = f"{case}|{line}"
-    return replacement_results(text, status, {case: locus})
+    report = replacement_results(text, status, {case: locus})
+    if not report["verified"]:
+        return report
+    replacement = report["proposals"][case].get("replacement", "").strip(' `\"“”')
+    if replacement and (replacement in {locus, section_alias}
+                        or re.fullmatch(r"(?:introduction|conclusion|steps/\d+|visible_relationships/\d+|"
+                                        r"example/(?:scenario|assumptions|result|limits)|"
+                                        r"transfer/(?:question|answer|reasoning))\[\d+\]|facts/f\d+",
+                                        replacement)):
+        return {"verified": False, "status": status["status"],
+                "protocol_error": "an edit target is not replacement teaching text"}
+    return report
 
 
 def main():
