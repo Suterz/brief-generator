@@ -82,8 +82,9 @@ def schema_for(role, *, premise_quote=False):
     if role == "applications":
         fields = {"location": TEXT, "target": TEXT, "premise": TEXT, "contrast": TEXT}
         if premise_quote:
-            fields["case_quote"] = TEXT
-        properties["results"] = array(obj(fields, tuple(k for k in fields if k not in {"location", "target"})))
+            fields.update(case_quote={"type": "string"}, supported={"type": "boolean"})
+            properties["unresolved"] = array(TEXT, maxItems=1)
+        properties["results"] = array(obj(fields, ("premise", "contrast")))
     return obj(properties, ("unresolved",))
 
 
@@ -95,11 +96,13 @@ def instruction(role, packet, *, premise_quote=False):
     source_note = (" source_quote is a verbatim quote from the excerpt named by source, never a quotation "
                    "of the brief's own claim." if role in {"bindings", "recorded_facts", "explanations"} else "")
     premise_note = (
-        "\nFor each example result with a stated premise, include case_quote: an exact fragment of the "
-        "brief's stated case premises that fixes the decisive input for this particular case. "
-        "Do not quote the proposed result or a generic causal/source rule as a substitute for an input. "
-        "If the brief does not fix it, omit premise and case_quote and give a contrast that respects "
-        "all stated conditions but changes the result. In that case, retain the necessary material correction."
+        "\nFor every result, supported is true only if the actual case premises establish that prediction. "
+        "For a supported example result put an exact fragment of the brief's stated case premise in "
+        "case_quote and explain how it fixes the decisive input. The outcome itself or a general source rule "
+        "cannot supply an unreported input. If the brief does not fix the determinant, set supported to false, "
+        "leave case_quote empty, give a contrast consistent with all stated conditions, and report the "
+        "material correction. For a transfer answer, the applicable premise can also be established by its "
+        "authorized source; case_quote may be empty. Use unresolved as an array, empty if none."
         if premise_quote else ""
     )
     return (
@@ -157,16 +160,19 @@ def result_proofs(rows, packet, *, premise_quote=False):
         loc = canonical_location(row["location"], packet)
         if loc not in allowed or loc in proof or row["target"] != claims[loc]:
             raise ValueError("worked proof must quote its exact assigned result")
-        if "premise" in row:
-            nonblank(row["premise"])
-            if premise_quote and loc in required:
-                quote = nonblank(row.get("case_quote", "")).strip('“”"')
+        if premise_quote:
+            if not row["supported"]:
+                nonblank(row.get("contrast", ""))
+            elif loc in required:
+                quote = nonblank(row["case_quote"]).strip('“”"')
                 if not quote or not any(quote in premise for premise in case_premises):
                     raise ValueError("supplied example premise needs a literal case input witness")
+            if row["supported"]:
+                nonblank(row.get("premise", ""))
+        elif "premise" in row:
+            nonblank(row["premise"])
         else:
             nonblank(row.get("contrast", ""))
-            if "case_quote" in row:
-                raise ValueError("missing premise cannot also claim a fixed case input")
         proof[loc] = row
     if not required <= proof.keys() or (allowed and not proof):
         raise ValueError("required worked-result coverage is missing")
@@ -207,10 +213,13 @@ def parse_role(text, status, packet, role, *, premise_quote=False):
         output = decode(text, schema_for(role, premise_quote=premise_quote))
         checks = checks_for(output["checks"], packet)
         summary = nonblank(output["summary"])
-        if output.get("unresolved") is not None:
+        unresolved = output.get("unresolved")
+        if premise_quote and isinstance(unresolved, list):
+            unresolved = unresolved[0] if unresolved else None
+        if unresolved is not None:
             if output["findings"]:
                 raise ValueError("findings cannot accompany an unresolved role")
-            findings = [{"kind": "withhold", "reason": nonblank(output["unresolved"])}]
+            findings = [{"kind": "withhold", "reason": nonblank(unresolved)}]
         else:
             findings = [citation(item, packet) if role == "bindings" else material(item, packet, role)
                         for item in output["findings"]]
@@ -218,14 +227,19 @@ def parse_role(text, status, packet, role, *, premise_quote=False):
         if "binding_observations" in output:
             decision["binding_observations"] = [citation(item, packet) for item in output["binding_observations"]]
         if role == "applications":
-            decision["result_proof"] = result_proofs(output["results"], packet, premise_quote=premise_quote)
+            proofs = result_proofs(output["results"], packet, premise_quote=premise_quote)
+            if premise_quote and unresolved is None:
+                repair_locations = {item["location"] for item in findings}
+                if any(proof["supported"] == (loc in repair_locations) for loc, proof in proofs.items()):
+                    raise ValueError("worked evidentiary decisions and material findings disagree")
+            decision["result_proof"] = proofs
         row.update(decision, evidence_checks=checks, summary=summary)
     except (KeyError, ValueError) as error:
         row["protocol_error"] = str(error)
     return row
 
 
-def prepare(prior, *, retest=False):
+def prepare(prior, *, retest=False, applications_only=False):
     jobs = {}
     for suite, labels in SCREEN.items():
         folder = prior / suite
@@ -234,13 +248,15 @@ def prepare(prior, *, retest=False):
             case, role = label.rsplit(".", 1)
             if retest and suite == "compact":
                 continue
+            if applications_only and role != "applications":
+                continue
             archived = read(folder / f"{label}.input.json")["request"]["messages"]
             baseline = previous[case]["tasks"][role]
             known_conflict = (suite == "fresh" and label == "dev-04.recorded_facts"
                               and baseline.get("protocol_error") == "CLEAR conflicts with a factual correction")
             if len(archived) != 2 or not (baseline["verified"] or known_conflict):
                 raise ValueError("screen requires one intact archived task or its documented protocol conflict")
-            premise_quote = retest and role == "applications"
+            premise_quote = (retest or applications_only) and role == "applications"
             packet = json.loads(archived[1]["content"])
             jobs[f"{suite}.{label}"] = {"role": role, "input": [
                 {"role": "system", "content": instruction(role, packet, premise_quote=premise_quote)}, archived[1]
@@ -254,8 +270,9 @@ def main():
     for name in ("root", "prior", "out"):
         cli.add_argument(f"--{name}", type=Path, required=True)
     cli.add_argument("--retest", action="store_true")
+    cli.add_argument("--applications-only", action="store_true")
     args = cli.parse_args()
-    jobs = prepare(args.prior, retest=args.retest)
+    jobs = prepare(args.prior, retest=args.retest, applications_only=args.applications_only)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", {"prior": str(args.prior), "jobs": jobs})
     with serving("deepseek-q8", args.root, args.out, CONTEXT, reasoning_budget=REASONING,

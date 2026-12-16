@@ -183,3 +183,53 @@ If absent, require a counterexample within the actual assumptions.
 This change addresses the observed false accept directly, rather
 than assuming an effect of serialization alone. Same weights,
 settings, full user packets and evidence. No expansion or holdouts.
+
+## Iteration 4 — exact role identity recovered; application contract still fails
+
+**Initial state.** The first eight-call role screen was 3/8
+strict (4/8 if exact dotted aliases are accepted offline).
+The five-call retest addresses the remaining raw failures;
+the passing compact results are not rerun or relabeled.
+
+**Results.** `q8-json-role-retest-145ae1d`: all five requests
+verified native reasoning and schema-valid JSON. **3/5 strict**
+on these five, up from 0/5 raw. Both projection roles now pass:
+exactly the two required bindings on the flawed version, and
+no unnecessary additions on valid projection. The pendulum
+factual role now quotes the actual authorized source and gives
+a sufficient correction. Combined with the unchanged compact
+roles this is a diagnostic **6/8**, not an end-to-end result.
+
+Both acoustic applications remain blocked. The valid version
+correctly explains the supplied amplitude condition, but omits
+the optional `case_quote` field and uses `"None."` in the
+unresolved text field. The flawed version also omits
+`case_quote` and again declares clear: it treats the presence
+of higher frequencies as sufficient rather than verifying
+their audible strength. The structural validator correctly
+holds both, and the flawed result remains a genuine
+judgment error as well. More instructions about an optional
+field did not make it an effective proof obligation.
+
+**Cost.** Five calls cost 7,050.88s (1h57m31s) and
+26,309 reasoning tokens; the previous same five took
+5,528.82s (1h32m09s) and 19,223. Minimum extra headroom
+2,992 tokens, peak RSS 58.04 GiB, device VRAM 23,726 MiB.
+No cap, timeout, truncation or API spend.
+
+**Next.** Change the application record shape, not just
+its wording. Require an explicit supported decision and a
+case-quote field on each reported result. A supported
+worked example needs a literal case-input witness; an
+unsupported one needs a contrast and an actual material
+finding at that exact location (or an explicit unresolved
+case). Never accept a free-form “None.” as unresolved
+evidence: use an optional array of unresolved reasons,
+empty for none. Test only the acoustic pair with the same
+packet, model and serving settings. This addresses an
+optional-schema omission and checks consistency between
+per-result evidence and final findings; it does not prove
+a quote is semantically sufficient. Independently verify
+that the flawed input is identified as missing amplitude,
+and its valid twin passes. Do not transfer or open
+either holdout on another failed application result.

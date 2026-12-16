@@ -99,7 +99,9 @@ class Q8JsonRepairTests(TestCase):
         self.assertEqual(canonical_location(loc, packet), "example/result[0]")
         self.assertEqual(canonical_location("example.result", packet), "example.result")
         item = {"location": loc, "target": packet["complete_brief"]["example"]["result"],
-                "premise": "Same displayed scale.", "case_quote": "Both use equal units."}
+                "premise": "Same displayed scale.", "case_quote": "Both use equal units.", "supported": True}
         self.assertEqual(set(result_proofs([item], packet, premise_quote=True)), {"example/result[0]"})
         with self.assertRaisesRegex(ValueError, "literal case input"):
             result_proofs([{**item, "case_quote": item["target"]}], packet, premise_quote=True)
+        with self.assertRaisesRegex(ValueError, "blank evidence"):
+            result_proofs([{**item, "supported": False}], packet, premise_quote=True)
