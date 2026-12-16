@@ -6,7 +6,7 @@ from unittest.mock import patch
 from scripts.diagnose_reasoning import schema_response_format
 from scripts.research_holistic import preflight
 from scripts.research_q8_json_repair import REPAIR_SCHEMA, parse_replacement
-from scripts.research_q8_json_roles import parse_role
+from scripts.research_q8_json_roles import parse_role, schema_for
 
 
 class Q8JsonRepairTests(TestCase):
@@ -105,3 +105,16 @@ class Q8JsonRepairTests(TestCase):
             result_proofs([{**item, "case_quote": item["target"]}], packet, premise_quote=True)
         with self.assertRaisesRegex(ValueError, "blank evidence"):
             result_proofs([{**item, "supported": False}], packet, premise_quote=True)
+
+    def test_keyed_results_require_every_target_without_reproducing_target_text(self):
+        from scripts.research_q8_json_repair import decode
+
+        targets = {"example/result[0]": "One result.", "example/result[1]": "Another result."}
+        schema = schema_for("applications", premise_quote=True, targets=targets)["properties"]["results"]
+        evidence = {"case_quote": "", "supported": False, "contrast": "That input could differ."}
+        payload = {key: evidence for key in targets}
+        self.assertEqual(decode(json.dumps(payload), schema), payload)
+        with self.assertRaises(ValueError):
+            decode(json.dumps({"example/result[0]": evidence}), schema)
+        with self.assertRaises(ValueError):
+            decode(json.dumps({**payload, "transfer/answer[0]": evidence}), schema)

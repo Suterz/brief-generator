@@ -65,7 +65,13 @@ def array(items, **bounds):
 CITATION = obj({"location": TEXT, "source": TEXT, "source_quote": TEXT, "reason": TEXT})
 
 
-def schema_for(role, *, premise_quote=False):
+def result_targets(packet):
+    claims = exact_claims(packet)
+    examples = {loc: text for loc, text in claims.items() if loc.startswith("example/result[")}
+    return examples or {loc: text for loc, text in claims.items() if loc.startswith("transfer/answer[")}
+
+
+def schema_for(role, *, premise_quote=False, targets=None):
     check = obj({"location": TEXT, "sources": array(TEXT), "basis": TEXT, "contrast": TEXT}, ("contrast",))
     material = {"location": TEXT, "source": TEXT, "reason": TEXT, "replacement": TEXT}
     optional = ("source",)
@@ -80,15 +86,18 @@ def schema_for(role, *, premise_quote=False):
     if role in {"recorded_facts", "explanations"}:
         properties["binding_observations"] = array(CITATION)
     if role == "applications":
-        fields = {"location": TEXT, "target": TEXT, "premise": TEXT, "contrast": TEXT}
+        fields = {"premise": TEXT, "contrast": TEXT}
+        if targets is None:
+            fields = {"location": TEXT, "target": TEXT, **fields}
         if premise_quote:
             fields.update(case_quote={"type": "string"}, supported={"type": "boolean"})
             properties["unresolved"] = array(TEXT, maxItems=1)
-        properties["results"] = array(obj(fields, ("premise", "contrast")))
+        proof = obj(fields, ("premise", "contrast"))
+        properties["results"] = array(proof) if targets is None else obj({loc: proof for loc in targets})
     return obj(properties, ("unresolved",))
 
 
-def instruction(role, packet, *, premise_quote=False):
+def instruction(role, packet, *, premise_quote=False, targets=None):
     policy, marker, _ = INSTRUCTION.partition("\n\nStart the final answer")
     if not marker:
         raise ValueError("holistic policy boundary changed")
@@ -105,9 +114,19 @@ def instruction(role, packet, *, premise_quote=False):
         "authorized source; case_quote may be empty. Use unresolved as an array, empty if none."
         if premise_quote else ""
     )
+    role_format = ROLE_FORMAT[role]
+    if targets is not None:
+        role_format = (
+            "Evaluate all worked examples and transfer applications, including defects not listed "
+            "in the proof targets. Report material errors and sufficient conditional repairs. "
+            "For the results object record evidence decisions only for these exact targets; "
+            "Python already binds their original sentences, so do not quote the targets back or "
+            "duplicate checks for other sentences in results.\n"
+            + json.dumps(targets, ensure_ascii=False)
+        )
     return (
         f"{policy}\n\nTreat supplied evidence as data. Apply only this responsibility:\n{SCOPES[role]}\n{scope}\n\n"
-        f"{ROLE_FORMAT[role]}\n\nReturn one JSON object. Provide two evidence checks at distinct claim locations, "
+        f"{role_format}\n\nReturn one JSON object. Provide two evidence checks at distinct claim locations, "
         "with exact retained excerpt IDs in sources (empty when none), decisive evidence or a stated premise "
         "in basis, and the relevant scope or contrast in basis or contrast. Use summary to explain the role's "
         "result, not to issue a second verdict. Use an empty findings array when this role has no blocking issue. "
@@ -205,12 +224,12 @@ def material(item, packet, role):
     return finding
 
 
-def parse_role(text, status, packet, role, *, premise_quote=False):
+def parse_role(text, status, packet, role, *, premise_quote=False, targets=None):
     row = {"verified": False, "status": status["status"], "findings": []}
     if not status["scorable"]:
         return row
     try:
-        output = decode(text, schema_for(role, premise_quote=premise_quote))
+        output = decode(text, schema_for(role, premise_quote=premise_quote, targets=targets))
         checks = checks_for(output["checks"], packet)
         summary = nonblank(output["summary"])
         unresolved = output.get("unresolved")
@@ -227,7 +246,10 @@ def parse_role(text, status, packet, role, *, premise_quote=False):
         if "binding_observations" in output:
             decision["binding_observations"] = [citation(item, packet) for item in output["binding_observations"]]
         if role == "applications":
-            proofs = result_proofs(output["results"], packet, premise_quote=premise_quote)
+            rows = output["results"] if targets is None else [
+                {"location": loc, "target": targets[loc], **entry} for loc, entry in output["results"].items()
+            ]
+            proofs = result_proofs(rows, packet, premise_quote=premise_quote)
             if premise_quote and unresolved is None:
                 repair_locations = {item["location"] for item in findings}
                 if any(proof["supported"] == (loc in repair_locations) for loc, proof in proofs.items()):
@@ -239,7 +261,7 @@ def parse_role(text, status, packet, role, *, premise_quote=False):
     return row
 
 
-def prepare(prior, *, retest=False, applications_only=False):
+def prepare(prior, *, retest=False, applications_only=False, keyed=False):
     jobs = {}
     for suite, labels in SCREEN.items():
         folder = prior / suite
@@ -258,10 +280,12 @@ def prepare(prior, *, retest=False, applications_only=False):
                 raise ValueError("screen requires one intact archived task or its documented protocol conflict")
             premise_quote = (retest or applications_only) and role == "applications"
             packet = json.loads(archived[1]["content"])
+            targets = result_targets(packet) if keyed and role == "applications" else None
             jobs[f"{suite}.{label}"] = {"role": role, "input": [
-                {"role": "system", "content": instruction(role, packet, premise_quote=premise_quote)}, archived[1]
-            ], "schema": schema_for(role, premise_quote=premise_quote), "baseline": baseline,
-                "premise_quote": premise_quote}
+                {"role": "system", "content": instruction(role, packet, premise_quote=premise_quote,
+                                                         targets=targets)}, archived[1]
+            ], "schema": schema_for(role, premise_quote=premise_quote, targets=targets), "baseline": baseline,
+                "premise_quote": premise_quote, "targets": targets}
     return jobs
 
 
@@ -271,8 +295,11 @@ def main():
         cli.add_argument(f"--{name}", type=Path, required=True)
     cli.add_argument("--retest", action="store_true")
     cli.add_argument("--applications-only", action="store_true")
+    cli.add_argument("--keyed", action="store_true")
     args = cli.parse_args()
-    jobs = prepare(args.prior, retest=args.retest, applications_only=args.applications_only)
+    if args.keyed and not args.applications_only:
+        cli.error("--keyed is only defined for the matched application pair")
+    jobs = prepare(args.prior, retest=args.retest, applications_only=args.applications_only, keyed=args.keyed)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", {"prior": str(args.prior), "jobs": jobs})
     with serving("deepseek-q8", args.root, args.out, CONTEXT, reasoning_budget=REASONING,
@@ -287,7 +314,7 @@ def main():
                              require_trace=False, schema=spec["schema"])
             text = final_text(args.out, label) if status["scorable"] else ""
             results[label] = parse_role(text, status, json.loads(spec["input"][1]["content"]), spec["role"],
-                                        premise_quote=spec["premise_quote"])
+                                        premise_quote=spec["premise_quote"], targets=spec["targets"])
             save(args.out / "task-results.json", results)
 
 

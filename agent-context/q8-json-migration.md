@@ -233,3 +233,40 @@ a quote is semantically sufficient. Independently verify
 that the flawed input is identified as missing amplitude,
 and its valid twin passes. Do not transfer or open
 either holdout on another failed application result.
+
+## Iteration 5 — mandatory premise record catches amplitude, but valid twin caps
+
+**Initial state.** Both retested acoustic calls were unverified;
+the flawed worked example was also incorrectly accepted in text.
+
+**Intervention and result.** `q8-json-required-premise-de1cfe5`:
+**1/2 strict**, an improvement from 0/2. The flawed example
+correctly identifies the unspecified relative amplitudes with a
+counterexample consistent with the stated frequencies and proposes
+a sufficient amplitude-conditional repair. Its result status and
+finding agree. The valid twin generated correct schema-valid
+content and quotes the fixed amplitude condition, but hit exactly
+12,000 reasoning tokens. It remains unverified; a correct-looking
+final cannot erase the cap. No new semantic false rejection.
+
+**Cost.** 4,819.98s (1h20m20s) and 17,603 reasoning tokens.
+Flawed pair member used 5,603 reasoning tokens and completed
+naturally. Valid needed 12,000 before the forced close; its
+actual prompt matched preflight with 2,928 tokens of reserved
+headroom, so the cap was not a context failure. Peak process
+RSS 57.82 GiB, VRAM 23,692 MiB. No API spend.
+
+**Failure analysis and next intervention.** The valid trace
+repeatedly drafted and rechecked the JSON target echoes and
+optional transfer proof records after locating the correct
+premises. Do not prescribe more reasoning tokens for repetitive
+serialization. Change the record layout instead: Python supplies
+the exact required worked-result sentences once, then a closed
+JSON map keyed by their known IDs binds the model's support
+decisions, premise witnesses and contrasts. Do not have the
+model rewrite the target sentences into JSON. The parser checks
+every required key; the model still sees and evaluates the full
+transfer and may report any material defect there. When only
+a transfer is present, its answer locations supply the proof
+targets. Compare both acoustic variants under this smaller
+contract with unchanged runtime and budgets before any full run.
