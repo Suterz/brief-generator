@@ -105,6 +105,16 @@ class Q8JsonRepairTests(TestCase):
             result_proofs([{**item, "case_quote": item["target"]}], packet, premise_quote=True)
         with self.assertRaisesRegex(ValueError, "blank evidence"):
             result_proofs([{**item, "supported": False}], packet, premise_quote=True)
+        assumptions = "Both use equal units. Both baselines are zero."
+        packet["complete_brief"]["example"]["assumptions"] = assumptions
+        result_proofs([{**item, "case_quote": assumptions}], packet, premise_quote=True)
+        unsupported = {**item, "supported": False, "case_quote": ""}
+        check = {"location": "example/result[0]", "contrast": "The baselines could differ."}
+        proofs = result_proofs([unsupported], packet, premise_quote=True, checks=[check])
+        self.assertEqual(proofs["example/result[0]"]["contrast"], check["contrast"])
+        with self.assertRaisesRegex(ValueError, "blank evidence"):
+            result_proofs([unsupported], packet, premise_quote=True,
+                          checks=[{**check, "location": "example/assumptions[0]"}])
 
     def test_keyed_results_require_every_target_without_reproducing_target_text(self):
         from scripts.research_q8_json_repair import decode
@@ -118,3 +128,17 @@ class Q8JsonRepairTests(TestCase):
             decode(json.dumps({"example/result[0]": evidence}), schema)
         with self.assertRaises(ValueError):
             decode(json.dumps({**payload, "transfer/answer[0]": evidence}), schema)
+
+    def test_schema_adjudication_never_creates_an_unmatched_binding(self):
+        from scripts.research_passage_objections import apply_decisions
+        from scripts.research_q8_json_gate import parse_adjudication
+
+        item = {"kind": "material_correction", "location": "conclusion[0]"}
+        inventory = {"candidate-1": ("facts", 0, item)}
+        raw = '{"action":"BIND_ONLY","source":"s2","reason":"Accurate claim, citation gap."}'
+        checked = parse_adjudication(raw, inventory)
+        result = {"tasks": {"facts": {"verified": True, "findings": [item]}}}
+        verifier = {"findings": []}
+        apply_decisions(result, inventory, checked, verifier)
+        self.assertEqual(result["tasks"]["facts"]["findings"], [item])
+        self.assertEqual(verifier["findings"][0]["kind"], "withhold")

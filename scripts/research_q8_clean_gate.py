@@ -19,6 +19,7 @@ from scripts.research_q8_task_followup import (
     parse_application, parse_explanation,
 )
 from scripts.research_task_anchors import exact_claims
+from scripts.research_q8_json_repair import REPAIR_FORMAT, REPAIR_SCHEMA, parse_replacement
 
 
 def target_locations(packet):
@@ -96,7 +97,7 @@ def sole_sentence_alias(locus, packet):
 
 
 def consolidate_repairs(call, directory, results, targets, capture, *, batched, single_repair=False,
-                        implicit_target=False):
+                        implicit_target=False, json_output=False):
     """Choose one grounded replacement only when a target has distinct alternatives."""
     pending = [(case, locus, item["replacement_options"])
                for case, rows in targets.items() for locus, item in rows.items()
@@ -116,6 +117,8 @@ def consolidate_repairs(call, directory, results, targets, capture, *, batched, 
         out.mkdir()
         call.out = out
     batch_no = 0
+    if json_output and (batched or not single_repair or not implicit_target):
+        raise ValueError("JSON repair selection requires one implicit target per request")
     batch_size = 3 if batched and not single_repair else 1
     while pending:
         batch_no += 1
@@ -130,6 +133,8 @@ def consolidate_repairs(call, directory, results, targets, capture, *, batched, 
                 subjects.add(subject)
         pending = held
         prompt = IMPLICIT_TARGET_MERGE if implicit_target else SINGLE_MERGE if single_repair else MERGE
+        if json_output:
+            prompt = MERGE.partition("Return CASE|")[0] + REPAIR_FORMAT
         messages = [{"role": "system", "content": prompt}]
         inventory = {}
         aliases = {}
@@ -145,12 +150,13 @@ def consolidate_repairs(call, directory, results, targets, capture, *, batched, 
                                  {"role": "user", "content": json.dumps(options, ensure_ascii=False)}])
             inventory[case] = locus
         label = f"selection-{batch_no:02}"
-        status = capture(call, label, messages)
+        status = capture(call, label, messages, schema=REPAIR_SCHEMA) if json_output else capture(call, label, messages)
         text = final_text(out, label) if status["scorable"] else ""
         if single_repair:
             (case, locus), = inventory.items()
-            report = single_replacement_result(text, status, case, locus, implicit_target=implicit_target,
-                                               section_alias=aliases.get(case))
+            report = (parse_replacement(text, status, case, locus) if json_output else
+                      single_replacement_result(text, status, case, locus, implicit_target=implicit_target,
+                                                section_alias=aliases.get(case)))
         else:
             report = replacement_results(text, status, inventory)
         save(out / f"{label}.selection.json", report)

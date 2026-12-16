@@ -65,7 +65,7 @@ def task_row(role, status, text, packet, *, anchored=False, presentation=False, 
 
 
 def historical(call, out, requests, key, assignment, *, adapter=None, parser=None, allow_closure=True,
-               capture=receipt):
+               capture=receipt, adjudicator=None):
     out.mkdir()
     call.out = out
     save(out / "requests.json", requests)
@@ -77,14 +77,15 @@ def historical(call, out, requests, key, assignment, *, adapter=None, parser=Non
             label = f"{case}.{role}"
             messages = requests[label]["input"]
             packet = json.loads(messages[1]["content"])
-            status = capture(call, label, adapter(role, messages) if adapter else messages)
+            kwargs = {"schema": requests[label]["schema"]} if "schema" in requests[label] else {}
+            status = capture(call, label, adapter(role, messages) if adapter else messages, **kwargs)
             statuses[label] = status
             text = final_text(out, label) if status["scorable"] else ""
             tasks[case][role] = (parser(role, status, text, packet) if parser else
                                  task_row(role, status, text, packet))
     save(out / "task-results.json", {case: joined(rows) for case, rows in tasks.items()})
     if not allow_closure:
-        adjudicate(call, out, out, out, capture=capture)
+        (adjudicator or adjudicate)(call, out, out, out, capture=capture)
         return
     recover = out / "application-closure"
     recover.mkdir()

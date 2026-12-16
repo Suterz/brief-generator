@@ -168,12 +168,15 @@ def checks_for(rows, packet):
     return rows
 
 
-def result_proofs(rows, packet, *, premise_quote=False):
+def result_proofs(rows, packet, *, premise_quote=False, checks=()):
     claims = exact_claims(packet)
     required = {loc for loc in claims if loc.startswith("example/result[")}
     allowed = required | {loc for loc in claims if loc.startswith("transfer/answer[")}
     case_premises = [text for loc, text in claims.items()
                      if not loc.startswith(("example/result[", "transfer/answer[", "conclusion["))]
+    example = packet["complete_brief"].get("example") or {}
+    case_premises.extend(example[field] for field in ("scenario", "assumptions", "limits") if example.get(field))
+    checked_contrasts = {row["location"]: row["contrast"] for row in checks if row.get("contrast")}
     proof = {}
     for row in rows:
         loc = canonical_location(row["location"], packet)
@@ -181,7 +184,10 @@ def result_proofs(rows, packet, *, premise_quote=False):
             raise ValueError("worked proof must quote its exact assigned result")
         if premise_quote:
             if not row["supported"]:
-                nonblank(row.get("contrast", ""))
+                contrast = row.get("contrast") or checked_contrasts.get(loc, "")
+                nonblank(contrast)
+                if "contrast" not in row:
+                    row = {**row, "contrast": contrast, "contrast_from": "same-location evidence check"}
             elif loc in required:
                 quote = nonblank(row["case_quote"]).strip('“”"')
                 if not quote or not any(quote in premise for premise in case_premises):
@@ -249,7 +255,7 @@ def parse_role(text, status, packet, role, *, premise_quote=False, targets=None)
             rows = output["results"] if targets is None else [
                 {"location": loc, "target": targets[loc], **entry} for loc, entry in output["results"].items()
             ]
-            proofs = result_proofs(rows, packet, premise_quote=premise_quote)
+            proofs = result_proofs(rows, packet, premise_quote=premise_quote, checks=checks)
             if premise_quote and unresolved is None:
                 repair_locations = {item["location"] for item in findings}
                 if any(proof["supported"] == (loc in repair_locations) for loc, proof in proofs.items()):

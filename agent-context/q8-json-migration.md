@@ -270,3 +270,34 @@ transfer and may report any material defect there. When only
 a transfer is present, its answer locations supply the proof
 targets. Compare both acoustic variants under this smaller
 contract with unchanged runtime and budgets before any full run.
+
+## Iteration 6 — keyed application proofs remove the reasoning cap
+
+`q8-json-keyed-62f4f2f`, same acoustic pair: **2/2 schema-valid,
+2/2 naturally completed, 1/2 strict on the original parser**.
+Independent review found both judgments correct. The valid brief
+states appreciable upper-harmonic amplitude. The flawed brief
+does not, and the answer contrasts weak and strong upper harmonics
+at the same listed frequencies and supplies a conditional repair.
+
+The flawed answer failed structural verification: its literal
+case-input witness spans two consecutive sentences in the same
+assumptions field. After fixing that, its counterexample was
+already present in the evidence check at the exact same location.
+Offline replay accepts these two verifiable presentations without
+editing the saved output or accepting a contrast from any other
+location. **2/2 offline strict**; the original live score stays 1/2.
+
+The pair took **3,235.32s (53m55s)** and **11,412 reasoning
+tokens** (5,306 valid / 6,106 flawed), against 4,819.98s and
+17,603 tokens for the preceding pair. Peak process RSS 57.64 GiB,
+VRAM 23,694 MiB, no API spend. No caps or semantic regressions
+on this pair.
+
+**Next:** Run the frozen fresh pendulum negative through the
+integrated native-JSON pipeline. Expect all applicable roles to
+verify, adjudication to preserve the necessary small-angle
+qualification, and any competing replacements to consolidate
+into one sufficient edit per target. Judge the answer separately
+from runtime and response-schema validation. This smoke does not
+count toward a clean 20-case benchmark.
