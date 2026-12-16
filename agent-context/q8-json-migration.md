@@ -342,3 +342,41 @@ is unbound at any claim. An already bound witness cannot be a
 citation addition. Rerun this smoke unchanged in model, packet,
 and budgets. Advance only if each role verifies and the actual
 final repair preserves the small-angle comparison.
+
+## Iteration 8 — integrated pendulum smoke passes
+
+`q8-json-gate-retest-37d9bf9`: **4/4 primary roles, 1/1 selective
+adjudication, 1/1 repair selection, 1/1 independently sufficient
+end-to-end repair**. All six calls completed with native reasoning,
+matching preflight and valid JSON. Each received the same complete
+original user packet. Adjudication tested two proposed corrections
+to the same result and retained the necessary change; selection
+consolidated them into one edit at `example/result[0]`.
+
+Independent grade: the result now conditions the factor of two on
+small swings under the same local gravity, retaining the
+square-root-of-length relationship and removing the claim that the
+ratio holds regardless of release angle. The unchanged scenario
+reports no angle. No other text edit or binding addition was
+proposed. The original smoke failure and both candidate wordings
+remain preserved.
+
+Primary calls took **2,286.71s** and **7,353 reasoning tokens**,
+versus **3,173.91s** and **11,078 tokens** for the failed primary
+calls. With adjudication and selection, the successful run took
+**2,579.57s (42m 59.57s)** and **7,930 tokens**. Minimum extra context
+reserve **8,014 tokens**; peak RSS **57.22 GiB**, peak VRAM
+**23,624 MiB**; no API spend. No cap, truncation or retry.
+Offline tests passed **153/153**. All ten archived actionable
+explanation and binding findings checked against the new role
+boundaries remain representable.
+
+**Next gate:** `q8-json-20-37d9bf9` reruns all 20 cases from
+scratch with the exact smoke-tested code and no reuse of model
+outputs. The original 4 historical + 8 compact + 8 fresh
+inventories and all 66 primary user packets are unchanged.
+Record disposition separately from final repair sufficiency.
+In particular, citation-only negatives must retain the accurate
+teaching text and receive all required bindings, and valid controls
+must have no unnecessary edits. The 40-case gate requires a clean
+20/20, and the 35-case gate requires a clean 40/40.
