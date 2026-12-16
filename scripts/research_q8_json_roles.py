@@ -71,7 +71,12 @@ def result_targets(packet):
     return examples or {loc: text for loc, text in claims.items() if loc.startswith("transfer/answer[")}
 
 
-def schema_for(role, *, premise_quote=False, targets=None):
+def has_unbound_evidence(packet):
+    retained = {excerpt["id"] for excerpt in packet["retained_excerpts"]}
+    return any(retained - set().union(*binding.values()) for binding in packet["citation_map"].values())
+
+
+def schema_for(role, *, premise_quote=False, targets=None, packet=None):
     check = obj({"location": TEXT, "sources": array(TEXT), "basis": TEXT, "contrast": TEXT}, ("contrast",))
     material = {"location": TEXT, "source": TEXT, "reason": TEXT, "replacement": TEXT}
     optional = ("source",)
@@ -92,12 +97,29 @@ def schema_for(role, *, premise_quote=False, targets=None):
         if premise_quote:
             fields.update(case_quote={"type": "string"}, supported={"type": "boolean"})
             properties["unresolved"] = array(TEXT, maxItems=1)
-        proof = obj(fields, ("premise", "contrast"))
+        if premise_quote and packet is not None:
+            fields["contrast"] = {"type": "string"}
+        proof = obj(fields, ("premise",) if premise_quote and packet is not None else ("premise", "contrast"))
         properties["results"] = array(proof) if targets is None else obj({loc: proof for loc in targets})
+    if packet is not None:
+        properties["unresolved"] = array(TEXT, maxItems=1)
+        if not has_unbound_evidence(packet):
+            if role == "bindings":
+                properties["findings"] = array(CITATION, maxItems=0)
+            if "binding_observations" in properties:
+                properties["binding_observations"] = array(CITATION, maxItems=0)
+        if role == "explanations":
+            locs = [loc for loc in exact_claims(packet)
+                    if loc in packet["citation_map"] and not loc.startswith(("example/", "transfer/"))]
+            if locs:
+                material["location"] = {"enum": locs}
+            else:
+                properties["findings"]["maxItems"] = 0
+        return obj(properties)
     return obj(properties, ("unresolved",))
 
 
-def instruction(role, packet, *, premise_quote=False, targets=None):
+def instruction(role, packet, *, premise_quote=False, targets=None, integrated=False):
     policy, marker, _ = INSTRUCTION.partition("\n\nStart the final answer")
     if not marker:
         raise ValueError("holistic policy boundary changed")
@@ -111,9 +133,31 @@ def instruction(role, packet, *, premise_quote=False, targets=None):
         "cannot supply an unreported input. If the brief does not fix the determinant, set supported to false, "
         "leave case_quote empty, give a contrast consistent with all stated conditions, and report the "
         "material correction. For a transfer answer, the applicable premise can also be established by its "
-        "authorized source; case_quote may be empty. Use unresolved as an array, empty if none."
+        "authorized source; case_quote may be empty."
         if premise_quote else ""
     )
+    if integrated and premise_quote:
+        premise_note += (
+            " Put the contrast in the unsupported result's required contrast field: describe an alternative "
+            "consistent with the case and its different outcome. For supported results use an empty contrast "
+            "unless a contrast is relevant."
+        )
+    elif premise_quote:
+        premise_note += " Use unresolved as an array, empty if none."
+    unresolved_note = (
+        "Use unresolved: [] when the role has resolved its decision, including when it reports a defect. "
+        "Use a single reason there only for a material question that cannot be decided, with no findings. "
+        if integrated else
+        "Use unresolved only when a material in-scope question cannot be decided, with no findings. "
+    )
+    binding_note = ""
+    if integrated and role == "bindings":
+        binding_note = (
+            "\nA contradiction in wording is not a binding addition; report only a missing attachment "
+            "to a retained excerpt that is not already authorized at that location."
+        )
+        if not has_unbound_evidence(packet):
+            binding_note += " No retained excerpt is unbound at any known location; findings must be empty."
     role_format = ROLE_FORMAT[role]
     if targets is not None:
         role_format = (
@@ -130,10 +174,10 @@ def instruction(role, packet, *, premise_quote=False, targets=None):
         "with exact retained excerpt IDs in sources (empty when none), decisive evidence or a stated premise "
         "in basis, and the relevant scope or contrast in basis or contrast. Use summary to explain the role's "
         "result, not to issue a second verdict. Use an empty findings array when this role has no blocking issue. "
-        "Use unresolved only when a material in-scope question cannot be decided, with no findings. "
+        f"{unresolved_note}"
         "A material replacement must be teaching text and sufficient at the actual scope. "
         "Do not make a sufficient condition necessary. Nonblocking binding observations do not authorize edits."
-        f"{source_note}{premise_note}\n"
+        f"{source_note}{premise_note}{binding_note}\n"
         "Use exactly one full claim ID per location, never a range, a step name, or an unlisted term. "
         f"Known claim IDs: {json.dumps(list(packet['citation_map']))}."
     )
@@ -184,7 +228,7 @@ def result_proofs(rows, packet, *, premise_quote=False, checks=()):
             raise ValueError("worked proof must quote its exact assigned result")
         if premise_quote:
             if not row["supported"]:
-                contrast = row.get("contrast") or checked_contrasts.get(loc, "")
+                contrast = row.get("contrast", checked_contrasts.get(loc, ""))
                 nonblank(contrast)
                 if "contrast" not in row:
                     row = {**row, "contrast": contrast, "contrast_from": "same-location evidence check"}
@@ -230,16 +274,17 @@ def material(item, packet, role):
     return finding
 
 
-def parse_role(text, status, packet, role, *, premise_quote=False, targets=None):
+def parse_role(text, status, packet, role, *, premise_quote=False, targets=None, integrated=False):
     row = {"verified": False, "status": status["status"], "findings": []}
     if not status["scorable"]:
         return row
     try:
-        output = decode(text, schema_for(role, premise_quote=premise_quote, targets=targets))
+        output = decode(text, schema_for(role, premise_quote=premise_quote, targets=targets,
+                                         packet=packet if integrated else None))
         checks = checks_for(output["checks"], packet)
         summary = nonblank(output["summary"])
         unresolved = output.get("unresolved")
-        if premise_quote and isinstance(unresolved, list):
+        if isinstance(unresolved, list):
             unresolved = unresolved[0] if unresolved else None
         if unresolved is not None:
             if output["findings"]:

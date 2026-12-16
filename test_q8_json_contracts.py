@@ -129,6 +129,23 @@ class Q8JsonRepairTests(TestCase):
         with self.assertRaises(ValueError):
             decode(json.dumps({**payload, "transfer/answer[0]": evidence}), schema)
 
+    def test_integrated_binding_distinguishes_empty_disposition_from_unbound_evidence(self):
+        status = {"scorable": True, "status": "complete"}
+        packet = {"citation_map": {"facts/f1": {"direct": ["s1"]}, "conclusion[0]": {"direct": ["s1"]}},
+                  "retained_excerpts": [{"id": "s1", "quote": "The comparison applies to small swings."}]}
+        answer = {"checks": [{"location": loc, "sources": ["s1"], "basis": "Scope is small swings."}
+                             for loc in packet["citation_map"]],
+                  "summary": "The source is already attached.", "findings": [], "unresolved": []}
+        self.assertTrue(parse_role(json.dumps(answer), status, packet, "bindings", integrated=True)["verified"])
+        proposal = {"location": "conclusion[0]", "source": "s1",
+                    "source_quote": packet["retained_excerpts"][0]["quote"], "reason": "Adds the scope."}
+        for bad in ({**answer, "unresolved": "None."}, {**answer, "findings": [proposal]}):
+            self.assertFalse(parse_role(json.dumps(bad), status, packet, "bindings", integrated=True)["verified"])
+        packet["retained_excerpts"].append({"id": "s2", "quote": "Lengths are measured in meters."})
+        addition = {**proposal, "source": "s2", "source_quote": "Lengths are measured in meters."}
+        proposed = {**answer, "findings": [addition]}
+        self.assertTrue(parse_role(json.dumps(proposed), status, packet, "bindings", integrated=True)["verified"])
+
     def test_schema_adjudication_never_creates_an_unmatched_binding(self):
         from scripts.research_passage_objections import apply_decisions
         from scripts.research_q8_json_gate import parse_adjudication

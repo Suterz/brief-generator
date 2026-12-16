@@ -301,3 +301,44 @@ qualification, and any competing replacements to consolidate
 into one sufficient edit per target. Judge the answer separately
 from runtime and response-schema validation. This smoke does not
 count toward a clean 20-case benchmark.
+
+## Iteration 7 — integrated pendulum smoke exposes role-contract failures
+
+`q8-json-gate-smoke-11fde48`: **4/4 native completions and
+schema-valid finals; 0/4 strict roles; 0/1 end-to-end**. No
+adjudication or repair selection ran because the case was
+incomplete. The full-brief packet was identical for the four
+roles and to its archived delimiter counterpart.
+
+- Recorded facts found the right defect with its exact authorized
+  witness and sufficient replacement, but also emitted the
+  placeholder `"unresolved"` as an unresolved reason.
+- Explanations used `"None."` as its unresolved reason and issued
+  a finding in the application role's example location.
+- Applications found the right missing condition and gave a
+  sufficient replacement. Its result said `supported: false` but
+  omitted the required semantic contrast. A contrast elsewhere
+  predicted what would happen if small swings were stipulated;
+  it did not show how an admissible different release changes the
+  prediction at the result location.
+- Bindings diagnosed the scope error correctly but put it in a
+  citation addition using the excerpt already authorized at that
+  location. The validator correctly rejected the action.
+
+Model time **3,173.91s (52m54s)**, **11,078 reasoning tokens**,
+minimum extra context reserve **8,064 tokens**, peak RSS
+**57.20 GiB**, peak VRAM **23,600 MiB**, no API spend. None
+hit a cap, timeout, or truncation. The delimiter smoke counterpart
+also failed end-to-end due to the factual `CLEAR` conflict, but
+its other three primary roles verified.
+
+**Next intervention.** Retain the full input and role coverage.
+Use a required zero-or-one unresolved array, make a result's
+contrast field explicit, and use the exact non-application
+claim IDs in the explanation material-finding schema. The
+binding role still evaluates the complete brief; a closed
+empty findings list is possible only when no retained excerpt
+is unbound at any claim. An already bound witness cannot be a
+citation addition. Rerun this smoke unchanged in model, packet,
+and budgets. Advance only if each role verifies and the actual
+final repair preserves the small-angle comparison.

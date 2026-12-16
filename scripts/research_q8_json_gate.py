@@ -91,8 +91,8 @@ def task_plan(packets):
             targets = result_targets(packet) if application else None
             jobs[f"{case}.{role}"] = {
                 "input": [{"role": "system", "content": instruction(
-                    role, packet, premise_quote=application, targets=targets)}, message],
-                "schema": schema_for(role, premise_quote=application, targets=targets),
+                    role, packet, premise_quote=application, targets=targets, integrated=True)}, message],
+                "schema": schema_for(role, premise_quote=application, targets=targets, packet=packet),
             }
     return jobs, assignment
 
@@ -100,7 +100,7 @@ def task_plan(packets):
 def parse(role, status, text, packet):
     application = role == "applications"
     return parse_role(text, status, packet, role, premise_quote=application,
-                      targets=result_targets(packet) if application else None)
+                      targets=result_targets(packet) if application else None, integrated=True)
 
 
 def main():
