@@ -90,3 +90,16 @@ Validate their targeted fixes separately, then freeze a new full
 repeat only once both the structural tests and this proof comparison
 pass. If the same acoustics semantic miss persists, return to
 planning rather than spending on another full repeat.
+
+The structural candidate groups possible missing-binding records by
+their eligible source IDs. Its schema permits only exact pairs where
+the source is retained and not already authorized for that claim;
+Python still checks citation necessity via the independent binding
+decision and verifies the original quote. Distinguish
+`missing_bindings` from existing support reported in `checks`.
+For explanation/app overlap, keep the exact full-sentence anchor
+and permit its real example/transfer location as a non-editing
+observation; the established owner must independently establish it.
+A quote attached to a different conclusion still fails. These are
+offline changes until the targeted replay verifies both projection
+variants, the acoustic citation records and the shadow overlap.

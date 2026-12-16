@@ -35,8 +35,8 @@ ROLE_FORMAT = {
     "explanations": (
         "For each material finding, give the entire exact target sentence, including conditions. "
         "If conditional, the counterexample must satisfy the condition. Do not turn a sufficient condition "
-        "into a necessary one. Example and transfer edits belong to the application task; use them "
-        "only as context. If an accurate assertion needs a different retained source, report a binding "
+        "into a necessary one. Example and transfer edits belong to the application task. "
+        "If an accurate assertion needs a different retained source, report a binding "
         "observation with exact quote, never a material edit or unauthorized evidence for an inference."
     ),
     "applications": (
@@ -75,9 +75,18 @@ def result_targets(packet):
     return examples or {loc: text for loc, text in claims.items() if loc.startswith("transfer/answer[")}
 
 
-def has_unbound_evidence(packet):
+def missing_binding_schema(packet):
     retained = {excerpt["id"] for excerpt in packet["retained_excerpts"]}
-    return any(retained - set().union(*binding.values()) for binding in packet["citation_map"].values())
+    groups = {}
+    for loc, binding in packet["citation_map"].items():
+        sources = tuple(sorted(retained - set().union(*binding.values())))
+        if sources:
+            groups.setdefault(sources, []).append(loc)
+    options = [obj({**CITATION["properties"], "location": {"enum": locations},
+                    "source": {"enum": list(sources)}}) for sources, locations in groups.items()]
+    if not options:
+        return array(CITATION, maxItems=0)
+    return array(options[0] if len(options) == 1 else {"anyOf": options})
 
 
 def schema_for(role, *, premise_quote=False, targets=None, packet=None):
@@ -107,14 +116,13 @@ def schema_for(role, *, premise_quote=False, targets=None, packet=None):
         properties["results"] = array(proof) if targets is None else obj({loc: proof for loc in targets})
     if packet is not None:
         properties["unresolved"] = array(TEXT, maxItems=1)
-        if not has_unbound_evidence(packet):
-            if role == "bindings":
-                properties["findings"] = array(CITATION, maxItems=0)
-            if "binding_observations" in properties:
-                properties["binding_observations"] = array(CITATION, maxItems=0)
+        if role == "bindings":
+            properties["findings"] = missing_binding_schema(packet)
+        if "binding_observations" in properties:
+            del properties["binding_observations"]
+            properties["missing_bindings"] = missing_binding_schema(packet)
         if role == "explanations":
-            locs = [loc for loc in exact_claims(packet)
-                    if loc in packet["citation_map"] and not loc.startswith(("example/", "transfer/"))]
+            locs = [loc for loc in exact_claims(packet) if loc in packet["citation_map"]]
             if locs:
                 material["location"] = {"enum": locs}
             else:
@@ -163,9 +171,22 @@ def instruction(role, packet, *, premise_quote=False, targets=None, integrated=F
             "\nA contradiction in wording is not a binding addition; report only a missing attachment "
             "to a retained excerpt that is not already authorized at that location."
         )
-        if not has_unbound_evidence(packet):
+        if missing_binding_schema(packet).get("maxItems") == 0:
             binding_note += " No retained excerpt is unbound at any known location; findings must be empty."
+    if integrated and role in {"recorded_facts", "explanations"}:
+        binding_note += (
+            "\nUse missing_bindings only for a necessary attachment of a retained excerpt not yet authorized "
+            "at that exact location. Existing support belongs in checks. Return [] if nothing is missing."
+        )
+    if integrated and role == "explanations":
+        binding_note += (
+            "\nIf you report a material application overlap, use the actual example/ or transfer/ location "
+            "and exact full sentence. It is a non-editing observation for the application role to check. "
+            "Never report it under an introduction, step or conclusion that does not contain the assertion."
+        )
     role_format = ROLE_FORMAT[role]
+    if role == "explanations" and not integrated:
+        role_format += " Use example and transfer only as context."
     if targets is not None:
         role_format = (
             "Evaluate all worked examples and transfer applications, including defects not listed "
@@ -304,8 +325,9 @@ def parse_role(text, status, packet, role, *, premise_quote=False, targets=None,
             findings = [citation(item, packet) if role == "bindings" else material(item, packet, role)
                         for item in output["findings"]]
         decision = scope_findings({"verified": True, "findings": findings}, role, retain_overlaps=True)
-        if "binding_observations" in output:
-            decision["binding_observations"] = [citation(item, packet) for item in output["binding_observations"]]
+        observations = output.get("missing_bindings" if integrated else "binding_observations")
+        if observations is not None:
+            decision["binding_observations"] = [citation(item, packet) for item in observations]
         if role == "applications":
             rows = output["results"] if targets is None else [
                 {"location": loc, "target": targets[loc], **entry} for loc, entry in output["results"].items()

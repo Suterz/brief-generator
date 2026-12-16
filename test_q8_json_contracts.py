@@ -146,6 +146,13 @@ class Q8JsonRepairTests(TestCase):
         proposed = {**answer, "findings": [addition]}
         self.assertTrue(parse_role(json.dumps(proposed), status, packet, "bindings", integrated=True)["verified"])
 
+        from scripts.research_q8_json_repair import decode
+        packet["citation_map"]["facts/f1"]["direct"] = ["s2"]
+        shape = schema_for("bindings", packet=packet)["properties"]["findings"]
+        self.assertEqual(decode(json.dumps([addition]), shape), [addition])
+        with self.assertRaises(ValueError):
+            decode(json.dumps([{**addition, "location": "facts/f1"}]), shape)
+
     def test_integrated_worked_proof_requires_a_determinant_and_a_contrast(self):
         from scripts.research_q8_json_repair import decode
 
