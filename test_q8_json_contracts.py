@@ -146,6 +146,20 @@ class Q8JsonRepairTests(TestCase):
         proposed = {**answer, "findings": [addition]}
         self.assertTrue(parse_role(json.dumps(proposed), status, packet, "bindings", integrated=True)["verified"])
 
+    def test_integrated_worked_proof_requires_a_determinant_and_a_contrast(self):
+        from scripts.research_q8_json_repair import decode
+
+        target = {"example/result[0]": "One result."}
+        packet = {"retained_excerpts": [], "citation_map": {key: {} for key in target}}
+        schema = schema_for("applications", premise_quote=True, targets=target, packet=packet)
+        proof_schema = schema["properties"]["results"]["properties"]["example/result[0]"]
+        proof = {"supported": True, "determinant": "Scale", "case_quote": "Same scale.",
+                 "contrast": "Changing either scale would break the stated equal-scale condition."}
+        self.assertEqual(decode(json.dumps(proof), proof_schema), proof)
+        for key in ("determinant", "contrast"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                decode(json.dumps({**proof, key: ""}), proof_schema)
+
     def test_schema_adjudication_never_creates_an_unmatched_binding(self):
         from scripts.research_passage_objections import apply_decisions
         from scripts.research_q8_json_gate import parse_adjudication

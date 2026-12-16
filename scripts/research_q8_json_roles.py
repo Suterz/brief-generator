@@ -21,6 +21,10 @@ SCREEN = {
     "compact": ("transfer-01.explanations", "transfer-04.explanations", "transfer-06.explanations"),
     "fresh": ("dev-04.recorded_facts",),
 }
+DETERMINANT_SCREEN = {
+    "history": ("brief-03.applications", "brief-07.applications"),
+    "fresh": ("dev-03.applications", "dev-07.applications"),
+}
 ROLE_FORMAT = {
     "recorded_facts": (
         "Report a material finding only if the factual claim would still be wrong if all relevant retained "
@@ -98,7 +102,7 @@ def schema_for(role, *, premise_quote=False, targets=None, packet=None):
             fields.update(case_quote={"type": "string"}, supported={"type": "boolean"})
             properties["unresolved"] = array(TEXT, maxItems=1)
         if premise_quote and packet is not None:
-            fields["contrast"] = {"type": "string"}
+            fields["determinant"] = TEXT
         proof = obj(fields, ("premise",) if premise_quote and packet is not None else ("premise", "contrast"))
         properties["results"] = array(proof) if targets is None else obj({loc: proof for loc in targets})
     if packet is not None:
@@ -138,9 +142,12 @@ def instruction(role, packet, *, premise_quote=False, targets=None, integrated=F
     )
     if integrated and premise_quote:
         premise_note += (
-            " Put the contrast in the unsupported result's required contrast field: describe an alternative "
-            "consistent with the case and its different outcome. For supported results use an empty contrast "
-            "unless a contrast is relevant."
+            " For each result, identify the decisive input under determinant, including any quantity the "
+            "rule uses that the scenario may not fix. In contrast, try varying that input while holding "
+            "the other stated conditions fixed. Explain either an admissible variation that defeats the "
+            "prediction, or the stated condition that excludes it. For a conditional prediction test "
+            "within its own explicit antecedent; for a direct or definitional result explain why no "
+            "free input changes it. Decide supported only after this test."
         )
     elif premise_quote:
         premise_note += " Use unresolved as an array, empty if none."
@@ -212,7 +219,7 @@ def checks_for(rows, packet):
     return rows
 
 
-def result_proofs(rows, packet, *, premise_quote=False, checks=()):
+def result_proofs(rows, packet, *, premise_quote=False, checks=(), integrated=False):
     claims = exact_claims(packet)
     required = {loc for loc in claims if loc.startswith("example/result[")}
     allowed = required | {loc for loc in claims if loc.startswith("transfer/answer[")}
@@ -227,6 +234,9 @@ def result_proofs(rows, packet, *, premise_quote=False, checks=()):
         if loc not in allowed or loc in proof or row["target"] != claims[loc]:
             raise ValueError("worked proof must quote its exact assigned result")
         if premise_quote:
+            if integrated:
+                nonblank(row["determinant"])
+                nonblank(row["contrast"])
             if not row["supported"]:
                 contrast = row.get("contrast", checked_contrasts.get(loc, ""))
                 nonblank(contrast)
@@ -300,7 +310,7 @@ def parse_role(text, status, packet, role, *, premise_quote=False, targets=None,
             rows = output["results"] if targets is None else [
                 {"location": loc, "target": targets[loc], **entry} for loc, entry in output["results"].items()
             ]
-            proofs = result_proofs(rows, packet, premise_quote=premise_quote, checks=checks)
+            proofs = result_proofs(rows, packet, premise_quote=premise_quote, checks=checks, integrated=integrated)
             if premise_quote and unresolved is None:
                 repair_locations = {item["location"] for item in findings}
                 if any(proof["supported"] == (loc in repair_locations) for loc, proof in proofs.items()):
@@ -312,9 +322,9 @@ def parse_role(text, status, packet, role, *, premise_quote=False, targets=None,
     return row
 
 
-def prepare(prior, *, retest=False, applications_only=False, keyed=False):
+def prepare(prior, *, retest=False, applications_only=False, keyed=False, determinant_screen=False):
     jobs = {}
-    for suite, labels in SCREEN.items():
+    for suite, labels in (DETERMINANT_SCREEN if determinant_screen else SCREEN).items():
         folder = prior / suite
         previous = read(folder / "final-results.json")
         for label in labels:
@@ -334,8 +344,9 @@ def prepare(prior, *, retest=False, applications_only=False, keyed=False):
             targets = result_targets(packet) if keyed and role == "applications" else None
             jobs[f"{suite}.{label}"] = {"role": role, "input": [
                 {"role": "system", "content": instruction(role, packet, premise_quote=premise_quote,
-                                                         targets=targets)}, archived[1]
-            ], "schema": schema_for(role, premise_quote=premise_quote, targets=targets), "baseline": baseline,
+                                                         targets=targets, integrated=determinant_screen)}, archived[1]
+            ], "schema": schema_for(role, premise_quote=premise_quote, targets=targets,
+                                    packet=packet if determinant_screen else None), "baseline": baseline,
                 "premise_quote": premise_quote, "targets": targets}
     return jobs
 
@@ -347,10 +358,14 @@ def main():
     cli.add_argument("--retest", action="store_true")
     cli.add_argument("--applications-only", action="store_true")
     cli.add_argument("--keyed", action="store_true")
+    cli.add_argument("--determinant-screen", action="store_true")
     args = cli.parse_args()
     if args.keyed and not args.applications_only:
         cli.error("--keyed is only defined for the matched application pair")
-    jobs = prepare(args.prior, retest=args.retest, applications_only=args.applications_only, keyed=args.keyed)
+    if args.determinant_screen and not (args.keyed and args.applications_only):
+        cli.error("--determinant-screen requires --applications-only and --keyed")
+    jobs = prepare(args.prior, retest=args.retest, applications_only=args.applications_only, keyed=args.keyed,
+                   determinant_screen=args.determinant_screen)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", {"prior": str(args.prior), "jobs": jobs})
     with serving("deepseek-q8", args.root, args.out, CONTEXT, reasoning_budget=REASONING,
@@ -365,7 +380,8 @@ def main():
                              require_trace=False, schema=spec["schema"])
             text = final_text(args.out, label) if status["scorable"] else ""
             results[label] = parse_role(text, status, json.loads(spec["input"][1]["content"]), spec["role"],
-                                        premise_quote=spec["premise_quote"], targets=spec["targets"])
+                                        premise_quote=spec["premise_quote"], targets=spec["targets"],
+                                        integrated=args.determinant_screen)
             save(args.out / "task-results.json", results)
 
 
