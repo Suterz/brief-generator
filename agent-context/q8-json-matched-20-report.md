@@ -103,3 +103,101 @@ observation; the established owner must independently establish it.
 A quote attached to a different conclusion still fails. These are
 offline changes until the targeted replay verifies both projection
 variants, the acoustic citation records and the shadow overlap.
+
+## Determinant diagnostic — stopped after the same semantic failure
+
+`q8-json-determinants-1dc4df1` completed all four calls naturally
+with native reasoning and schema-valid JSON, on byte-identical
+original packets. **3/4 strict**; both valid controls passed,
+and the flawed shadow case produced a sufficient same-angle
+qualification. The four original application judgments were
+also **3/4 semantically correct**; the requirement did not improve
+that score. The flawed acoustics output was structurally
+unverified as well: the supported records omitted the separate
+premise explanation. Filling that field would not repair the
+judgment.
+
+In the flawed acoustic trace, line 101 explicitly develops a
+compatible rival: same frequencies, negligible upper-harmonic
+amplitudes, no clearly brighter or buzzier percept. The final
+contrast mixes two alternatives: removing the listed components
+would violate the scenario; making them weak but nonzero would
+not. It then says `supported: true` and supplies no correction.
+The earliest defect is the treatment of the weak-but-present
+alternative as excluded by an implied audible amplitude. The
+frozen input never supplies that condition. Neither projection's
+binding outputs nor the shadow explanation were run in this
+application-only diagnostic.
+
+| Four matched calls | Original | Required determinant and contrast |
+|---|---:|---:|
+| Independently correct applications | 3/4 | 3/4 |
+| Runtime-verified, schema-valid completions | 4/4 | 4/4 |
+| Reasoning tokens | 17,715 | 19,272 |
+| Model-call seconds | 4,885.25 | 5,456.97 |
+
+Diagnostic per-call reasoning tokens: 4,314 / 7,602 on valid /
+flawed acoustics; 4,664 / 2,692 on valid / flawed shadows.
+Minimum extra context reserve 2,493 tokens; process RSS 58.12 GiB;
+VRAM 23,744 MiB; zero API spend. No reasoning cap, timeout, or
+truncation. Raw receipts:
+`qualification-receipts/q8-json-determinants-1dc4df1/panel`.
+Retire the determinant-only contract from consideration for a
+clean repeat. Keep the separate structural candidate offline.
+
+### Planning checkpoint: test a rival against the premises, then derive the verdict
+
+The result points to premise validation rather than counterexample
+generation: the model can already generate the witness. [Huang
+et al., ICLR 2024](https://arxiv.org/abs/2310.01798) found intrinsic
+self-correction can degrade reasoning without external feedback.
+That is evidence against an unconstrained “reconsider” call, not
+evidence about this Q8 reviewer. Here the externally checkable
+feedback is a specific case condition and an actual rival.
+
+1. Replace the independent `supported` vote with a proof outcome
+   Python derives from typed rival checks. Keep the target
+   supplied by Python, and describe one admissible variation at a
+   time. Distinguish “changes the predicted outcome” from “excluded
+   by this literal case condition.” Require an original condition
+   witness for exclusion, and reject a rival that changes a fixed
+   input or violates an explicit conditional antecedent.
+2. Build an offline control with the archived pair: absent
+   harmonics fail the explicit presence premise in both briefs;
+   weak nonzero harmonics pass that premise in both and fail the
+   additional amplitude premise only in the valid brief. Use
+   shadows as a second control: different angle is admissible for
+   the flawed unconditional claim and excluded by the valid
+   claim's own antecedent. Include unchanged numeric scale and
+   geography in the records to test that an unrelated quote does
+   not count as an exclusion. The control validates the protocol,
+   not Q8's ability to choose and evaluate the witnesses.
+3. When a decisive rival is disputed and no literal condition has
+   settled it, test selective, full-context adjudication of that
+   rival's compatibility, without giving the verifier the initial
+   vote. Keep the original brief and cite map intact, ask which
+   premise the rival violates and for its exact witness, and
+   preserve an explicit unresolved result if the two judgments
+   cannot be reconciled. Do not approve on natural-language
+   plausibility or automatically reject a valid conditional.
+4. Only after the offline control separates the four outcomes,
+   consider one bounded live comparison on the same four briefs.
+   Require 4/4 independent semantic outcomes, sufficient edits
+   on both negatives, no cap, and no extra call on already
+   demonstrated proofs. A failed comparison remains a planning
+   result; it does not authorize another full 20-case run.
+
+**Offline control ground truth.** Recovered the exact locations
+below from the four unchanged packets. These are independent
+premise labels, not model scores:
+
+| Rival | Valid brief | Flawed brief |
+|---|---|---|
+| Remove all upper harmonics while keeping the 440 Hz component. | Excluded by the listed nonzero components in `example/assumptions[1]`. | Excluded by the same presence premise. An invalid counterexample. |
+| Keep all listed frequencies, equal pitch, duration and comparable loudness; make upper components weak but nonzero. | Excluded by “the higher harmonics having appreciable amplitude” in `example/assumptions[1]`. | Admissible. The frequencies and loudness remain compatible; no appreciable-amplitude premise is given. The general brightness rule does not supply it. |
+| Hold site, level ground, vertical objects and shadow lengths fixed. Permit a second sunlight-angle tangent of 0.25 while the first has tangent 0.5. The post would be 1.5 m, not 3 m. | Excluded by the explicit same-angle antecedent in `example/result[0]`; the conditional prediction survives. | Admissible. `example/scenario[2]` gives no time for the second photo, and `example/result[0]` claims the result even if the angles differ. |
+
+A quote about comparable loudness cannot exclude weak upper
+partials. A quote about the two photos being at the same site
+cannot exclude different sunlight angles. Both are literal
+quotes and both are deliberately invalid exclusion witnesses.
