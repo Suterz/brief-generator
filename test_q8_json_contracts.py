@@ -180,3 +180,40 @@ class Q8JsonRepairTests(TestCase):
         apply_decisions(result, inventory, checked, verifier)
         self.assertEqual(result["tasks"]["facts"]["findings"], [item])
         self.assertEqual(verifier["findings"][0]["kind"], "withhold")
+
+    def test_checked_rival_survives_support_and_preserves_unresolved_locations(self):
+        from scripts.research_q8_application_decisions import application_findings
+
+        cases = {"example/result[0]": "The second signal is audibly brighter.",
+                 "transfer/answer[0]": "The listener can identify the instrument."}
+        evidence = {
+            "example/result[0]": {"support": "established", "rival": "changes_result",
+                                  "basis": "Weak nonzero upper partials need not change the perceived brightness."},
+            "transfer/answer[0]": {"support": "unresolved", "rival": "none",
+                                   "basis": "The applicable waveform is not specified."},
+        }
+        findings = application_findings(cases, evidence)
+        self.assertEqual([(row["location"], row["kind"]) for row in findings],
+                         [("example/result[0]", "material_correction"), ("transfer/answer[0]", "withhold")])
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            application_findings(cases, {"example/result[0]": evidence["example/result[0]"]})
+
+    def test_excluded_rival_is_neither_a_defect_nor_positive_support(self):
+        from scripts.research_q8_application_decisions import application_findings
+
+        loc = "example/result[0]"
+        cases = {loc: "At the same sunlight angle, height is proportional to shadow length."}
+        evaluation = {"support": "established", "rival": "excluded",
+                      "basis": "Different angles violate the explicit antecedent."}
+        self.assertEqual(application_findings(cases, {loc: evaluation}), [])
+        self.assertEqual(application_findings(cases, {loc: {**evaluation, "support": "none"}})[0]["kind"],
+                         "withhold")
+
+    def test_ordered_request_distinguishes_same_schema_with_different_field_order(self):
+        from scripts.diagnose_reasoning import ordered_request
+
+        first = {"properties": {"evidence": {"type": "string"}, "finding": {"type": "string"}}}
+        last = {"properties": dict(reversed(tuple(first["properties"].items())))}
+        self.assertEqual(first, last)
+        self.assertNotEqual(ordered_request(first), ordered_request(last))
+        self.assertEqual(list(json.loads(ordered_request(first))["properties"]), ["evidence", "finding"])

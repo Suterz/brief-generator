@@ -32,3 +32,35 @@ requires two complete 4/4 passes. 1214 download stays behind that
 gate. Full qualification on the selected 1214 stack follows 20 → 40
 → 35, with both holdouts sealed and independent repair grades required
 before each expansion.
+
+## Offline preparation while the runtime control runs
+
+The application ablation freezes the four unaltered user messages from
+`q8-json-20-37d9bf9`. The `original` arm checks the archived preflight;
+`guard` adds only the delimiter instruction about the difference between
+a label and a fixed input; `proof-first` changes only the order of the
+existing schema properties so `results` precedes `findings`. The
+constraints and entailment thresholds are unchanged in the order arm.
+Preflight and generation preserve the same schema order at the byte
+level. Store the rendered prompt, token IDs, exact completion request and
+observed final member order. The wire-order test is offline; a
+Tandem generation must confirm that the intended order takes effect.
+Select the sharing configuration after grading the runtime comparison;
+do not automatically queue either intervention.
+
+Prediction: evidence-first serialization lets the model state the
+actual case premises before committing to an empty findings list. The
+guard may independently improve distinction between presence and
+strength. Neither effect is established until the negatives get
+sufficient fixes and both positives still pass against an exact JSON
+control. If neither addresses the same semantic miss, do not put more
+fields into that contract.
+
+The offline decision control demonstrates a narrower property: once an
+admissible, result-changing rival has been independently assessed, an
+additional support record does not erase it. An excluded rival alone
+does not prove a claim, and an unresolved transfer remains visible beside
+an established example defect. This is a provisional reducer over
+already checked observations; it does not yet validate model-generated
+entailment or run in a gate. Verified 157 offline tests and confirmed the
+four frozen packets and single-variable ablation requests are intact.

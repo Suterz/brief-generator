@@ -40,7 +40,8 @@ def request(url, data=None, timeout=180):
 
 def completion(endpoint, data, timeout):
     try:
-        with request(endpoint + "/v1/chat/completions", canonical(data), timeout) as response:
+        with request(endpoint + "/v1/chat/completions", data if isinstance(data, bytes) else canonical(data),
+                     timeout) as response:
             return json.load(response)
     except HTTPError as error:
         try:

@@ -18,12 +18,12 @@ CONTEXT, REASONING, COMPLETION = 24576, 10000, 11800
 
 
 def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION, require_trace=True, schema=None,
-            expected_render=None):
+            expected_render=None, preserve_order=False):
     response_format = schema_response_format(schema) if schema is not None else None
     try:
         ready = preflight(call, "deepseek-q8", messages, CONTEXT, completion_limit=completion,
                           reasoning_effort="low", response_format=response_format,
-                          retain_render=expected_render is not None)
+                          retain_render=expected_render is not None or preserve_order, preserve_order=preserve_order)
         if expected_render is not None and any(ready[key] != value for key, value in expected_render.items()):
             raise ValueError("archived prompt or reservation differs from preflight")
     except (ValueError, RuntimeError, OSError) as error:
@@ -32,7 +32,7 @@ def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION
     else:
         save(call.out / f"{label}.preflight.json", ready)
         result = transact(call, label, messages, schema, limit=completion, cache_prompt=False, temperature=1.0,
-                          timeout_seconds=4200)
+                          timeout_seconds=4200, preserve_order=preserve_order)
         count = result.get("reasoning_tokens")
         state = ("not-reported" if count is None else "zero-reported" if count == 0 else
                  "cap-or-near-cap" if count >= reasoning - 16 else "reported")
