@@ -134,7 +134,7 @@ def pinned_identity(weights):
 
 @contextmanager
 def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_effort=None,
-            deepseek_runtime="tandem", qwen38_gpu_layers=38):
+            deepseek_runtime="tandem", qwen38_gpu_layers=38, moe_cpu_shares=None):
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     started = time.monotonic()
     runtime = root / STOCK
@@ -196,6 +196,12 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
     call = Calls(out, runtime, weights, lease)
     call.identity = {"model": model, "runtime_sha256": sha(runtime), "flags": flags,
                      "context_tokens": context, **weight_identity}
+    if moe_cpu_shares is not None:
+        if model != "deepseek-q8" or len(moe_cpu_shares) != 2:
+            raise ValueError("explicit MoE shares require the Q8 research profile")
+        shares = dict(zip(("LLAMA_MOE_CPU", "LLAMA_MOE_PREFILL_CPU"), moe_cpu_shares, strict=True))
+        env.update(shares)
+        call.identity["moe_cpu_shares"] = shares
     with model_server(runtime, weights, lease, out / "model.log", flags, env,
                       root / "runtime/tandem/gpu-runtime-owner.json", context=context) as endpoint:
         call.endpoint = endpoint
@@ -204,7 +210,7 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
         yield call
 
 
-def rendered_input(call, model, messages, reasoning_effort=None, *, response_format=None):
+def rendered_input(call, model, messages, reasoning_effort=None, *, response_format=None, retain_render=False):
     body = {"messages": messages}
     if response_format is not None:
         body["response_format"] = response_format
@@ -218,15 +224,19 @@ def rendered_input(call, model, messages, reasoning_effort=None, *, response_for
     rendered_effort = int(marker[1]) if marker else None
     if reasoning_effort is not None and rendered_effort != {"low": 50, "high": 75, "max": 100}[reasoning_effort]:
         raise ValueError("rendered template did not honor requested native reasoning effort")
-    prompt = len(api(call.endpoint, "/tokenize", {"content": rendered, "add_special": True,
-                                                   "parse_special": True})["tokens"])
-    return {"rendered_sha256": digest(rendered), "rendered_tokens": prompt,
-            "rendered_reasoning_effort": rendered_effort}
+    tokens = api(call.endpoint, "/tokenize", {"content": rendered, "add_special": True,
+                                             "parse_special": True})["tokens"]
+    result = {"rendered_sha256": digest(rendered), "rendered_tokens": len(tokens),
+              "rendered_reasoning_effort": rendered_effort}
+    if retain_render:
+        result.update(prompt=rendered, token_ids=tokens)
+    return result
 
 
 def preflight(call, model, messages, context, *, completion_limit=BUDGET + FINAL_TOKENS,
-              reasoning_effort=None, response_format=None):
-    rendered = rendered_input(call, model, messages, reasoning_effort, response_format=response_format)
+              reasoning_effort=None, response_format=None, retain_render=False):
+    rendered = rendered_input(call, model, messages, reasoning_effort,
+                              response_format=response_format, retain_render=retain_render)
     prompt = rendered["rendered_tokens"]
     reserve = context - prompt - completion_limit
     if reserve < HEADROOM:

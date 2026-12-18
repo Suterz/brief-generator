@@ -17,11 +17,15 @@ from scripts.research_task_architecture import joined, parse_task
 CONTEXT, REASONING, COMPLETION = 24576, 10000, 11800
 
 
-def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION, require_trace=True, schema=None):
+def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION, require_trace=True, schema=None,
+            expected_render=None):
     response_format = schema_response_format(schema) if schema is not None else None
     try:
         ready = preflight(call, "deepseek-q8", messages, CONTEXT, completion_limit=completion,
-                          reasoning_effort="low", response_format=response_format)
+                          reasoning_effort="low", response_format=response_format,
+                          retain_render=expected_render is not None)
+        if expected_render is not None and any(ready[key] != value for key, value in expected_render.items()):
+            raise ValueError("archived prompt or reservation differs from preflight")
     except (ValueError, RuntimeError, OSError) as error:
         result = {"status": "preflight_failure", "scorable": False, "error": str(error),
                   "reasoning_state": "native-preflight-not-verified"}
