@@ -64,3 +64,34 @@ an established example defect. This is a provisional reducer over
 already checked observations; it does not yet validate model-generated
 entailment or run in a gate. Verified 157 offline tests and confirmed the
 four frozen packets and single-variable ablation requests are intact.
+
+## Runtime comparison result — `q8-runtime-repeat-973ae21`
+
+All four requests matched the archived delimiter input and render
+hashes, fit the same reservations, and completed with verified native
+reasoning. Both arms accepted the valid acoustics brief and detected
+the free amplitude at `example/result[1]` in the flawed one. Both
+counterexamples kept the listed frequencies with weak nonzero upper
+harmonics. Both proposed repair fields began with “Specify that …”.
+The fixed-share answer includes a usable conditional inside its
+editorial directions; neither whole field is a sufficient drop-in
+replacement. This is 2/2 correct judgments in each arm, not two
+complete strict passes. No final or reasoning text was byte-identical
+to the archived counterpart.
+
+| Two calls per arm | Auto | Fixed decode/prefill |
+|---|---:|---:|
+| Model-call seconds | 3,138.67 | 3,164.78 |
+| Reasoning tokens | 11,401 | 12,893 |
+| Peak process RSS | 57.50 GiB | 57.49 GiB |
+| Peak process swap | 0 GiB | 0.12 GiB |
+| Peak device VRAM | 23,694 MiB | 23,694 MiB |
+
+No API spend or caps. The result demonstrates no semantic benefit from
+switching placement policies; one run per arm does not establish
+reproducibility. Retain `auto/auto` for the next ablation to match the
+baseline. Use the same setting for both arms and grade the live original
+control as well as the intervention. Return to runtime isolation if the
+unchanged original control exhibits material decision drift. Provisional
+research criteria still require a clean, sufficient four-case first
+pass and a fresh repeat before 1214.
