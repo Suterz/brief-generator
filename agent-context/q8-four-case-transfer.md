@@ -239,3 +239,39 @@ guard-only, the application-level semantic score improved from
 3/4 to 4/4 but structural completion degraded. Take the two exact
 acoustic packets through the witness retest before trying any
 full-role pass or 1214 installation.
+
+## Scoped witness retest — `q8-application-witness-5ef01f7`
+
+**2/2 complete, structurally verified records; 1/2 correct application
+decisions.** Both acoustic outputs now bind all witnesses, and valid
+acoustics passes. The flawed reply supplies no rival and cites component
+frequencies as if they establish enough high-frequency energy. Its
+native trace explicitly considers the weak-upper-partial case, then
+dismisses it by treating “harmonic-rich” in the authored result as
+an input and deciding the simplification is acceptable. The active
+reducer cannot preserve a rival omitted from the final evidence.
+No acoustic repair was run.
+
+The pair used 18,737 reasoning tokens (8,189 / 10,548) and
+5,443.07s, versus 17,790 tokens and about 5,127s for the same
+two original observations calls. Minimum extra reserve 3,202
+tokens, peak RSS 57.69 GiB, swap 0.14 GiB, device VRAM
+23,692 MiB; no API spend, cap, timeout, or truncation.
+Do not add another verdict or repeatedly revise witness formatting
+to address a scientific decision made before serialization.
+
+**Next test: forward application reconstruction.** Have the same
+1017 stack derive the strongest prediction supported by each complete
+original setup and its authorized rule. This task sees the complete
+brief, but does not decide whether its stated prediction is acceptable
+or whether any change is material. Explicit antecedents are allowed;
+the result's own descriptions cannot fix independent inputs. Return
+the derived outcome and its witnesses, not an edit or support vote.
+The expected result is an amplitude-conditional prediction for flawed
+acoustics, a scoped definite result for valid acoustics, and correct
+conditional versus undetermined height comparisons on the shadow pair.
+Test all four original packets. Grade the derived results independently
+before deciding whether to add a comparison step. A missing or wrong
+witness still fails; this is not a production adjudicator or a clean
+four-brief pass. If this task still silently assumes decisive missing
+inputs, stop the sequence for an architectural planning checkpoint.

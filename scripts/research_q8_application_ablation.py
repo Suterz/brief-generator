@@ -7,7 +7,8 @@ from briefgen.contracts import read, save
 from scripts.research_holistic import api, host_memory, sample_gpu, serving
 from scripts.research_local_task_transfer import CONTEXT, final_text, receipt
 from scripts.research_q8_application_decisions import (
-    APPLICATION_SCHEMA, assignments_for, evidence_instruction, parse_application_evidence,
+    APPLICATION_SCHEMA, FORWARD_SCHEMA, assignments_for, evidence_instruction, forward_assignments,
+    forward_instruction, parse_application_evidence, parse_forward_predictions,
 )
 from scripts.research_q8_final_contracts import COMPLETION, REASONING
 from scripts.research_q8_json_roles import DETERMINANT_SCREEN
@@ -46,6 +47,10 @@ def prepare(prior, arm, *, acoustics_only=False):
                 packet = json.loads(brief["content"])
                 system = {**system, "content": evidence_instruction(assignments_for(packet))}
                 schema = APPLICATION_SCHEMA
+            if arm == "forward":
+                packet = json.loads(brief["content"])
+                system = {**system, "content": forward_instruction(forward_assignments(packet))}
+                schema = FORWARD_SCHEMA
             jobs[f"{panel}.{label}"] = {
                 "messages": [system, brief], "schema": schema,
                 "expected_render": read(source / f"{label}.preflight.json") if arm == "original" else None,
@@ -57,13 +62,14 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "prior", "out"):
         cli.add_argument(f"--{name}", type=Path, required=True)
-    cli.add_argument("--arm", choices=("original", "guard", "proof-first", "observations"), required=True)
+    cli.add_argument("--arm", choices=("original", "guard", "proof-first", "observations", "forward"), required=True)
     cli.add_argument("--sharing", choices=tuple(ARMS), required=True)
     cli.add_argument("--acoustics-only", action="store_true")
     args = cli.parse_args()
     if args.acoustics_only and args.arm != "observations":
         cli.error("--acoustics-only is for the targeted observations retest")
     jobs = prepare(args.prior, args.arm, acoustics_only=args.acoustics_only)
+    parser = {"observations": parse_application_evidence, "forward": parse_forward_predictions}.get(args.arm)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", {"arm": args.arm, "sharing": args.sharing, "prior": str(args.prior),
                                   "jobs": jobs, "ordered_fields": list(next(iter(jobs.values()))["schema"]["properties"])})
@@ -87,9 +93,9 @@ def main():
                 fields = list(json.loads(final_text(args.out, label)))
             results[label] = {"runtime_verified": status["scorable"], "response_contract": status.get("response_contract"),
                               "observed_fields": fields, "expected_fields": list(job["schema"]["properties"])}
-            if args.arm == "observations" and fields and status["scorable"]:
+            if parser and fields and status["scorable"]:
                 try:
-                    results[label].update(parse_application_evidence(
+                    results[label].update(parser(
                         final_text(args.out, label), json.loads(job["messages"][1]["content"])))
                 except (KeyError, ValueError) as error:
                     results[label]["protocol_error"] = str(error)
