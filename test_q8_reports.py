@@ -4,11 +4,13 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from briefgen.contracts import digest, read, save
+from briefgen.runtime import sha
 from scripts.research_q8_metrics import summarize, transaction
 from scripts.research_q8_reports import ab, complete, decoding, plain, publish, transcription
 from scripts.research_q8_scoring import score_record
 from test_q8_plain_audit import fixture
 from test_q8_scoring import LOC, sample
+from test_q8_telemetry import LOG
 
 
 def applications(root, run, *, miss=False):
@@ -50,6 +52,30 @@ def applications(root, run, *, miss=False):
 
 
 class ReportTests(TestCase):
+    def test_unrecorded_generation_in_server_log_is_visible_without_adding_invented_call_costs(self):
+        with TemporaryDirectory() as tmp:
+            archive = Path(tmp)
+            root = archive / "reports-1214"
+            root.mkdir()
+            name = "q8-1214-ab-example"
+            names = ["archives", ab.POSTBOOT, name]
+            for run in names:
+                applications(root, run)
+            log = archive / name / "panel/model.log"
+            log.parent.mkdir(parents=True)
+            log.write_text("".join(LOG.replace("task 0", f"task {i}") for i in range(9)))
+            path = root / name
+            study = read(path / "study.json")
+            study["sessions"][name]["session_sha256"] = {"model.log": sha(log)}
+            grades = dict(read(path / "grades.json"), study_sha256=digest(study))
+            save(path / "study.json", study)
+            save(path / "grades.json", grades)
+            save(path / "scores.json", ab.evaluate(study, grades))
+            out = root / "first"
+            self.assertEqual(publish(archive, names, out)["calls"], 16)
+            self.assertIn("9 server launches for 8 client calls", (out / (name + ".md")).read_text())
+            self.assertIn(f"| {name} | 8 | 9 | 9 | 0 | 1 |", (out / "index.md").read_text())
+
     def test_completion_counts_keep_order_and_distinguish_fresh_citation_calls(self):
         call = {"completion_counts": {"difference": 0}}
         second = {"completion_counts": {"difference": 5}}

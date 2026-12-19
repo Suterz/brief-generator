@@ -12,6 +12,7 @@ from scripts.research_q8_metrics import summarize
 from scripts.research_q8_protocol import STAGES
 from scripts.research_q8_qualification import score
 from scripts.research_q8_selection import metadata
+from scripts.research_q8_telemetry import server_tasks, startup
 
 
 STAGE_NAME = {"first": "Four complete reviews", "repeat": "Four in reverse order",
@@ -219,7 +220,7 @@ def decoding(study):
     return {k: calls[k]["completion_counts"] for k in study["order"] if "completion_counts" in calls[k]}
 
 
-def report(name, loaded, earlier):
+def report(name, loaded, earlier, archive):
     study, grades, scores = loaded
     legacy = name == "archives"
     if "sessions" in study:
@@ -286,7 +287,35 @@ def report(name, loaded, earlier):
     if counts:
         summary["completion_check"] = {"checked": len(counts), "thinking_disabled": sum(
             not v["thinking"] for v in counts.values()), "differences": {k: v["difference"] for k, v in counts.items()
-                                                                      if v["difference"]}}
+                                                                       if v["difference"]}}
+    if name.startswith("q8-1214-"):
+        pin = metrics.get("session_sha256", {}).get("model.log")
+        if pin:
+            log = server_tasks(archive / name / "panel/model.log", requests, pin)
+            summary["server_tasks"] = log
+            lines.extend(["### Server log", f"{log['launches']} launches, {log['released']} releases, "
+                          f"{log['truncated']} context truncations. The server recorded "
+                          f"{cell(log['timed_eval_seconds'])} s of prompt processing and generation. "
+                          "These times are included in the call durations. Reasoning limits are checked separately.",
+                          "Check: " + cell("; ".join(log["issues"])) if log["issues"] else
+                          "All launches, token counts and timings match the client records."])
+        else:
+            lines.append("Server log unavailable for cross-checking.")
+        observed = startup(archive, name)
+        if observed:
+            summary["startup"] = observed
+            mem = observed["memory"]
+            lines.extend(["### Startup samples",
+                          f"[Observer](../baselines/startup-{name}/observer.json) · "
+                          f"{mem['host_samples']} host and {mem['gpu_samples']} GPU readings over "
+                          f"{observed['observation_seconds']} s through the initial server checks. "
+                          f"Reached readiness: {cell(observed['ready'])}. Peak VRAM {cell(mem['peak_vram_mib'])} MiB, "
+                          f"process RSS {cell(mem['peak_rss_gib'])} GiB, process / host swap "
+                          f"{cell(mem['peak_process_swap_gib'])} / {cell(mem['peak_host_swap_gib'])} GiB. "
+                          f"Minimum available RAM {cell(mem['min_host_available_gib'])} GiB. "
+                          f"Host out-of-memory kills during observation: {cell(mem['oom_kill'])}."])
+            if observed["failure"]:
+                lines.append("Observer stopped early: " + cell(observed["failure"]))
     return summary, "\n\n".join(lines), list(requests.values())
 
 
@@ -309,7 +338,7 @@ def publish(archive, names, out):
                                for r in data["shards"]]))
             continue
         study = load(root, name)
-        summary, page, measurements = report(name, study, loaded)
+        summary, page, measurements = report(name, study, loaded, archive)
         loaded[name] = study
         summaries[name], reports[name] = summary, page
         if not summary["archived"]:
@@ -329,6 +358,12 @@ def publish(archive, names, out):
         index.extend(["## New local inference", costs({"Campaign": totals}),
                       "Local API spend $0. Model-call time excludes server startup, installation and independent "
                       "grading waits. Individual reports give full session time and memory samples."])
+    logs = [(n, s["server_tasks"]) for n, s in summaries.items() if "server_tasks" in s]
+    if logs:
+        index.extend(["## 1214 server logs",
+                      table(("Study", "Client calls", "Launches", "Releases", "Context truncations", "Discrepancies"),
+                            [(name, log["client_calls"], log["launches"], log["released"], log["truncated"],
+                              len(log["issues"])) for name, log in logs])])
     index.append("[Execution data and comparisons](execution.json). Both reserved sets remain sealed.")
     out.mkdir()
     for name, page in {**reports, "index": "\n\n".join(index)}.items():

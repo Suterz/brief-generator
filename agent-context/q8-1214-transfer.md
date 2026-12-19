@@ -1,5 +1,34 @@
 # 1214 qualification: working record
 
+## Server execution and startup accounting · 19 December
+
+Hypothesis: the client records alone cannot show an extra generation
+without a receipt. Removed four sets of files from a temporary copy of
+the postboot panel. The client measured four verified calls (4,928.962 s).
+The original eight-call plan correctly rejected the copy. The server log
+still accounted for all eight launches.
+
+`scripts.research_q8_telemetry` compares launches in order, prompt and
+output counts, each timing (0.01 ms log precision), the slot length and
+truncation. Across 32 sessions the 462 earlier and eight postboot calls
+matched all 470 launches and releases, 1,580,275 prompt and 1,513,556
+generated tokens. Timed server work was 361,766.882 s within 361,780.425
+call seconds. These are overlapping historical counts. The two prior
+reasoning caps still show `stop` and `truncated = 0`. Keep both ineligible.
+Duplicate or missing launches, changed times or token counts and a context
+truncation were detected in 40/40 altered logs (five controls at each of
+eight calls). All 32 original logs have matching hashes on both hosts.
+
+The first postboot GPU and RAM readings were 31.432 and 31.808 s into
+the session, with readiness at 31.333 s. An external observer on the
+two queued 1214 sessions records the startup window separately. Validate
+its worker and server IDs, measurements and startup files before including
+the samples in a report. Keep the full call clock and grading rules fixed.
+The [report code](../scripts/research_q8_reports.py) now shows both
+cross-checks on new 1214 sessions. All four files of edition 01 reproduce
+byte for byte. `reports-1214/baselines/1017-server-tasks.json` (`bc48b538…`),
+7.342 s local replay, 250 local tests, no new model calls or API spend.
+
 ## 1214 native grammar · fixed token controls, 19 December
 
 Tested whether all 10 hand-indexed answers from the parser test can
