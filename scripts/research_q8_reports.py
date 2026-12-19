@@ -228,6 +228,55 @@ def extraction_references(archive, study):
     return links, sections
 
 
+def application_comparison(crossover, applications):
+    """Intersect the existing review checks by case. Costs include C's separate indexes, never its extension."""
+    study, _, scores = crossover
+    initial, _, assessed = applications
+    checks = {"A": {}, "B": {}, "C": {}}
+    for row in scores["records"].values():
+        flags = row["scores"]
+        checks[row["arm"]][row["case"]] = {
+            "execution": row["execution"], "science": flags["science"], "record": flags["verified"],
+            "grounding": flags["grounded"], "targets": flags["target_match"],
+        }
+    if initial["phase"] != "applications":
+        raise ValueError("compare only the four application reviews")
+    for label, row in assessed["extractions"].items():
+        review = label.removesuffix(".extract") + ".applications"
+        grade = initial["science"][review]
+        checks["C"][row["case"]] = {
+            "execution": initial["audits"][review]["execution"] and row["execution"],
+            "science": grade["science"] == "correct", "record": row["validated"],
+            "grounding": ab.grounded(grade), "targets": row["mapped"], "fidelity": row["faithful"],
+            "inventory": row["transcribed"] and not row["inventory_difference"],
+        }
+    drafts, _ = application_drafts(study, scores)
+    drafts["C"] = sum(plain.sufficient_draft(initial["science"][case.replace("/", ".") + ".applications"])
+                      for case in ab.TARGETS)
+    costs = {**study["costs"], "C": initial["measurements"]["summary"]}
+    summary, rows = {}, []
+    for arm, cases in checks.items():
+        if set(cases) != set(ab.CASES):
+            raise ValueError("unmatched application panel")
+        passed = sum(all(flags.values()) for flags in cases.values())
+        cost = costs[arm]
+        summary[arm] = {"run": (initial if arm == "C" else study)["run"], "cases": cases,
+                        "passed_review": passed, "sufficient_raw_proposals": drafts[arm], "costs": cost}
+        rows.append((arm, passed, drafts[arm], cost["calls"], cost["reasoning_tokens"], cost["call_seconds"]))
+    failures = [(case, *(", ".join(k for k, passed in checks[arm][case].items() if not passed) or "pass"
+                         for arm in checks)) for case in ab.CASES]
+    return summary, [
+        "## 1214 application comparison",
+        "Each reviewer saw the same four briefs. Review requires execution, correct science, a verified record, "
+        "grounding and exact targets on the same case. C also requires faithful extraction and agreement with "
+        "the sealed inventory. The table counts sufficient drafts independently on the two defective briefs. "
+        "C costs include its application extractions. A combined review and order checks are additional requirements for C.",
+        table(("Reviewer", "Review / 4", "Drafts / 2", "Calls", "Reasoning tokens", "Call s"), rows),
+        "Missing review checks by case. A pass here covers the application review only.",
+        table(("Brief", "A · delimiter", "B · integrated JSON", "C · separate extraction"), failures),
+    ]
+
+
 def complete(study, grades, scores, earlier):
     cfg, summary = study["config"], scores["summary"]
     result = f"{summary['strict']}/{summary['cases']} strict; {'passed' if scores['clean'] else 'blocked'}"
@@ -460,7 +509,13 @@ def publish(archive, names, out):
              table(("Study", "Result", "Science regressions on matched calls"),
                    [(f"[{s['title']}]({n}.md)", s["result"],
                      (", ".join(s["scientific_regressions"]) or "none") if s.get("comparison") else None)
-                    for n, s in summaries.items()])]
+                     for n, s in summaries.items()])]
+    data = {"order": names, "runs": summaries, "new_totals": totals, "api_usd": 0}
+    panels = [v for name, v in loaded.items() if name.startswith("q8-1214-ab-")]
+    screens = [v for v in loaded.values() if v[0].get("phase") == "applications"]
+    if len(panels) == len(screens) == 1:
+        data["applications_1214"], sections = application_comparison(panels[0], screens[0])
+        index.extend(sections)
     if calls:
         index.extend(["## New local inference", costs({"Campaign": totals}),
                       "Local API spend $0. Model-call time excludes server startup, installation and independent "
@@ -476,7 +531,7 @@ def publish(archive, names, out):
     for name, page in {**reports, "index": "\n\n".join(index)}.items():
         with (out / f"{name}.md").open("x") as stream:
             stream.write(page + "\n")
-    ab.write(out / "execution.json", {"order": names, "runs": summaries, "new_totals": totals, "api_usd": 0})
+    ab.write(out / "execution.json", data)
     return totals
 
 

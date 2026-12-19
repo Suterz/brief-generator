@@ -1,5 +1,25 @@
 # 1214 qualification: working record
 
+## Comparing the same four reviews · 19 December, before C grading
+
+The smallest aggregate count can overstate the number of usable reviews.
+B verified two records and grounded two decisions, with only one case in
+common. In the consolidated report show which checks fail together on
+each 1214 brief. Count a review only when every existing review check
+passes there, including C's inventory and fidelity if applicable. Report
+the two draft opportunities separately. C's four science calls and their
+indexes share one cost column. Additional roles and order controls stay
+in the extension report.
+
+On the original 1214 crossover this gives A 3/4 and B 1/4 before any
+writer; one sufficient proposal each. In the first unit fixture the
+scientific calls lacked the contract field. Added their actual contract
+type to the fixture. One positive and five negative offline C controls
+now agree with the screen, distinguishing lost references or qualifiers,
+wrong classification, missing proof and grounding (0.004 s). All six
+files of edition 03 reproduced unchanged via the CLI, 254 local tests
+and 18 workload commitments pass. No inference, spend or score changes.
+
 ## Literal support and reference preservation · offline, 19 December
 
 Prediction: requiring an exact setup quote would retain at least one of

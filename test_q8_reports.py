@@ -9,7 +9,8 @@ from briefgen.contracts import digest, read, save
 from briefgen.runtime import sha
 from scripts.research_q8_metrics import summarize, transaction
 from scripts.research_q8_reports import (
-    ab, complete, decoding, extraction_references, plain, publish, reference_links, transcription,
+    ab, application_comparison, complete, decoding, extraction_references, load, plain, publish, reference_links,
+    transcription,
 )
 from scripts.research_q8_scoring import score_record
 from test_q8_plain import A_EDIT, RESULT, packet
@@ -159,6 +160,26 @@ class ReportTests(TestCase):
         result, text, _ = transcription(study, plain.evaluate(study, grades))
         self.assertIn("11/12 correct scientific reviews; 6/6 faithful extractions; screen failed", result)
         self.assertIn("under reversal", text[-1])
+
+    def test_comparison_intersects_checks_per_brief_and_counts_c_extraction_once(self):
+        study, grades = fixture(False)
+        study.update(run="q8-1214-c-applications-test",
+                     measurements={"summary": {"calls": 8, "reasoning_tokens": 50, "call_seconds": 84}})
+        study["audits"].update({label: {"execution": True, "contract": "unconstrained"}
+                                for label in study["science"]})
+        study["science"]["history.brief-07.applications"]["evidence"] = False
+        grades["reviews"]["fresh.dev-07.extract"].update(references=False, faithful=False)
+        grades["study_sha256"] = digest(study)
+        assessed = plain.evaluate(study, grades)
+        with TemporaryDirectory() as tmp:
+            root, name = Path(tmp), "q8-1214-ab-example"
+            applications(root, name, miss=True)
+            comparison, lines = application_comparison(load(root, name), (study, grades, assessed))
+        self.assertEqual([v["passed_review"] for v in comparison.values()], [4, 3, 2])
+        self.assertEqual([v["sufficient_raw_proposals"] for v in comparison.values()], [2, 1, 2])
+        self.assertIn("| C | 2 | 2 | 8 | 50 | 84 |", "\n".join(lines))
+        self.assertIn("| history/brief-07 | pass | science, grounding, targets | grounding |", lines[-1])
+        self.assertIn("| fresh/dev-07 | pass | pass | fidelity |", lines[-1])
 
     def test_link_counts_reject_cross_role_groups_and_do_not_count_invented_ids(self):
         lines = {"A01": f"See {RESULT} and s1.", "A02": "s1 and s2.", "A03": "See s10, s2-1."}
