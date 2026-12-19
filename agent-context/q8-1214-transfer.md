@@ -1,5 +1,28 @@
 # 1214 qualification: working record
 
+## Fresh qualification entry point · offline rehearsal
+
+Prediction: matching by case name would miss repeated inputs in the
+historical run. Matching by the complete user message found 14 repeated
+primary requests under different names: both acoustic and both drawing
+controls. `scripts.research_q8_qualification` checks those requests and
+the required repeats, in addition to replaying every original record.
+The CPU tokenizer verified the following repeat counts in each of A,
+B and C: first 4, alternate 16, twenty 16, development 0, historical 14,
+core 34. All 32 A/B first-pass requests matched the original archives.
+On the workstation, both historical stages reconstructed the projection
+copy (`2cb7210a…`) after saving and rereading the original source.
+
+The new entry point runs one stage on a fresh server. Before starting
+another stage it recomputes the comparison and every predecessor from
+the raw receipts and independent grades. Missing accounting, altered
+inputs, an ungraded run or a failed score block expansion. C records the
+time of independent inventory acceptance before extraction. A temporary
+test server double exercised execution, objection handling, a one-target
+writer, C intake and offline grading. The tests caught deliberately
+changed results, invalid inventory timing and a fabricated pass flag.
+218 tests pass locally. No inference, qualification credit or API spend.
+
 ## Candidate selection · criteria before reading the new diagnostics
 
 `scripts.research_q8_selection` replays the installation, archive,

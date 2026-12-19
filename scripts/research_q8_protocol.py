@@ -1,6 +1,7 @@
 """The same one-brief workflow builds every live request and independently replays the raw receipts."""
 from copy import deepcopy
 from pathlib import Path
+import time
 
 from briefgen.contracts import check_brief, digest, read, save, verify_snapshots
 from briefgen.runtime import sha
@@ -84,10 +85,12 @@ class Transactions:
 
     def seal(self, jobs, prefix):
         sealed = freeze(self.folder, jobs)
+        acceptance = self.folder / f"{prefix}science-accepted.json"
         if self.call is not None:
             grade = collect_inventory(self.folder, sealed, prefix=prefix)
             if freeze(self.folder, jobs) != sealed:
                 raise ValueError("scientific finals changed before extraction")
+            save(acceptance, {"epoch": time.time(), "grades_sha256": grade})
         else:
             if read(self.folder / f"{prefix}science.json") != sealed:
                 raise ValueError("scientific receipts differ from the sealed originals")
@@ -95,9 +98,12 @@ class Transactions:
             check_inventory(sealed, inventory)
             grade = digest(inventory)
         signal = read(self.folder.parent / f"{prefix}science-ready.json")
-        if signal["science_sha256"] != digest(sealed):
+        accepted = read(acceptance)
+        if (signal["science_sha256"] != digest(sealed) or accepted["grades_sha256"] != grade
+                or accepted["epoch"] < signal["epoch"]):
             raise ValueError("science notification differs from the seal")
-        self.seals[prefix] = {"science_sha256": digest(sealed), "grades_sha256": grade, "epoch": signal["epoch"]}
+        self.seals[prefix] = {"science_sha256": digest(sealed), "grades_sha256": grade,
+                              "ready": signal["epoch"], "accepted": accepted["epoch"]}
 
     def bundle(self, root, case, ref, original, amended):
         path = self.folder / f"{case}.original-bundle.json"

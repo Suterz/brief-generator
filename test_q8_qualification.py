@@ -1,0 +1,225 @@
+from contextlib import contextmanager
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import time
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+from briefgen.contracts import digest, read, save
+from briefgen.runtime import process_identity
+from scripts import research_q8_qualification as q
+from scripts.research_q8_capture import expected_text
+from scripts.research_q8_inputs import instructions
+from scripts.research_q8_metrics import HOST_ZONE
+from scripts.research_q8_plain_audit import FIDELITY
+from scripts.research_q8_plain_screen import publish
+from test_q8_protocol import CHECKS, CLEAR
+from test_q8_resolution import LOC, READING, fixture
+
+
+class QualificationTests(TestCase):
+    """Exercise capture to grading in a temporary fixture with a local test double for inference."""
+
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.archive = self.root / "reviewer-v8"
+        self.name = "q8-1214-unit"
+        self.worker = self.archive / self.name
+        self.worker.mkdir(parents=True)
+        self.panel = self.worker / "panel"
+        self.report = self.archive / "reports-1214" / self.name
+        self.model = {"model": q.MODEL}
+        self.pid = os.getpid()
+        self.identity = process_identity(self.pid)
+        self.selection = {"comparison": {"runs": {"install": "q8-install-1214-test"}, "raw_ids": [],
+                                         "sessions": [{"pid": self.pid + 1, "boot": self.identity[0], "end": 0,
+                                                       "runtime_sha256": "prior", "model_sha256": digest(self.model)}]}}
+        self.basis = "The sole record s1 reports 50, while the conclusion says 25."
+        self.proposal = {"kind": "material", "passages": ["F01"], "location": LOC, "source": "s1",
+                         "source_quote": READING, "replacements": [READING]}
+        for which in ("read_session", "check_mapping", "previous_stages", "workload", "session"):
+            self.enterContext(patch.object(q, which))
+        q.session.side_effect = self.server
+        q.read_session.return_value = self.model
+        q.check_mapping.return_value = {}
+        q.previous_stages.return_value = [], {}
+        self.enterContext(patch("builtins.print"))
+        self.enterContext(patch.dict("scripts.research_q8_scoring.COUNTS", {"unit": (0, 1, 0, 3)}))
+
+    @contextmanager
+    def server(self, root, out, model):
+        out.mkdir()
+        save(out / "runtime.json", {"model": self.model, "pid": self.pid})
+        save(out / "environment.json", {"revision": "unit", "started_epoch": time.time(), "api_usd": 0,
+                                         "boot": self.identity[0]})
+        save(out / "load.json", {"startup_seconds_including_weight_verification": 0.01})
+        for label in ("loaded", "native-probes"):
+            save(out / f"{label}.json", {"unit": True})
+        stamp = datetime.now(HOST_ZONE).strftime("%Y/%m/%d %H:%M:%S.%f")
+        (out / "gpu-memory.csv").write_text(f"{stamp},0,888,2048\n")
+        save(out / "host-memory.jsonl", {"epoch": time.time(), "VmRSS": 8192, "VmSwap": 0,
+                                         "SwapFree": 128, "SwapTotal": 128})
+        yield SimpleNamespace(out=out, runtime_pid=self.pid, endpoint="fixture", identity=self.model)
+
+    def run_case(self, arm):
+        users = {"probe": fixture()[0]}
+        key = {"probe": {"expected": "material_correction", "subject": "scale"}}
+        jobs, roles = instructions(arm, users)
+        config = {"stage": "development", "suite": "unit", "arm": arm, "seed": 437, "roles": roles,
+                  "case_order": list(users), "messages_sha256": digest(users), "key_sha256": digest(key),
+                  "earlier": [], "write_single": True, "citation_rereview": False}
+        batch = config, users, key, jobs
+        q.workload.return_value = batch
+        cmd = ["scripts.research_q8_qualification", "--stage", config["stage"]]
+        save(self.worker / "launch.json", {"revision": "unit", "cmd": cmd, "pid": self.pid,
+                                          "identity": self.identity})
+        save(self.worker / "started.json", {"cmd": cmd, "epoch": time.time()})
+        (self.worker / "worker.pid").write_text(str(self.pid))
+        (self.worker / "run.log").write_text("fixture\n")
+        observations = [self.proposal, {"kind": "clear", "passages": ["E01"]}, {"kind": "clear", "passages": ["B01"]}]
+        if arm == "A":
+            replies = [CHECKS + f'CONTRADICTED|{LOC}|s1|"{READING}"|{self.basis}|{READING}', CLEAR, CLEAR]
+        else:
+            replies = [f"{LOC} contradicts s1, “{READING}” Replace with: {READING}",
+                       "No inference changes.", "No citation changes.", json.dumps({"observations": observations})]
+        replies.extend(["KEEP|candidate-1|" + self.basis,
+                        json.dumps({"action": "edit", "justification": self.basis, "replacement": READING})])
+        answers = iter(enumerate(replies))
+
+        def submit(fds, *_):
+            seal = read(self.panel / "science.json")
+            grades = {label: {"science": "correct", "basis": self.basis, "repair": "sufficient" if n == 0 else "none",
+                              "observations": [{**observations[n], "basis": self.basis}]}
+                      for n, label in enumerate(jobs)}
+            publish(self.panel, {"science_sha256": digest(seal), "grader": "unit", "reviews": grades})
+            return fds, [], []
+
+        def tokenize(text, **kw):
+            return SimpleNamespace(ids=[0, 128799, 31, 128803, 47, 128804, 128822 if text.endswith("</think>") else 128821])
+
+        def api(_, path, data):
+            if path == "/apply-template":
+                return {"prompt": expected_text(data, data.get("temperature") == 0)}
+            return {"tokens": tokenize(data["content"]).ids}
+
+        def generate(_, data, timeout):
+            n, text = next(answers)
+            off = data["temperature"] == 0
+            if off:
+                self.assertNotIn("complete_brief", str(data))
+                self.assertTrue((self.panel / "science-accepted.json").exists())
+            self.assertNotIn("probe", str(data))
+            self.assertEqual(timeout, 4200)
+            return {"id": f"fixture-{n}", "choices": [{"finish_reason": "stop", "message": {
+                "content": text, "reasoning_content": "" if off else "PRIVATE TRACE"}}],
+                "usage": {"prompt_tokens": 7, "completion_tokens": 90,
+                          "completion_tokens_details": {"reasoning_tokens": 0 if off else 51}}}
+
+        with patch("scripts.research_q8_capture.api", side_effect=api), \
+                patch("scripts.diagnose_reasoning.completion", side_effect=generate) as calls, \
+                patch("scripts.research_q8_plain_screen.select.select", side_effect=submit):
+            q.execute(self.root, self.panel, self.selection, batch)
+        self.assertEqual(calls.call_count, len(replies))
+        save(self.worker / "ended.json", {"epoch": time.time(), "code": 0})
+        (self.worker / "exit-code").write_text("0\n")
+        tokenizer = SimpleNamespace(encode=tokenize)
+        q.audit(self.archive, self.name, tokenizer)
+        study = read(self.report / "study.json")
+        self.assertNotIn("PRIVATE TRACE", json.dumps(study))
+        record = study["records"]["probe"]
+        self.assertEqual(record["result"]["edits"][LOC]["replacement"], READING)
+        self.assertEqual(record["costs"]["calls"], len(replies))
+        self.assertEqual(record["costs"]["reasoning_tokens"], 255)
+        grade = {"record_sha256": digest(record), "basis": self.basis, "compatible": True,
+                 "premises": True, "evidence": True, "unnecessary": False,
+                 "roles": {role: {"science": "correct", "basis": self.basis} for role in roles["probe"]},
+                 "objections": {"candidate-1": {"action": "KEEP", "basis": self.basis}},
+                 "edits": {LOC: {"quality": "sufficient", "drafts": ["sufficient"], "basis": self.basis}}}
+        if arm == "C":
+            grade["extraction"] = {**dict.fromkeys(FIDELITY, True), "faithful": True, "basis": self.basis,
+                                   "response_sha256": record["calls"]["extract"]["response_sha256"]}
+        grades = {"grader": "unit", "study_sha256": digest(study), "reviews": {"probe": grade}}
+        save(self.report / "grades.json", grades)
+        q.audit(self.archive, self.name, tokenizer, grading=True)
+        self.assertTrue(read(self.report / "scores.json")["clean"])
+        return study, grades, users, key, tokenizer
+
+    def test_live_and_replay_require_exact_records_grades_and_accounting(self):
+        study, grades, users, key, tok = self.run_case("A")
+        with self.assertRaises(FileExistsError):
+            q.audit(self.archive, self.name, tok, grading=True)
+        study["measurements"]["server_memory"]["peak_process_swap_gib"] = None
+        grades["study_sha256"] = digest(study)
+        self.assertFalse(q.score(study, users, key, grades)["clean"])
+        path = self.panel / "results.json"
+        save(path, {})
+        with self.assertRaisesRegex(ValueError, "replay differs"):
+            q.audit(self.archive, self.name, tok, grading=True)
+
+    def test_plain_inventory_must_precede_extraction_on_the_same_server(self):
+        study, _, _, _, tok = self.run_case("C")
+        self.assertEqual(len(study["seals"]), 1)
+        seal = study["seals"][""]
+        with self.assertRaisesRegex(ValueError, "preceded independent"):
+            q.science_order({"": {**seal, "accepted": time.time()}}, study["measurements"]["requests"])
+        path = self.panel / "science-accepted.json"
+        save(path, {**read(path), "epoch": 0})
+        with self.assertRaisesRegex(ValueError, "notification differs"):
+            q.audit(self.archive, self.name, tok, grading=True)
+
+
+class PromotionTests(TestCase):
+    def test_never_skip_order_or_admit_a_changed_policy(self):
+        with self.assertRaisesRegex(ValueError, "out-of-order"):
+            q.workload(None, {}, "twenty", [{"stage": "first"}])
+        with patch.object(q, "plan", return_value=({"implementation": "changed"}, {}, {}, {})):
+            with self.assertRaisesRegex(ValueError, "implementation changed"):
+                q.workload(None, {"arm": "C", "implementation": "selected"}, "first", [])
+
+    def test_pass_file_does_not_override_failure_or_replace_a_missing_grade(self):
+        with TemporaryDirectory() as tmp, patch.object(q, "verify_selection"), \
+                patch.object(q, "workload", return_value=({}, {}, {}, {})), \
+                patch.object(q, "inspect", return_value={"raw": "answer"}), \
+                patch.object(q, "score", return_value={"clean": False}):
+            archive = Path(tmp)
+            folder = archive / "reports-1214" / "test"
+            folder.mkdir(parents=True)
+            save(folder / "study.json", {"raw": "answer"})
+            save(folder / "scores.json", {"clean": True})
+            with self.assertRaises(FileNotFoundError):
+                q.previous_stages(archive, {}, None, ["test"])
+            save(folder / "grades.json", {"outcome": "missed"})
+            with self.assertRaisesRegex(ValueError, "not clean"):
+                q.previous_stages(archive, {}, None, ["test"])
+            save(folder / "scores.json", {"clean": False})
+            with self.assertRaisesRegex(ValueError, "not clean"):
+                q.previous_stages(archive, {}, None, ["test"])
+
+    def test_repeated_inputs_match_by_message_even_under_new_historical_labels(self):
+        fields = {"model_sha256": "model", "request_sha256": "request", "upstream_ids_sha256": "ids",
+                  "rendered_sha256": "text", "token_ids_sha256": "ids", "execution": True, "status": "complete",
+                  "final_sha256": "same", "reasoning_sha256": "different"}
+
+        def row(n, run):
+            roles = ["facts", "explanation", "bindings"] + (["applications"] if n < 2 else [])
+            return {"user_sha256": str(n), "roles": roles, "calls": {r: {
+                **fields, "response_sha256": f"{run}:{n}:{r}", "raw_id": f"{run}:{n}:{r}"} for r in roles}}
+
+        base = {f"old-{n}": row(n, "old") for n in range(4)}
+        fresh = {f"new-{n}": row(n, "new") for n in reversed(range(4))}
+        args = {"stage": "historical"}, fresh, {}, {"twenty": {"run": "old", "records": base}}
+        self.assertEqual(len(q.repeat_comparison(*args)), 14)
+        call = fresh["new-1"]["calls"]["facts"]
+        call["token_ids_sha256"] = "changed"
+        with self.assertRaisesRegex(ValueError, "tokenization"):
+            q.repeat_comparison(*args)
+        call.update(status="preflight_failure", response_sha256=None, final_sha256=None, execution=False)
+        match = q.repeat_comparison(*args)["new-1.facts"]
+        self.assertIsNone(match["same_final"])
+        self.assertFalse(match["execution"])
