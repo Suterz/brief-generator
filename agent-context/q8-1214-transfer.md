@@ -1,5 +1,23 @@
 # 1214 qualification: working record
 
+## Execution reports · archived control
+
+The eight archived applications come from two 76-call sessions. Counting
+whole sessions here would charge for 144 unrelated calls, and adding the
+eight to the new campaign would charge for historical work twice.
+`scripts.research_q8_reports` reproduces the bound grades before reporting.
+`reports-1214/edition-00/` records A 4/4 vs B 3/4, 35,636 reasoning tokens
+and 9,614.016 s for the eight archived answers. The new-work total is
+zero in this reference edition. Its links to study, assessments and
+scores resolve. Execution digest `d6e913a6…`. Each subsequent edition
+uses a new directory, preserves comparisons and includes failed attempts.
+The report cannot change a gate. 221 local tests pass.
+
+Both hosts passed 218 tests on `861bd21`. All 18 workload plans verified
+on the workstation. The CPU repeat audit (`baseline` receipt
+`reports-1214/baselines/repeat-requests.json`, digest `71f3e0d0…`) took
+20.847 s. No inference or API spend for either offline check.
+
 ## Fresh qualification entry point · offline rehearsal
 
 Prediction: matching by case name would miss repeated inputs in the
