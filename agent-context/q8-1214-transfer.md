@@ -1,5 +1,34 @@
 # 1214 qualification: working record
 
+## Independent targets and correction quality · control replay
+
+Prediction: a partial citation diagnosis can produce an identical
+corrected packet by propagation. `scripts.research_q8_scoring` requires
+the explicit retained findings, their exact sources and owners, and an
+independent comparison of the complete copy. Removing the prose finding
+from each of the six archived A/B citation results produced an identical
+copy in 6/6 instances. All six omissions failed the target check. Across
+40 original outcomes the location and disposition checks reproduced the
+same 19/20 A and 17/20 B coverage, including the pendulum, projection,
+acoustics and shadow failures. This does not regrade the old runs.
+
+Three responses to the same flawed acoustic request show why one
+available draft still requires grading. The original A draft supplied
+learner text. Both runtime repeats were editorial, including the one
+with a usable conditional embedded in a direction. Only 1/3 whole
+fields passed. Keep all drafts in the independent record even when
+the chosen workflow uses a JSON writer. A final correction needs its
+own assessment. Do not reuse an earlier answer, trim editorial text
+to improve it, or choose a writer after seeing an individual scored
+draft. The separate historical 15 check verifies the source boundary
+and preserves the original v2 label. The historical and core projection
+copies each require fresh independent acceptance.
+
+Receipt `reports-1214/baselines/target-and-draft-replay.json`, canonical
+digest `d50df8da…`. Zero model calls or API spend. 209 local tests pass;
+the previous workflow revision passed 203 on both hosts and the 18
+remote plan hashes matched the local inventory.
+
 ## Full review protocol · precommitment
 
 The first full pass repeats all four selected 1214 application requests

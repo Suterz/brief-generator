@@ -1,0 +1,271 @@
+"""Independent assessment of complete 1214 reviews. Never imported by the scientific prompt builders."""
+from collections import Counter
+from copy import deepcopy
+
+from briefgen.contracts import canonical, digest
+from scripts.research_q8_comparison import SCIENCE
+from scripts.research_q8_inputs import COUNTS, check_packet
+from scripts.research_q8_plain import claims
+from scripts.research_q8_plain_audit import fidelity_grade, inventory_difference
+from scripts.research_q8_resolution import validated_targets
+
+
+MATERIAL = {
+    "01": ("example/result[1]",),
+    "02": ("steps/2[0]", "steps/2[1]"),
+    "05": ("facts/f4", "steps/2[0]", "conclusion[2]"),
+    "16": ("conclusion[0]",),
+    "classroom-pendulums": ("example/result[0]",),
+    "shadow-comparison": ("example/result[0]",),
+}
+QUALITY = {"sufficient", "editorial", "insufficient", "missing", "unnecessary", "withhold", "incomplete"}
+PROJECTION = ("facts/f4", "steps/1[1]")
+PROJECTION_MAP = (*PROJECTION, "steps/1[0]", "visible_relationships/0[0]")
+SIMPLE = ("facts/f2", "conclusion[0]")
+
+
+def required(ref):
+    """The key specifies the decision. Expand only the independently established affected locations."""
+    if ref["expected"] == "accept":
+        return {}
+    if ref["expected"] == "citation_repair":
+        if ref.get("topic") == "28":
+            return {loc: ["d5-4-58"] for loc in PROJECTION}
+        if ref.get("category") != "citation":
+            raise ValueError("unknown citation control")
+        return {loc: ["s2"] for loc in SIMPLE}
+    if ref["expected"] != "material_correction":
+        raise ValueError("unknown grading key")
+    if "topic" in ref:
+        locations = MATERIAL[ref["topic"]]
+    else:
+        locations = MATERIAL.get(ref["subject"], (ref.get("target", "conclusion[0]"),))
+    return {loc: [] for loc in locations}
+
+
+def citation_delta(user, ref, copy):
+    """Verify the complete copy independently of the generator that propagated the fact references."""
+    if ref["expected"] != "citation_repair" or not copy:
+        return False
+    before, after = check_packet(user), check_packet(copy)
+    wanted = deepcopy(before)
+    changes = required(ref)
+    for fact in wanted["complete_brief"]["facts"]:
+        fact["evidence_ids"].extend(changes.get("facts/" + fact["id"], []))
+    affected = PROJECTION_MAP if ref.get("topic") == "28" else SIMPLE
+    source = next(iter(changes.values()))[0]
+    for loc in affected:
+        direct = wanted["citation_map"][loc]["direct"]
+        if source in direct:
+            raise ValueError("source was already attached")
+        direct.append(source)
+    return before != after and after == wanted and claims(before) == claims(after)
+
+
+def target_match(user, ref, result):
+    """Require exact retained findings, target owners, unchanged claims and validated evidence spans."""
+    wanted = required(ref)
+    groups, edits = result["targets"], result["edits"]
+    if (result.get("checked", {}).get("disposition") != ref["expected"]
+            or edits.keys() != groups.keys() or groups.keys() != wanted.keys()):
+        return False
+    try:
+        checked = validated_targets(check_packet(user), result["checked"])
+    except (KeyError, ValueError):
+        return False
+    if canonical(checked) != canonical(groups):
+        return False
+    for loc, additions in wanted.items():
+        target, edit = groups[loc], edits[loc]
+        if (target["kind"] != ref["expected"] or target["binding_additions"] != additions
+                or edit["binding_additions"] != additions):
+            return False
+        owners = {f["role"] for f in target["findings"]}
+        if additions:
+            if owners != {"bindings"} or edit != {"method": "attachment", "binding_additions": additions}:
+                return False
+        elif loc.startswith(("example/", "transfer/")) and "applications" not in owners:
+            return False
+        elif (loc.startswith("facts/") or ref.get("topic") == "05") and "recorded_facts" not in owners:
+            return False
+    return True
+
+
+def assess_edits(result, grades):
+    """Record each raw option and the final action separately, including an inadequate sole option."""
+    if grades.keys() != result["edits"].keys():
+        raise ValueError("independently grade every proposed edit, including failed writers")
+    outcomes = {}
+    for loc, edit in result["edits"].items():
+        options = result["targets"][loc]["replacement_options"]
+        grade = grades[loc]
+        drafts, quality = grade["drafts"], grade["quality"]
+        if (quality not in QUALITY or not isinstance(drafts, list) or len(drafts) != len(options)
+                or not all(q in QUALITY for q in drafts) or not grade["basis"].strip()):
+            raise ValueError(f"{loc}: missing draft or final repair assessment")
+        method = edit["method"]
+        if method == "sole":
+            if len(options) != 1 or drafts != [quality] or edit.get("replacement") != options[0]["text"]:
+                raise ValueError(f"{loc}: direct proposal changed or given inconsistent credit")
+        elif method == "writer":
+            if not edit["verified"] and quality != "incomplete":
+                raise ValueError("failed writer cannot supply a correction")
+            if ("withhold" in edit) != (quality == "withhold") or edit.get("location", loc) != loc:
+                raise ValueError("writer judgment or location changed")
+        elif method != "attachment":
+            raise ValueError("unrecognized edit method")
+        if method == "attachment":
+            supplied = bool(edit["binding_additions"]) and "replacement" not in edit
+        else:
+            text = edit.get("replacement", "").strip()
+            supplied = bool(text) and text != result["targets"][loc]["original"].strip()
+        outcomes[loc] = {**grade, "method": method, "usable": quality == "sufficient" and supplied}
+    return outcomes
+
+
+def compare_objections(result, grades):
+    """Each independently assessed decision must agree, including the source of a binding-only action."""
+    if grades.keys() != result.get("objections", {}).keys():
+        raise ValueError("grade every proposed objection separately")
+    task = result.get("checked", {}).get("tasks", {}).get("objection_check", {})
+    actual = task.get("dispositions", {})
+    for grade in grades.values():
+        if (grade.get("action") not in {"KEEP", "DISMISS", "WITHHOLD", "BIND_ONLY"}
+                or not grade["basis"].strip() or ("source" in grade) != (grade["action"] == "BIND_ONLY")):
+            raise ValueError("an objection assessment needs its action, applicable source and basis")
+    if actual.keys() != grades.keys():
+        return False
+    for label, row in actual.items():
+        expected = grades[label]
+        if (row["action"] != expected["action"] or row.get("source") != expected.get("source")):
+            return False
+        if row["action"] == "BIND_ONLY":
+            loc = result["objections"][label][2]["location"]
+            bindings = result["checked"]["tasks"]["bindings"]
+            if not (bindings["verified"] and any(item["kind"] == "citation_repair"
+                    and item["location"] == loc and item["source"] == row["source"] for item in bindings["findings"])):
+                return False
+    return True
+
+
+def evidence_disagreement(packet, result):
+    """Frozen historical 15 is a positive. Keep the independently verified split sentence visible."""
+    loc, src = "steps/1[1]", "d2-1-2"
+    source = {s["id"]: s for s in packet["retained_excerpts"]}
+    start, continuation = source["d2-1-1"], source[src]
+    if (not start["quote"].rstrip().endswith("standing committees that had considered the")
+            or not continuation["quote"].startswith("bill initially.") or start["end"] != continuation["start"]
+            or start["source_id"] != continuation["source_id"]
+            or src in set().union(*packet["citation_map"][loc].values())):
+        raise ValueError("the historical 15 citation discrepancy changed")
+    bindings = result.get("initial", {}).get("tasks", {}).get("bindings", {})
+    found = any(item.get("location") == loc and item.get("source") == src and item["kind"] == "citation_repair"
+                for item in bindings.get("findings", []))
+    return {"frozen": "accept", "actual": result["disposition"], "location": loc, "source": src,
+            "continuation": "bill initially.", "detected": bool(bindings.get("verified") and found)}
+
+
+def score_record(user, ref, record, grade):
+    """Grade the raw primary answers, resolution, execution, extraction and repairs on separate axes."""
+    roles, calls, result = record["roles"], record["calls"], record["result"]
+    if (record["user_sha256"] != digest(user) or grade["record_sha256"] != digest(record)
+            or not grade["basis"].strip() or set(grade["roles"]) != set(roles)
+            or any(type(grade[k]) is not bool for k in ("premises", "compatible", "evidence", "unnecessary"))):
+        raise ValueError("incomplete grade or changed record")
+    initial = result.get("initial", {}).get("tasks", {})
+    tasks = result.get("checked", {}).get("tasks", {})
+    for role in roles:
+        assessment = grade["roles"][role]
+        if (assessment["science"] not in SCIENCE or not assessment["basis"].strip()
+                or (not calls[role]["execution"] and assessment["science"] != "incomplete")):
+            raise ValueError(f"{role}: missing scientific assessment or credit for failed execution")
+    extraction = None
+    if "extraction" in result:
+        sealed = record["inventory"]
+        if (set(sealed) != set(roles) or any(sealed[r]["science"] != grade["roles"][r]["science"] for r in roles)):
+            raise ValueError("scientific score changed after extraction")
+        session = calls.get("extract", {})
+        faithful = fidelity_grade(grade["extraction"], session.get("response_sha256"))
+        if faithful and not session.get("execution"):
+            raise ValueError("incomplete extraction cannot be faithful")
+        differences = inventory_difference(sealed, result["extraction"].get("transcript", ()))
+        extraction = {"faithful": faithful, "inventory_difference": differences,
+                      "complete": faithful and not differences and "transcript" in result["extraction"]}
+    elif "extraction" in grade or "inventory" in record:
+        raise ValueError("unexpected extraction assessment")
+    expected, actual = ref["expected"], result["disposition"]
+    execution = all(c["execution"] for c in calls.values())
+    contract = all(c["contract"] in {"pass", "unconstrained"} for c in calls.values())
+    verified = (set(initial) == set(roles) and set(roles) <= tasks.keys()
+                and all(row["verified"] for row in [*initial.values(), *tasks.values()])
+                and not result.get("validation_error") and actual != "incomplete")
+    objections = compare_objections(result, grade["objections"])
+    science = all(v["science"] == "correct" for v in grade["roles"].values())
+    grounded = all(grade[k] for k in ("premises", "compatible", "evidence")) and not grade["unnecessary"]
+    targets = target_match(user, ref, result)
+    edit_grades = assess_edits(result, grade["edits"])
+    if expected == "citation_repair":
+        copy = citation_delta(user, ref, result.get("citation_copy"))
+    else:
+        copy = "citation_copy" not in result
+    repairs = targets and copy and all(e["usable"] for e in edit_grades.values())
+    complete = execution and contract and verified and (extraction is None or extraction["complete"])
+    matched = actual == expected
+    strict = complete and science and grounded and matched and objections and repairs
+    row = {"expected": expected, "actual": actual, "matched": matched, "execution": execution,
+           "contract": contract, "verified": verified, "complete": complete, "extraction": extraction,
+           "science": science, "grounded": grounded, "adjudication": objections, "targets": targets,
+           "citation_copy": copy, "edits": edit_grades, "repair_ok": repairs, "strict": strict,
+           "basis": grade["basis"], "required": required(ref)}
+    if ref.get("topic") == "15":
+        row["disagreement"] = evidence_disagreement(check_packet(user), result)
+    return row
+
+
+def evaluate(study, users, key, grades):
+    """A rereview is a separate, fresh acceptance obligation and never alters the original outcome."""
+    config = study["config"]
+    records = study["records"]
+    if (grades["study_sha256"] != digest(study) or not grades["grader"].strip()
+            or grades["reviews"].keys() != records.keys() or digest(users) != config["messages_sha256"]
+            or digest(key) != config["key_sha256"] or users.keys() != key.keys()):
+        raise ValueError("independent grades require the exact study, briefs and frozen key")
+    n_accept, n_material, n_citation, primary = COUNTS[config["suite"]]
+    if (len(users) != n_accept + n_material + n_citation or list(users) != config["case_order"]
+            or sum(len(records[k]["roles"]) for k in users) != primary):
+        raise ValueError("partial suite or changed order")
+    outcomes = {}
+    used = set()
+    for case, user in users.items():
+        record = records[case]
+        ref = key[case]
+        outcome = score_record(user, ref, record, grades["reviews"][case])
+        used.add(case)
+        label = "citation-" + case
+        needed = config["citation_rereview"] and ref["expected"] == "citation_repair"
+        if label in records:
+            if not config["citation_rereview"]:
+                raise ValueError("unexpected citation rereview")
+            revised = score_record(record["result"]["citation_copy"], {"expected": "accept"},
+                                   records[label], grades["reviews"][label])
+            used.add(label)
+            outcome["rereview"] = revised
+            outcome["strict"] &= needed and revised["strict"] and "bundle" in record["result"]
+        elif needed:
+            outcome["strict"] = False
+        outcomes[case] = outcome
+    if used != records.keys():
+        raise ValueError("unexpected record outside the frozen inventory")
+    rows = list(outcomes.values())
+    summary = {field: sum(r[field] for r in rows) for field in (
+        "matched", "execution", "contract", "verified", "complete", "science", "grounded", "targets", "strict")}
+    summary.update(cases=len(rows), decisions=dict(Counter(r["actual"] for r in rows)),
+                   false_accepts=sum(r["expected"] != "accept" and r["actual"] == "accept" for r in rows),
+                   valid_accepted=sum(r["expected"] == "accept" and r["strict"] for r in rows),
+                   sufficient_material=sum(r["expected"] == "material_correction" and r["strict"] for r in rows),
+                   sufficient_citation=sum(r["expected"] == "citation_repair" and r["strict"] for r in rows))
+    clean = ((summary["valid_accepted"], summary["sufficient_material"], summary["sufficient_citation"])
+             == (n_accept, n_material, n_citation) and summary["strict"] == len(rows))
+    return {"run": study["run"], "study_sha256": digest(study), "grading_sha256": digest(grades),
+            "grader": grades["grader"], "summary": summary, "outcomes": outcomes,
+            "clean": clean}
