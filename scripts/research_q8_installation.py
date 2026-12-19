@@ -32,8 +32,8 @@ def check_inventory(directory):
     return receipt, info
 
 
-def installation(worker):
-    directory = worker / "metadata"
+def installation(worker, *, directory=None):
+    directory = directory or worker / "metadata"
     receipt, info = check_inventory(directory)
     launch, start, end = (read(worker / name) for name in ("launch.json", "started.json", "ended.json"))
     if ((worker / "exit-code").read_text().strip() != "0" or end["code"] != 0

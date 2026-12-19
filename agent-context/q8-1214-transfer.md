@@ -1,5 +1,28 @@
 # 1214 qualification: working record
 
+## Candidate selection · criteria before reading the new diagnostics
+
+`scripts.research_q8_selection` replays the installation, archive,
+post-maintenance reference, 1214 crossover and C screens. Compare the
+1214 candidates on the four assigned applications. Each needs correct
+science and premises, complete execution, exact targets and verified
+records. C additionally needs faithful transcription and the combined
+and reversed-order controls. Record each separately even if none passes.
+A repair writer cannot recover a wrong decision, location or omitted
+finding. Among eligible candidates prefer more independently sufficient
+application drafts; at parity use deterministic parsing, then the
+single scientific generation over a separate extraction. This ranks
+candidates for the complete test. Only the full clean runs can qualify
+one. Freeze the writer policy across every stage before the first call.
+
+All new sessions must use fresh servers with distinct completions.
+Check chronology and call counts, permit identical *content* on an
+actual repeat. The isolated workstation tokenizer matches all 25
+library files in the upstream 0.21.4 Linux wheel (`51b7eabb…`).
+Both hosts reconstructed the original application study (`5cad332e…`)
+and scores (`4154e3d4…`) from raw files. No inference or API spend.
+213 local tests pass including ineligible arms, ties and reuse controls.
+
 ## Independent targets and correction quality · control replay
 
 Prediction: a partial citation diagnosis can produce an identical
