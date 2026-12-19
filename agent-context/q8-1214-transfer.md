@@ -1,5 +1,37 @@
 # 1214 qualification: working record
 
+## 1214 native grammar · fixed token controls, 19 December
+
+Tested whether all 10 hand-indexed answers from the parser test can
+actually pass Tandem's grammar after the assistant prefix. Applied
+`llama_sampler_apply` to one known token at a time through the EOS
+candidate, following `common/sampling.cpp:268–312,659–670` at `8d077f9`.
+Kept the pinned template, request bytes and original answers. A fixed
+marker stood in for any reasoning. No inference context or GPU.
+
+The grammar accepted the four clearance copies. In all six indexes with
+an action it stopped on `location` (token 33182) before `passages`.
+Putting required members `kind`, `passages` first admitted 10/10.
+Every decoded object, verified task, target and exact draft was identical
+under the two serializations. The acoustic objection survived beside
+the three scoped clearances and both shadow proposals survived in both
+role orders. This was a change to a test fixture only. Live sampling
+already uses the server's grammar; keep all frozen requests and criteria.
+
+All 50 damaged extraction examples were blocked: an unknown passage,
+leading reasoning text, a thinking block, missing fence or empty object
+on each of the ten inputs. The four switch examples passed and all 13
+negative controls failed. The grammar admitted all 83 historical schema
+answers: the B 76, four postboot B and three repair pilot responses.
+Acceptance includes scientifically wrong answers. Live execution,
+scientific judgment and extraction fidelity require their own checks.
+
+`reports-1214/baselines/native-parser/grammar-01/`, ledger `1e0b4092…`,
+summary `1b980a93…`. Rechecked 170 candidate strings against the pinned
+tokenizer (37,106 input token IDs including EOS) and both switch grammars.
+Setup / execution 1.466 / 1.194 s, peak child RSS including compiler
+317,268 KiB, $0 API, no new model calls. Previous reports unchanged.
+
 ## 1214 vocabulary and server parser · 19 December, after 18:50 UTC
 
 The complete installer started after the eight 1017 responses. The
