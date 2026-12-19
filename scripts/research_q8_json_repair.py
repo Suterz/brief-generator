@@ -4,10 +4,12 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import read, save, validate
+from briefgen.runtime import sha
 from scripts.research_holistic import api, host_memory, sample_gpu, serving
 from scripts.research_local_task_transfer import CONTEXT, final_text, receipt
 from scripts.research_q8_final_contracts import locator_only
-from scripts.research_q8_gate_diagnostics import COMPLETION, REASONING
+from scripts.research_q8_gate_diagnostics import COMPLETION, MERGE, REASONING
+from scripts.research_task_anchors import exact_claims
 
 
 REPAIR_SCHEMA = {
@@ -87,12 +89,56 @@ def prepare(prior):
     return cases, baseline
 
 
+def prepare_application_repairs(prior, grades):
+    captures = read(prior / "application-captures.json")
+    if set(grades) != set(captures):
+        raise ValueError("need independent grades for the complete application comparison")
+    jobs = {}
+    for label, grade in grades.items():
+        row = captures[label]
+        if (not row["runtime_verified"] or row.get("response_contract") != "pass" or row.get("protocol_error")
+                or grade["passed"] is not True
+                or not grade["basis"].strip()
+                or grade["response_sha256"] != sha(prior / f"{label}.response.json")):
+            raise ValueError(f"{label}: repair requires a verified and independently graded application")
+        verified_findings = [item for item in row["findings"] if item["kind"] == "material_correction"]
+        if ([item["location"] for item in verified_findings] != grade["repair_targets"]
+                or len(verified_findings) != len(row["findings"])):
+            raise ValueError(f"{label}: repair targets disagree with the independently graded defects")
+        _, packet = read(prior / f"{label}.input.json")["request"]["messages"]
+        claims = exact_claims(json.loads(packet["content"]))
+        for index, finding in enumerate(verified_findings, 1):
+            location = finding["location"]
+            jobs[f"{label}.repair-{index:02}"] = {
+                "target": location,
+                "input": [
+                    {"role": "system", "content": MERGE.partition("Return CASE|")[0] + REPAIR_FORMAT +
+                     " Write the actual sentence(s) the learner should read at this location, with no "
+                     "directions to an editor. A condition on what the evidence can establish is not a "
+                     "condition on the actual state of the world. Do not turn a sufficient condition "
+                     "into a necessary one."},
+                    packet,
+                    {"role": "user", "content": f"Edit target {location}\nOriginal: {claims[location]}\n"
+                                                f"Checked defect: {finding['reason']}"},
+                ],
+            }
+    if not jobs:
+        raise ValueError("comparison supplied no independently graded material repairs")
+    return jobs
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ("root", "prior", "out"):
         cli.add_argument(f"--{name}", required=True, type=Path)
+    cli.add_argument("--application-grades", type=Path,
+                     help="independent response-bound observations grades for a single-target repair pilot")
     args = cli.parse_args()
-    cases, baseline = prepare(args.prior)
+    if args.application_grades is None:
+        cases, baseline = prepare(args.prior)
+    else:
+        baseline = read(args.application_grades)
+        cases = prepare_application_repairs(args.prior, baseline)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", {"prior": str(args.prior), "requests": cases, "schema": REPAIR_SCHEMA})
     save(args.out / "baseline-results.json", baseline)

@@ -20,6 +20,33 @@ class Q8JsonRepairTests(TestCase):
         self.assertFalse(parse_replacement(json.dumps(answer), {**status, "scorable": False},
                                            "case-1", "conclusion[0]")["verified"])
 
+    def test_application_repair_uses_only_a_graded_target_and_the_original_brief(self):
+        from pathlib import Path
+
+        from scripts.research_q8_json_repair import prepare_application_repairs
+
+        label = "fresh.dev-07.applications"
+        loc = "example/result[0]"
+        prior = Path("/example/observations")
+        packet = {"role": "user", "content": '{"complete_brief":{"example":{"result":"The result."}}}'}
+        records = {label: {"runtime_verified": True, "response_contract": "pass", "findings": [
+            {"kind": "material_correction", "location": loc, "reason": "The comparison lacks a premise."},
+        ]}}
+        grades = {label: {"passed": True, "basis": "A valid counterexample defeats the result.",
+                          "response_sha256": "captured-response", "repair_targets": [loc]}}
+        with patch("scripts.research_q8_json_repair.read", side_effect=[
+            records, {"request": {"messages": [{"role": "system"}, packet]}},
+        ]), patch("scripts.research_q8_json_repair.sha", return_value="captured-response"), patch(
+            "scripts.research_q8_json_repair.exact_claims", return_value={loc: "The result."}
+        ):
+            job, = prepare_application_repairs(prior, grades).values()
+            self.assertEqual(job["input"][1], packet)
+            self.assertEqual(job["target"], loc)
+        with patch("scripts.research_q8_json_repair.read", return_value=records), patch(
+            "scripts.research_q8_json_repair.sha", return_value="another-response"
+        ), self.assertRaisesRegex(ValueError, "independently graded"):
+            prepare_application_repairs(prior, grades)
+
     def test_shape_does_not_displace_semantic_contract(self):
         status = {"scorable": True, "status": "complete"}
         for invalid in (

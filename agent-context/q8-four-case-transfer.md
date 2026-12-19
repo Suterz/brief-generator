@@ -189,3 +189,15 @@ shadow results preserve their different scopes. Grade the proposed
 witnesses and their effect separately from structural completion.
 This role diagnostic discovers and locates defects; a subsequent
 single-target repair path still needs to produce sufficient text.
+
+The single-target repair pilot is prepared offline using the existing
+JSON edit/withhold schema. Its application input must have a completed
+and structurally valid capture plus an independently passing grade
+bound to the exact raw response and its necessary target set. The full
+original brief, exact sentence, and checked defect are supplied once;
+the editor returns teaching text without a locator or an instruction
+to another editor. Explicitly distinguish the conditions for drawing a
+conclusion from conditions for the actual outcome. A correct
+disposition does not earn repair credit without independently
+sufficient returned wording. The pilot is held while `observations`
+runs; 159 offline tests passed.
