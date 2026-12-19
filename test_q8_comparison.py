@@ -1,0 +1,90 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+from briefgen.contracts import read, save
+from scripts.fetch_deepseek_1214 import MODEL
+from scripts.research_q8_audit import audit_call
+from scripts.research_q8_capture import body, capture, expected_text
+from scripts.research_q8_comparison import CASES, TARGETS, score_one
+
+
+class ReplayTests(TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.msg = [{"role": "system", "content": "Check."}, {"role": "user", "content": "One packet."}]
+        self.model = {"model": MODEL}
+        self.toks = [0, 128799, 15, 128803, 17, 128804, 128821]
+
+    def make_call(self, *, cap=False):
+        def api(endpoint, path, data):
+            if path == "/apply-template":
+                return {"prompt": expected_text(data, False)}
+            return {"tokens": self.toks}
+
+        response = {"choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "Answer.",
+                                                                         "reasoning_content": "trace fixture"}}],
+                    "id": "unique", "usage": {"prompt_tokens": len(self.toks), "completion_tokens": 12019 if cap else 8,
+                                              "completion_tokens_details": {"reasoning_tokens": 12000 if cap else 5}}}
+        call = SimpleNamespace(out=self.folder, endpoint="test", identity=self.model)
+        with patch("scripts.research_q8_capture.api", side_effect=api), \
+                patch("scripts.diagnose_reasoning.completion", return_value=response), patch("builtins.print"):
+            capture(call, "one", self.msg)
+
+    def test_audit_uses_actual_token_vector_even_when_lengths_agree(self):
+        self.make_call()
+        tok = SimpleNamespace(encode=lambda *a, **kw: SimpleNamespace(ids=self.toks))
+        record = audit_call(self.folder, "one", body(self.msg), self.model, tokenizer=tok)
+        self.assertTrue(record["execution"])
+        self.assertNotIn("trace fixture", json.dumps(record))
+        self.toks[2] = 16
+        with self.assertRaisesRegex(ValueError, "tokenization"):
+            audit_call(self.folder, "one", body(self.msg), self.model, tokenizer=tok)
+        with self.assertRaisesRegex(ValueError, "wire"):
+            audit_call(self.folder, "one", body(self.msg, seed=1437), self.model)
+
+    def test_cap_stays_incomplete_even_with_a_final_and_natural_stop(self):
+        self.make_call(cap=True)
+        actual = audit_call(self.folder, "one", body(self.msg), self.model)
+        self.assertFalse(actual["execution"])
+        self.assertEqual(actual["reasoning_state"], "cap-or-near-cap")
+        path = self.folder / "one.verification.json"
+        save(path, {**read(path), "scorable": True})
+        with self.assertRaisesRegex(ValueError, "execution classification"):
+            audit_call(self.folder, "one", body(self.msg), self.model)
+
+    def test_changed_raw_response_is_detected(self):
+        self.make_call()
+        path = self.folder / "one.response.json"
+        response = read(path)
+        response["choices"][0]["finish_reason"] = "length"
+        save(path, response)
+        with self.assertRaisesRegex(ValueError, "raw response"):
+            audit_call(self.folder, "one", body(self.msg), self.model)
+
+    def test_correct_judgment_can_fail_evidence_repair_or_protocol(self):
+        case = CASES[1]
+        task = {"verified": True, "findings": [{"kind": "material_correction", "location": TARGETS[case],
+                                               "replacement": "A correction."}]}
+        row = {"task": task, "audit": {"execution": True, "response_sha256": "response", "contract": "pass"}}
+        grade = {"science": "correct", "judgment": "material_correction", "locations": [TARGETS[case]],
+                 "premises": True, "evidence": True, "compatible": True, "unnecessary": False,
+                 "repair": "sufficient", "response_sha256": "response", "basis": "Independent assessment."}
+        self.assertTrue(score_one(case, row, grade)["strict"])
+        for change in ({"repair": "editorial"}, {"compatible": False}, {"locations": ["another"]},
+                       {"unnecessary": True}, {"evidence": False}, {"premises": False}, {"repair": "insufficient"}):
+            result = score_one(case, row, {**grade, **change})
+            self.assertTrue(result["science"])
+            self.assertFalse(result["strict"])
+        task["verified"] = False
+        self.assertFalse(score_one(case, row, grade)["strict"])
+        with self.assertRaisesRegex(ValueError, "response mismatch"):
+            score_one(case, row, {**grade, "response_sha256": "different answer"})
+        row["audit"]["execution"] = False
+        with self.assertRaisesRegex(ValueError, "failed execution"):
+            score_one(case, row, grade)

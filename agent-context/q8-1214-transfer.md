@@ -1,5 +1,17 @@
 # 1214 qualification: working record
 
+## Independent response and execution audit
+
+The [original application controls](q8-1214-application-controls.md)
+reproduce A 4/4 and B 3/4 on the same four applications. B's missed
+amplitude is a scientific false acceptance even with valid JSON and
+an exact case quote. Both parsers verified four of four. The upstream
+tokenizer independently reproduces the reported reasoning lengths of
+152/152 archived completions. The audit checks the full token vector
+on live runs, binds each reading to its exact response, and separates
+semantic accuracy, evidence, usable repair and structural compliance.
+No primary study is eligible for promotion from a diagnostic score.
+
 ## Frozen workload and offline sizing
 
 Risk: reserializing the historical objects or using the later B role
