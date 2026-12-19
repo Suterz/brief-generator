@@ -1,5 +1,63 @@
 # 1214 qualification: working record
 
+## 1214 vocabulary and server parser · 19 December, after 18:50 UTC
+
+The complete installer started after the eight 1017 responses. The
+first verified 1214 file supplies the metadata and vocabulary. With
+CUDA devices hidden and `vocab_only`, Tandem loaded 92 metadata keys
+and zero tensors. The helper linked against the pinned server libraries
+at `8d077f9`. `oaicompat_chat_params_parse` processed 1,135 requests
+(1,011 distinct, 885 distinct prompts) with one template object.
+
+All 1,113 planned primary calls across the 18 plans matched the upstream
+tokenizer, including the tightest 698-token margin. All 22 fixtures
+preserved the supplied content and separated the marker correctly:
+eight archived application answers, ten hand-indexed extractions from
+the archived A answers and four mode controls. All eight A/B prompts
+matched the live 1017 token sequences. On → off → on restored the exact
+prompt, tokens and grammar. A supplementary check expecting a single
+grammar per schema failed on the mode switch: the parser builds a
+different reasoning prefix per mode (`common/parsers/deepseek.cpp:265–306`).
+All 51 schema and mode combinations were individually stable.
+
+`reports-1214/baselines/native-parser/attempt-01/` holds the original
+ledger (`d43da9f5…`), settings and logs. Setup 1.543 s, test 14.863 s,
+peak child RSS including compiler 312,156 KiB. Local validation 12.142 s.
+Zero model calls or API spend. The parser alone cannot establish whether
+the sampler admits a particular reply or whether a live model produces it.
+Next prediction: after the actual generation prefix, the native grammar
+admits fenced indexes without a thinking block and rejects added reasoning
+in disabled mode. Test fixed tokens only; live C remains required.
+
+## Post-maintenance 1017 · complete matched application reference
+
+At 18:50:49 UTC both reviewers had passed the shadow pair as well.
+Both accepted the explicit conditional and corrected only `example/result[0]`
+in the flawed version. A's four-meter post can cast the six-meter
+shadow at about 33.7° elevation, while the pole's two-meter shadow
+is possible at about 26.6°. B kept the two observations and explained
+why a different second angle invalidates the inference. Both edits
+condition the comparison on equal angles and level ground.
+
+| Arm | Strict before → after | Sufficient | Reasoning tokens | Call seconds | New RSS GiB / VRAM MiB | Process / host swap GiB |
+|---|---|---|---:|---:|---|---|
+| A | 4/4 → 4/4 | 2/2 → 2/2 | 17,921 → 17,744 | 4,728.765 → 4,782.971 | 58.3993 / 23,768 | 0.0964 / 0.1416 |
+| B | 3/4 → 4/4 | 1/2 → 2/2 | 17,715 → 18,573 | 4,885.251 → 5,027.249 | 58.3946 / 23,768 | 0.0954 / 0.1411 |
+
+Eight distinct executions, zero retries, no regression. Only the flawed
+acoustic judgment changed, in B. All eight reasoning and final hashes
+differed at matching inputs and seed. All 40,317 generated tokens
+reconciled, including 36,317 reasoning. Session 9,853.095 s, calls
+9,810.220 s, startup 31.333 s, $0 API. This is the migration reference
+for applications; no new full-review or 1214 qualification result.
+
+Both hosts reproduced `q8-postboot-622f6b0`, the bound study (`3e2ed74e…`),
+grades (`f69fb457…`), scores (`8875ca67…`) and all four `edition-01`
+files. The archived page is identical to edition 00. The two recovery
+checks including `--postboot` agreed on all 64 additional files and the
+prior inventories (`94c252e7…`). All 15 earlier weights and the lookup
+alias remain intact. The 1214 installer started at 18:50:57 UTC.
+
 ## Post-maintenance 1017 · acoustics, 19 December 16:07–17:52 UTC
 
 First four matched applications only. The earlier A/B comparison
