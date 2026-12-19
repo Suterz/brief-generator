@@ -1,5 +1,24 @@
 # 1214 qualification: working record
 
+## Restart recovery and deployment verification
+
+The local service restart cancelled collection and cleared the temporary
+checkout. All four detached worker PIDs, boot IDs and process start times
+still matched their launches on the workstation. The first 1017 application
+had completed. Reattached the four event listeners, recovered the working
+copy in persistent storage and preserved the original queue. No reviewer
+generation or weight download was restarted. The saved baseline and its
+grades still match their digests.
+
+`scripts.research_q8_installation` checks the installer's verification log,
+receipt, file stamps and upstream assets. Its mapping check compares the
+live inodes to the installer's actual nine files. The execution audit now
+tests the full launch command against the approved profile and sampler
+defaults. This prevents mismatched flags from passing solely because a
+runtime declared those same flags. The archived 1017 server passes. Test
+fixtures cover swapped lookup inodes, changed expert counts, template and
+extra metadata overrides. Live 1214 evidence remains required.
+
 ## Scoped decisions and repairs · offline control
 
 Risk: changing the way the four roles are combined could hide a failed

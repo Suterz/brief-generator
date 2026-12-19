@@ -4,8 +4,8 @@ from pathlib import Path
 from briefgen.contracts import canonical, digest, read
 from briefgen.runtime import sha
 from scripts.fetch_deepseek_1214 import METADATA, MODEL, PIN as MODEL_PIN
-from scripts.research_q8_capture import LAUNCHER, LIBRARIES, assess, check_render, expected_text
-from scripts.research_q8_crossover import REFERENCE
+from scripts.research_q8_capture import LAUNCHER, LIBRARIES, assess, body, check_render, expected_text
+from scripts.research_q8_crossover import REFERENCE, SAMPLERS
 from scripts.research_q8_json_repair import decode
 from scripts.research_q8_metrics import optional
 
@@ -15,6 +15,26 @@ def upstream(path):
         raise ValueError("unexpected tokenizer")
     from tokenizers import Tokenizer
     return Tokenizer.from_file(str(path))
+
+
+def check_profile(live):
+    """Check the recorded arguments against the protocol independently of the caller's own flags."""
+    props, args = live["props"], live["arguments"]
+    settings = props["default_generation_settings"]
+    params = {k: settings["params"].get(k) for k in SAMPLERS}
+    if digest(params) != "4370b1b980a7fe2d74fc09a32f96b1a68dc47293c11e234367d40ab267e9ede3":
+        raise ValueError("sampler defaults differ from the post-maintenance reference")
+    model = live["model"]
+    name = "embedded.jinja" if model["model"] == MODEL else "original-iq2-template.jinja"
+    template = Path(props["model_path"]).parent / name
+    flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "on", "--reasoning-format",
+             "deepseek", "--reasoning-budget", "12000", "--chat-template-file", str(template), "--no-warmup",
+             "-ngl", "40", "--chat-template-kwargs", '{"reasoning_effort": "low"}']
+    if (model["context_tokens"] != 24576 or model["flags"] != flags or "moe_cpu_shares" in model
+            or len(args) != 14 + len(flags) or not args[6].isdecimal()
+            or args[1:] != ["-m", props["model_path"], "--host", "127.0.0.1", "--port", args[6], "-c", "24576",
+                            "-ngl", "99", "-np", "1", "--jinja", *flags]):
+        raise ValueError("expected the pinned single-slot local reviewer configuration")
 
 
 def read_session(folder, model, *, legacy=False):
@@ -33,6 +53,7 @@ def read_session(folder, model, *, legacy=False):
         mapped = loaded["mapped_shards"]
         if (len(mapped) != len(pins) or {Path(name).name for name in mapped} != pins
                 or loaded["inference_libraries"] != LIBRARIES
+                or loaded["env"] != {"LLAMA_MOE_SHARE_TUNE": "0", "LLAMA_MOE_ARENA_RESERVE_MIB": "8192"}
                 or loaded["template_sha256"] != MODEL_PIN["embedded_template_sha256"]
                 or loaded["expert_metadata"]["num_experts_per_tok"] != 6
                 or loaded["expert_metadata"]["n_shared_experts"] != 1):
@@ -41,14 +62,20 @@ def read_session(folder, model, *, legacy=False):
         if len(probes) != 3 or probes[0] != probes[2]:
             raise ValueError("native controls are missing or not reversible")
         for index, probe in enumerate(probes):
+            on = probes[0]["request"]
+            if probe["request"] != body(on["messages"], schema=on["response_format"]["json_schema"]["schema"],
+                                        extraction=index == 1):
+                raise ValueError("unexpected changes between native rendering controls")
             check_render(probe["preflight"], probe["request"], index == 1)
     else:
         raise ValueError("unrecognized Q8 checkpoint")
     if not legacy:
+        check_profile(live)
         environment = read(folder / "environment.json")
         libs = {Path(k).name: v for k, v in live["libraries"].items()
                 if any(s in Path(k).name for s in ("libggml", "libllama", "libcuda", "libcublas", "libmtmd"))}
-        if (environment["modified"] or environment["api_usd"] != 0 or digest(libs) != LIBRARIES
+        if (environment["modified"] or environment["api_usd"] != 0 or environment["jsonschema"] != "4.25.1"
+                or digest(libs) != LIBRARIES
                 or live["props"]["total_slots"] != 1 or live["props"]["default_generation_settings"]["n_ctx"] != 24576
                 or live["arguments"][-len(identity["flags"]):] != identity["flags"]):
             raise ValueError("unexpected checkout, spend, dependencies, flags or slot configuration")
@@ -101,6 +128,8 @@ def audit_call(folder, label, request, model, *, tokenizer=None, legacy=False, e
     usage = raw["usage"]
     timings = raw.get("timings", {})
     if (record["usage"] != usage or choice["finish_reason"] != record["finish_reason"]
+            or (model["model"] == MODEL and "files" in model
+                and Path(raw.get("model", "")).name != Path(MODEL_PIN["files"][0]["path"]).name)
             or bool(raw.get("truncated") or choice.get("truncated")) != record["server_truncated"]
             or len(trace) != record["reasoning_chars"] or len(final) != record["final_chars"]
             or abs(record["finished_epoch"] - record["started_epoch"] - record["wall_seconds"]) > 0.001
