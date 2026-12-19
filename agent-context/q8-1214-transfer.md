@@ -1,5 +1,27 @@
 # 1214 qualification: working record
 
+## Matched 1214 serving control — before generation
+
+Jinja2 3.1.2 rendered both the pinned upstream and embedded 1214
+templates against all eight archived requests, with native effort
+`low` and the response schema on the system turn when present. All
+16 prompt hashes equal the corresponding 1017 hashes. The independent
+text-only renderer in `scripts.research_q8_capture` reproduces all 152
+renders (including three-turn adjudication and repair) from the two
+clean 20-case archives. Rechecking execution with exact prompt
+counts, no cached tokens and nonempty measured reasoning retains
+152/152. These tests make a stricter matched control possible.
+
+`scripts.research_q8_crossover --checkpoint 1214` must verify the
+actual mapped files, launcher and inference libraries, trained
+expert metadata, automatic sharing, defaults, full native prompt
+and token vector against the new 1017 control. Before any generation,
+use the live template endpoint for reasoning on → off → on, requiring
+the right assistant boundaries and an unchanged final on render.
+This is a parser test only. Actual disabled decoding must be confirmed
+by the subsequent C extractions. A template or installation failure
+stops before the affected inference; keep its receipts.
+
 ## Pre-download evidence — 2026-12-19
 
 `scripts.fetch_deepseek_1214` without a root checked all nine published

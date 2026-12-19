@@ -14,8 +14,10 @@ import time
 
 from briefgen.contracts import canonical, digest, read, save
 from briefgen.runtime import sha
+from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_holistic import api, host_memory, sample_gpu, serving
 from scripts.research_local_task_transfer import CONTEXT, final_text, receipt
+from scripts.research_q8_capture import body, capture, check_loaded, check_render, probe_modes
 from scripts.research_q8_final_contracts import COMPLETION, REASONING
 from scripts.research_q8_json_roles import parse_role, result_targets
 from scripts.research_q8_single_brief import parse
@@ -29,6 +31,7 @@ REFERENCE = "beb2ec70f3bae29e19141fe8eae888443c46945197a5ab45f84c639e81517ad4"
 SAMPLERS = ("top_k", "top_p", "min_p", "samplers", "repeat_penalty", "presence_penalty",
             "frequency_penalty", "typ_p", "mirostat", "speculative.types")
 REPO = Path(__file__).resolve().parents[1]
+POSTBOOT = "q8-postboot-622f6b0"
 
 
 def prepare(archive):
@@ -58,6 +61,24 @@ def interpret(arm, request, status, text):
     # The later determinant pilot added a field absent from the archived 37d9bf9 contract.
     return parse_role(text, status, packet, "applications", premise_quote=True, targets=result_targets(packet),
                       submitted_schema=request["response_format"]["json_schema"]["schema"])
+
+
+def matched(root, jobs):
+    folder = root / "reviewer-v8" / POSTBOOT / "panel"
+    if (read(folder / "study.json")["inventory"] != PIN
+            or read(folder / "finished.json")["captures_sha256"] != sha(folder / "captures.json")):
+        raise ValueError("incomplete or changed 1017 post-reboot study")
+    controls = {}
+    for arm, name in ORDER:
+        label = arm + "." + name.replace("/", ".")
+        request = jobs[arm][name]["request"]
+        schema = request["response_format"]["json_schema"]["schema"] if arm == "B" else None
+        if canonical(body(request["messages"], schema=schema)) != (folder / f"{label}.request-wire.json").read_bytes():
+            raise ValueError("1214 request differs from the 1017 control")
+        ready = read(folder / f"{label}.preflight.json")
+        check_render(ready, request, False, jobs[arm][name]["preflight"])
+        controls[label] = ready
+    return controls
 
 
 def environment(root):
@@ -112,11 +133,15 @@ def session(root, out, model):
                 raise ValueError("sampler defaults differ from the archived reference")
             if model == "deepseek-q8" and digest(call.identity) != REFERENCE:
                 raise ValueError("1017 runtime differs from the archived profile")
+            if model == MODEL:
+                save(out / "loaded.json", check_loaded(root, call, live, props))
+                probe_modes(call)
             yield call
 
 
 def crossover(root, out, model, jobs):
     results = {}
+    controls = matched(root, jobs) if model == MODEL else {}
     with session(root, out, model) as call:
         save(out / "study.json", {"inventory": PIN, "order": ORDER, "archives": ARCHIVES, "model": model,
                                   "grading": sha(REPO / "agent-context/q8-1214-rubric.md")})
@@ -126,10 +151,12 @@ def crossover(root, out, model, jobs):
             label = arm + "." + name.replace("/", ".")
             schema = request["response_format"]["json_schema"]["schema"] if arm == "B" else None
             wire = canonical(request)
-            (out / f"{label}.request-wire.json").write_bytes(wire)
-            status = receipt(call, label, request["messages"], schema=schema, reasoning=REASONING,
-                             completion=COMPLETION, require_trace=False,
-                             expected_render=job["preflight"] if model == "deepseek-q8" else {})
+            if model == MODEL:
+                status = capture(call, label, request["messages"], schema=schema, expected=controls[label])
+            else:
+                (out / f"{label}.request-wire.json").write_bytes(wire)
+                status = receipt(call, label, request["messages"], schema=schema, reasoning=REASONING,
+                                 completion=COMPLETION, require_trace=False, expected_render=job["preflight"])
             if status["status"] == "preflight_failure":
                 raise ValueError(status["error"])
             if canonical(read(out / f"{label}.input.json")["request"]) != wire:
@@ -151,12 +178,15 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--root", required=True, type=Path)
     cli.add_argument("--out", type=Path, help="omit for an offline archive check")
+    cli.add_argument("--checkpoint", choices=("1017", "1214"), default="1017")
     args = cli.parse_args()
     os.umask(0o077)
     jobs = prepare(args.root / "reviewer-v8")
     if args.out:
-        crossover(args.root, args.out, "deepseek-q8", jobs)
+        crossover(args.root, args.out, MODEL if args.checkpoint == "1214" else "deepseek-q8", jobs)
     else:
+        if args.checkpoint == "1214":
+            matched(args.root, jobs)
         for arm, name in ORDER:
             folder = args.root / "reviewer-v8" / ARCHIVES[arm] / "panel"
             status = read(folder / f"{name}.verification.json")

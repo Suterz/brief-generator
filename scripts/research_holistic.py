@@ -15,6 +15,7 @@ from briefgen.educational_quality import evaluation_policy, expected_decision
 from briefgen.reviewer_dual import claim_rows
 from briefgen.runtime import Calls, model_server, sha
 from scripts.diagnose_reasoning import api, ordered_request, sample_gpu, transact
+from scripts.fetch_deepseek_1214 import DIRECTORY, MODEL as DEEPSEEK_1214, installed as installed_1214
 
 
 INSTRUCTION = (
@@ -31,6 +32,7 @@ FINAL_TOKENS = 1800
 HEADROOM = 192
 STOCK = "runtime/llama-b11870/llama-server"
 OSS_SHA = "582bd40f6886200101f4c4ed9f25f3fe80cc14c86e9e2b37746cd8904a0c622d"
+DEEPSEEK_MODELS = {"deepseek", "deepseek-q8", DEEPSEEK_1214}
 
 
 def whole_packet(bundle):
@@ -163,6 +165,9 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
             raise ValueError("DeepSeek Q8 assembly does not match its pinned first shard and template")
         weight_identity = pin
         setting = ["--chat-template-file", str(template), "--no-warmup", "-ngl", "40"]
+    elif model == DEEPSEEK_1214:
+        weights, template, weight_identity = installed_1214(root / "models" / DIRECTORY)
+        setting = ["--chat-template-file", str(template), "--no-warmup", "-ngl", "40"]
     else:
         weights = root / "models/gpt-oss-120b-MXFP4.gguf"
         if sha(weights) != OSS_SHA:
@@ -179,19 +184,19 @@ def serving(model, root, out, context, *, reasoning_budget=BUDGET, reasoning_eff
         if not cuda_dirs:
             raise ValueError("pinned Qwen3.8 replay CUDA libraries are missing")
         paths = [str(runtime.parent), *cuda_dirs]
-    if model in {"deepseek", "deepseek-q8"}:
+    if model in DEEPSEEK_MODELS:
         runtime = root / "runtime" / deepseek_runtime / "bin/llama-server"
         paths = [str(runtime.parent), str(root / "runtime/toolchain/lib")]
         flags = ["-t", "8", "-cmoe", "--moe-cache-mib", "4096", "--reasoning", "on",
                  "--reasoning-format", "deepseek", "--reasoning-budget", str(reasoning_budget)]
-        if model == "deepseek-q8":
+        if model in {"deepseek-q8", DEEPSEEK_1214}:
             flags.extend(setting)
         if reasoning_effort is not None:
             flags.extend(("--chat-template-kwargs", json.dumps({"reasoning_effort": reasoning_effort})))
     elif reasoning_effort is not None:
         raise ValueError("explicit DeepSeek reasoning effort is not portable to this model")
     env = {**os.environ, "LD_LIBRARY_PATH": os.pathsep.join(paths + [os.getenv("LD_LIBRARY_PATH", "")])}
-    if model in {"deepseek", "deepseek-q8"}:
+    if model in DEEPSEEK_MODELS:
         env.update(LLAMA_MOE_SHARE_TUNE="0", LLAMA_MOE_ARENA_RESERVE_MIB="8192")
     call = Calls(out, runtime, weights, lease)
     call.identity = {"model": model, "runtime_sha256": sha(runtime), "flags": flags,
@@ -221,7 +226,7 @@ def rendered_input(call, model, messages, reasoning_effort=None, *, response_for
     if not active or any(message["content"] not in rendered for message in messages):
         raise ValueError("rendered template did not preserve the full input and native reasoning setting")
     marker = (re.search(r"Reasoning Effort: (\d+) \(range 1-100", rendered)
-              if model in {"deepseek", "deepseek-q8"} else None)
+              if model in DEEPSEEK_MODELS else None)
     rendered_effort = int(marker[1]) if marker else None
     if reasoning_effort is not None and rendered_effort != {"low": 50, "high": 75, "max": 100}[reasoning_effort]:
         raise ValueError("rendered template did not honor requested native reasoning effort")
@@ -255,7 +260,7 @@ def complete_capture(receipt, ready, model, *, reasoning_budget=BUDGET, require_
     return (receipt.get("status") == "complete" and receipt.get("finish_reason") == "stop"
             and not receipt.get("server_truncated") and receipt.get("final_chars", 0) > 0
             and (not require_trace or (receipt.get("reasoning_chars", 0) > 0 and (reasoning or 0) > 0))
-            and (model not in {"deepseek", "deepseek-q8"} or measured < reasoning_budget - 16)
+            and (model not in DEEPSEEK_MODELS or measured < reasoning_budget - 16)
             and abs(prompt - ready["rendered_tokens"]) <= 16
             and 0 < generated < ready["completion_limit"])
 
@@ -298,7 +303,7 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
               "packets_sha256": digest(packets),
-              "reasoning_budget": reasoning_budget if model in {"deepseek", "deepseek-q8"} else None,
+              "reasoning_budget": reasoning_budget if model in DEEPSEEK_MODELS else None,
               "completion_reserve": completion_limit}
     if reasoning_effort is not None:
         config["reasoning_effort"] = reasoning_effort

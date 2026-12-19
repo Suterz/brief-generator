@@ -63,12 +63,17 @@ def ordered_request(data):
 
 def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_prompt=None,
              temperature=0, timeout_seconds=1200, preserve_order=False):
-    path = call.out / f"{name}.json"
     data = {"messages": messages, "temperature": temperature, "seed": seed, "max_tokens": limit}
     if cache_prompt is not None:
         data["cache_prompt"] = cache_prompt
     if schema is not None:
         data["response_format"] = schema_response_format(schema)
+    return transact_request(call, name, data, schema, timeout_seconds=timeout_seconds, preserve_order=preserve_order)
+
+
+def transact_request(call, name, data, schema, *, timeout_seconds, preserve_order=False):
+    """Record the same body passed to template preflight, including any per-call reasoning controls."""
+    path = call.out / f"{name}.json"
     wire = ordered_request(data) if preserve_order else canonical(data)
     fingerprint = (digest({"model": call.identity, "ordered_request": wire.decode()}) if preserve_order
                    else digest({"model": call.identity, "request": data}))

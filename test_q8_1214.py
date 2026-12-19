@@ -6,7 +6,9 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
+from briefgen.contracts import canonical, read
 from scripts import fetch_deepseek_1214 as fetch
+from scripts import research_q8_capture as native
 
 
 class PackageTests(TestCase):
@@ -28,7 +30,8 @@ class PackageTests(TestCase):
                          "0028dae06aef88321440d5177aee668f07075ab3b271984696aada010c3e0f02")
         self.assertIn("Q8_0-00008-of-00009.gguf", fetch.FILES[7]["path"])
 
-    def test_resume_accounts_for_partial_bytes_and_publishes_one_copy(self):
+    @patch("builtins.print")
+    def test_resume_accounts_for_partial_bytes_and_publishes_one_copy(self, _):
         self.partial.write_bytes(self.data[:4])
         inode = self.partial.stat().st_ino
         with patch.object(fetch.shutil, "disk_usage", return_value=SimpleNamespace(free=fetch.RESERVE + 6)):
@@ -64,3 +67,65 @@ class PackageTests(TestCase):
             with patch.object(fetch, "urlopen", return_value=response), self.assertRaisesRegex(ValueError, "range"):
                 fetch.byte_range(self.item, 0, 3)
             self.assertTrue(response.closed)
+
+
+class CaptureTests(TestCase):
+    messages = [{"role": "system", "content": "Keep the text."}, {"role": "user", "content": "Test."}]
+    schema = {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]}
+
+    @staticmethod
+    def template(call, path, data):
+        if path == "/apply-template":
+            return {"prompt": native.expected_text(data, data.get("reasoning_effort") == "none")}
+        return {"tokens": [0, 128799, 17, 128803, 16, 128804, 128822 if data["content"].endswith("</think>") else 128821]}
+
+    def test_extraction_disables_reasoning_for_one_request(self):
+        with TemporaryDirectory() as tmp, patch.object(native, "api", side_effect=self.template) as api:
+            call = SimpleNamespace(endpoint="local", out=Path(tmp), identity={"model": fetch.MODEL})
+            native.probe_modes(call)
+            start, off, end = read(call.out / "native-probes.json")
+            self.assertEqual(start, end)
+            self.assertNotIn("reasoning_effort", start["request"])
+            self.assertEqual(off["request"]["chat_template_kwargs"], {"enable_thinking": False})
+            self.assertTrue(off["preflight"]["prompt"].endswith("<｜Assistant｜></think>"))
+            self.assertNotIn("Reasoning Effort:", off["preflight"]["prompt"])
+            self.assertIn("## Response Format:", off["preflight"]["prompt"])
+            response = {"choices": [{"finish_reason": "stop", "message": {"content": '{"text":"Test."}'}}],
+                        "usage": {"prompt_tokens": 7, "completion_tokens": 6}}
+            with patch("scripts.diagnose_reasoning.completion", return_value=response) as completion, \
+                    patch("builtins.print"):
+                record = native.capture(call, "x", self.messages, schema=self.schema, extraction=True)
+            self.assertTrue(record["scorable"])
+            self.assertEqual(record["reasoning_state"], "disabled")
+            preflight_body = api.call_args_list[-2].args[2]
+            self.assertEqual(preflight_body["messages"], self.messages)
+            self.assertEqual(preflight_body["reasoning_effort"], "none")
+            self.assertEqual(completion.call_args.args[1], preflight_body)
+            self.assertEqual((call.out / "x.request-wire.json").read_bytes(), canonical(preflight_body))
+            with self.assertRaisesRegex(ValueError, "reuse"):
+                native.capture(call, "x", self.messages, schema=self.schema, extraction=True)
+
+    def test_missing_trace_cache_cap_and_contaminated_extraction_are_distinct(self):
+        ready = {"rendered_tokens": 5, "completion_limit": 13800}
+        row = {"status": "complete", "finish_reason": "stop", "reasoning_tokens": 75,
+               "reasoning_chars": 280, "final_chars": 12, "usage": {"prompt_tokens": 5, "completion_tokens": 81}}
+        self.assertTrue(native.assess(row, ready, False, "ok")["scorable"])
+        self.assertFalse(native.assess(row, ready, True, "ok")["scorable"])
+        self.assertFalse(native.assess(row, ready, False, "answer</think>")["scorable"])
+        for change in ({"reasoning_tokens": None}, {"reasoning_tokens": 11999},
+                       {"finish_reason": "length"}, {"usage": {"prompt_tokens": 4, "completion_tokens": 81}},
+                       {"usage": {**row["usage"], "prompt_tokens_details": {"cached_tokens": 3}}}):
+            self.assertFalse(native.assess({**row, **change}, ready, False, "ok")["scorable"])
+
+    def test_preflight_refuses_wrong_token_boundaries_or_changed_premises(self):
+        request = native.body(self.messages)
+        call = SimpleNamespace(endpoint="local")
+        with patch.object(native, "api", side_effect=self.template):
+            ready = native.rendered(call, request, False)
+        native.check_render(ready, request, False)
+        with self.assertRaisesRegex(ValueError, "boundary"):
+            native.check_render({**ready, "token_ids": ready["token_ids"][:-1] + [128822]}, request, False)
+        with self.assertRaisesRegex(ValueError, "prompt"):
+            native.check_render({**ready, "prompt": ready["prompt"].replace("Test.", "T.")}, request, False)
+        with self.assertRaisesRegex(ValueError, "tokenization"):
+            native.check_render(ready, request, False, {"token_ids": [1, 2]})
