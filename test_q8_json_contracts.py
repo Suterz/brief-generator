@@ -260,7 +260,7 @@ class Q8JsonRepairTests(TestCase):
             "retained_excerpts": [{"id": "s1", "quote": rule["quote"]},
                                   {"id": "unbound", "quote": rule["quote"]}],
         }
-        support = {"inputs": [{"location": loc, "quote": "If both use equal units"}],
+        support = {"inputs": [{"scope": "antecedent", "quote": "If both use equal units"}],
                    "rule": rule, "basis": "The result follows within its explicit equal-units antecedent."}
         candidate = {"change": "Use different units per display.", "effect": "The comparison can reverse.",
                      "rule": rule}
@@ -272,6 +272,16 @@ class Q8JsonRepairTests(TestCase):
         with self.assertRaisesRegex(ValueError, "authorized evidence"):
             parse({**row, "rivals": [{**candidate, "rule": {**rule, "source": "unbound"}}]})
         with self.assertRaisesRegex(ValueError, "exact case input"):
-            parse({**row, "rivals": [{**excluded, "excluded_by": {"location": loc, "quote": sentence}}]})
+            parse({**row, "rivals": [{**excluded, "excluded_by": {"scope": "antecedent", "quote": sentence}}]})
         with self.assertRaisesRegex(ValueError, "exact case input"):
-            parse({**row, "rivals": [{**excluded, "excluded_by": {"location": loc, "quote": "On another site"}}]})
+            parse({**row, "rivals": [{**excluded, "excluded_by": {"scope": "example_setup", "quote": "On another site"}}]})
+        setup = packet["complete_brief"]["example"]
+        setup["assumptions"] = "One scale is unknown. The displays use the same unit."
+        scope = {"scope": "example_setup", "quote": setup["assumptions"]}
+        proof = {**support, "inputs": [scope]}
+        validated = parse({**row, "support": [proof], "rivals": []})
+        self.assertEqual(validated["case_witnesses"][loc]["inputs"][0],
+                         {"field": "example/assumptions", "offsets": (0, len(setup["assumptions"]))})
+        setup["limits"] = setup["assumptions"]
+        with self.assertRaisesRegex(ValueError, "exact case input"):
+            parse({**row, "support": [proof], "rivals": []})

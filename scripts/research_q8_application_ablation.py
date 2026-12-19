@@ -18,9 +18,11 @@ GUARD = ("Do not assume a label fixes an input's strength or value. "
          "A simple description of the conclusion is not an input condition.")
 
 
-def prepare(prior, arm):
+def prepare(prior, arm, *, acoustics_only=False):
     jobs = {}
     for panel, labels in DETERMINANT_SCREEN.items():
+        if acoustics_only and panel != "history":
+            continue
         for label in labels:
             source = prior / panel
             request = read(source / f"{label}.input.json")["request"]
@@ -57,8 +59,11 @@ def main():
         cli.add_argument(f"--{name}", type=Path, required=True)
     cli.add_argument("--arm", choices=("original", "guard", "proof-first", "observations"), required=True)
     cli.add_argument("--sharing", choices=tuple(ARMS), required=True)
+    cli.add_argument("--acoustics-only", action="store_true")
     args = cli.parse_args()
-    jobs = prepare(args.prior, args.arm)
+    if args.acoustics_only and args.arm != "observations":
+        cli.error("--acoustics-only is for the targeted observations retest")
+    jobs = prepare(args.prior, args.arm, acoustics_only=args.acoustics_only)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", {"arm": args.arm, "sharing": args.sharing, "prior": str(args.prior),
                                   "jobs": jobs, "ordered_fields": list(next(iter(jobs.values()))["schema"]["properties"])})

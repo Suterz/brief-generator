@@ -201,3 +201,41 @@ conclusion from conditions for the actual outcome. A correct
 disposition does not earn repair credit without independently
 sufficient returned wording. The pilot is held while `observations`
 runs; 159 offline tests passed.
+
+## Evidence-first application test — `q8-application-observations-a9b6b53`
+
+All four calls completed naturally with valid schema. Both shadow
+records verified: the positive cites its own conditional antecedent,
+and the negative reports an admissible change of angle with the
+same objects and shadow lengths. Both acoustic records gave the
+correct scientific distinction. The flawed one explicitly kept the
+listed components and lowered upper amplitude, with no contradictory
+approval; the valid one cited the appreciable-amplitude stipulation.
+**4/4 semantic judgments, 2/4 strict application records, no repairs
+yet.**
+
+Flawed acoustics gave exact case quotes with unindexed section names,
+and compressed a transfer source quote with an ellipsis. On valid
+acoustics a witness was addressed to the scenario
+instead of the assumptions and omitted an intervening loudness/duration
+clause. That witness is noncontiguous even after locating the original
+field and must still fail. Keep both original failures. The model should
+not have to supply a precise source-text coordinate when the quoted
+passage can locate itself unambiguously. The targeted retest gives the
+model only the witness scope and requires literal contiguous words.
+Python finds the unique matching field and offsets within the declared
+setup (or the exact assigned claim for an antecedent). Reject false,
+ambiguous, full-target and out-of-scope quotes. This changes witness
+addressing, not scientific thresholds, and clarifies the existing exact
+quote rule for sources. A counterfactual offline conversion binds the
+flawed acoustic case-input witnesses; the ellipsis and the valid twin's
+omitted clause still fail. The conversion is diagnostic, not a rescore.
+
+Cost: **5,791.91s**, **20,095 reasoning tokens** (6,596 / 11,194
+acoustics, 1,184 / 1,121 shadows). Minimum extra reserve 3,274
+tokens, peak process RSS 58.12 GiB, swap 0.14 GiB, device VRAM
+23,732 MiB; no API spend, caps, truncation, or retry. Compared to
+guard-only, the application-level semantic score improved from
+3/4 to 4/4 but structural completion degraded. Take the two exact
+acoustic packets through the witness retest before trying any
+full-role pass or 1214 installation.
