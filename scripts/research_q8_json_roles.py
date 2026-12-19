@@ -89,7 +89,7 @@ def missing_binding_schema(packet):
     return array(options[0] if len(options) == 1 else {"anyOf": options})
 
 
-def schema_for(role, *, premise_quote=False, targets=None, packet=None):
+def schema_for(role, *, premise_quote=False, targets=None, packet=None, reference_37d9bf9=False):
     check = obj({"location": TEXT, "sources": array(TEXT), "basis": TEXT, "contrast": TEXT}, ("contrast",))
     material = {"location": TEXT, "source": TEXT, "reason": TEXT, "replacement": TEXT}
     optional = ("source",)
@@ -111,18 +111,29 @@ def schema_for(role, *, premise_quote=False, targets=None, packet=None):
             fields.update(case_quote={"type": "string"}, supported={"type": "boolean"})
             properties["unresolved"] = array(TEXT, maxItems=1)
         if premise_quote and packet is not None:
-            fields["determinant"] = TEXT
+            if reference_37d9bf9:
+                fields["contrast"] = {"type": "string"}
+            else:
+                fields["determinant"] = TEXT
         proof = obj(fields, ("premise",) if premise_quote and packet is not None else ("premise", "contrast"))
         properties["results"] = array(proof) if targets is None else obj({loc: proof for loc in targets})
     if packet is not None:
         properties["unresolved"] = array(TEXT, maxItems=1)
-        if role == "bindings":
-            properties["findings"] = missing_binding_schema(packet)
-        if "binding_observations" in properties:
-            del properties["binding_observations"]
-            properties["missing_bindings"] = missing_binding_schema(packet)
+        if reference_37d9bf9:
+            if missing_binding_schema(packet).get("maxItems") == 0:
+                if role == "bindings":
+                    properties["findings"] = array(CITATION, maxItems=0)
+                if "binding_observations" in properties:
+                    properties["binding_observations"] = array(CITATION, maxItems=0)
+        else:
+            if role == "bindings":
+                properties["findings"] = missing_binding_schema(packet)
+            if "binding_observations" in properties:
+                del properties["binding_observations"]
+                properties["missing_bindings"] = missing_binding_schema(packet)
         if role == "explanations":
-            locs = [loc for loc in exact_claims(packet) if loc in packet["citation_map"]]
+            locs = [loc for loc in exact_claims(packet) if loc in packet["citation_map"]
+                    and not (reference_37d9bf9 and loc.startswith(("example/", "transfer/")))]
             if locs:
                 material["location"] = {"enum": locs}
             else:
@@ -131,7 +142,7 @@ def schema_for(role, *, premise_quote=False, targets=None, packet=None):
     return obj(properties, ("unresolved",))
 
 
-def instruction(role, packet, *, premise_quote=False, targets=None, integrated=False):
+def instruction(role, packet, *, premise_quote=False, targets=None, integrated=False, reference_37d9bf9=False):
     policy, marker, _ = INSTRUCTION.partition("\n\nStart the final answer")
     if not marker:
         raise ValueError("holistic policy boundary changed")
@@ -148,7 +159,13 @@ def instruction(role, packet, *, premise_quote=False, targets=None, integrated=F
         "authorized source; case_quote may be empty."
         if premise_quote else ""
     )
-    if integrated and premise_quote:
+    if integrated and premise_quote and reference_37d9bf9:
+        premise_note += (
+            " Put the contrast in the unsupported result's required contrast field: describe an alternative "
+            "consistent with the case and its different outcome. For supported results use an empty contrast "
+            "unless a contrast is relevant."
+        )
+    elif integrated and premise_quote:
         premise_note += (
             " For each result, identify the decisive input under determinant, including any quantity the "
             "rule uses that the scenario may not fix. In contrast, try varying that input while holding "
@@ -173,18 +190,20 @@ def instruction(role, packet, *, premise_quote=False, targets=None, integrated=F
         )
         if missing_binding_schema(packet).get("maxItems") == 0:
             binding_note += " No retained excerpt is unbound at any known location; findings must be empty."
-    if integrated and role in {"recorded_facts", "explanations"}:
+    if integrated and not reference_37d9bf9 and role in {"recorded_facts", "explanations"}:
         binding_note += (
             "\nUse missing_bindings only for a necessary attachment of a retained excerpt not yet authorized "
             "at that exact location. Existing support belongs in checks. Return [] if nothing is missing."
         )
-    if integrated and role == "explanations":
+    if integrated and not reference_37d9bf9 and role == "explanations":
         binding_note += (
             "\nIf you report a material application overlap, use the actual example/ or transfer/ location "
             "and exact full sentence. It is a non-editing observation for the application role to check. "
             "Never report it under an introduction, step or conclusion that does not contain the assertion."
         )
     role_format = ROLE_FORMAT[role]
+    if reference_37d9bf9 and role == "explanations":
+        role_format = role_format.replace("application task. If", "application task; use them only as context. If")
     if role == "explanations" and not integrated:
         role_format += " Use example and transfer only as context."
     if targets is not None:

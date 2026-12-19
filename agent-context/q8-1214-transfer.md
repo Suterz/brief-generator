@@ -1,5 +1,43 @@
 # 1214 qualification: working record
 
+## Frozen workload and offline sizing
+
+Risk: reserializing the historical objects or using the later B role
+generator changes a prompt before inference. The historical messages
+reconstructed from verified v2 snapshots hash to `be1c2fd4…`. Serializing
+the same objects after saving them as canonical JSON yielded `252d18d5…`.
+Preserve the original model-facing strings, including field order. All
+four overlapping historical bundles match the 20-case messages exactly.
+The frozen 40-case development commitment and both educational manifests
+are unchanged. The only eligible non-historical sets are the existing
+four, twenty and original forty. Both holdouts stay closed.
+
+`scripts.research_q8_inputs` regenerates every unsealed primary job for
+all three arms. Replayed all 132 archived A/B primary records exactly,
+including the five failed records (65/66 and 62/66 verified historically).
+For the larger sets, B also reproduces the original `37d9bf9` job-map
+hashes independently computed in a temporary checkout. The normal
+determinant experiment retains its separate contract.
+
+| Suite | Cases | Exact claims | Primary reviews | Minimum spare tokens A / B / C |
+|---|---:|---:|---:|---:|
+| Four | 4 | 102 | 16 | 3372 / 2635 / 3647 |
+| Matched | 20 | 239 | 66 | 3372 / 2635 / 3647 |
+| Original development | 40 | 198 | 120 | 8851 / 8574 / 9102 |
+| Historical v2 | 35 | 913 | 119 | 1083 / 698 / 1364 |
+| Historical core replay | 10 | 276 | 34 | 3372 / 2635 / 3647 |
+
+CPU-only upstream sizing (`tokenizers` 0.21.4, pinned `c90dfa01…`)
+reproduced the prompt lengths of all 152 historical 20-case calls.
+The first post-reboot A render matched all 7,077 token IDs. The longest
+primary is topic 15, B explanation: 10,078 prompt tokens, 13,800 reserved
+completion, 698 left, above the 192-token margin. Derived follow-ups need
+their own actual preflight. No benchmark generation or API spend for
+this inspection. Receipt `reports-1214/baselines/upstream-sizing.json`
+SHA-256 `1fc74c33604746f0751f2a1e89214949e3d3508c9b4b65636598eebcd8ae385b`.
+Both hosts also rechecked the 2,500 earlier Q8 artifacts without a
+mismatch. These checks cannot advance a qualification gate.
+
 ## Accounting and recovery controls
 
 `scripts.research_q8_metrics` reads attempted requests, time and memory

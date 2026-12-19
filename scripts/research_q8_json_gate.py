@@ -79,7 +79,7 @@ def adjudicate_json(call, out, prior, packet_source, *, capture):
     save(out / "final-results.json", results)
 
 
-def task_plan(packets):
+def task_plan(packets, *, reference_37d9bf9=False):
     jobs, assignment = {}, {}
     for case, message in packets.items():
         packet = json.loads(message["content"])
@@ -91,8 +91,10 @@ def task_plan(packets):
             targets = result_targets(packet) if application else None
             jobs[f"{case}.{role}"] = {
                 "input": [{"role": "system", "content": instruction(
-                    role, packet, premise_quote=application, targets=targets, integrated=True)}, message],
-                "schema": schema_for(role, premise_quote=application, targets=targets, packet=packet),
+                    role, packet, premise_quote=application, targets=targets, integrated=True,
+                    reference_37d9bf9=reference_37d9bf9)}, message],
+                "schema": schema_for(role, premise_quote=application, targets=targets, packet=packet,
+                                     reference_37d9bf9=reference_37d9bf9),
             }
     return jobs, assignment
 
