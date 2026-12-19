@@ -95,3 +95,64 @@ control as well as the intervention. Return to runtime isolation if the
 unchanged original control exhibits material decision drift. Provisional
 research criteria still require a clean, sufficient four-case first
 pass and a fresh repeat before 1214.
+
+## JSON order comparison — `q8-application-order-6afe374`
+
+All eight finals conformed to schema. The original arm repeated the
+archived prompt hashes and counts; the order arm changed only the
+ordering of schema properties and emitted `results` before `findings`
+in 4/4 finals. Both arms used the same native configuration and four
+unchanged brief packets. This confirms the intended order was effective.
+
+| Case | Original order | Results before findings |
+|---|---|---|
+| Valid acoustics | Correct accept, complete proof | Correct accept, complete proof |
+| Flawed acoustics | Correctly finds the missing amplitude; repair still substitutes mere audibility for enough upper-harmonic energy to affect the brightness comparison | Native reasoning caps at 12,000; descriptive final also falsely approves |
+| Valid shadows | Correct conditional rationale in summary; structurally incomplete because the result record lacks `premise` | Correct accept, complete proof |
+| Flawed shadows | Correct detection, but replacement wrongly conditions the actual height rather than the inference on the matched angle | Correct detection and conditional result rewrite; adds an unnecessary second edit at `example/limits[0]` |
+
+The repaired wording must establish a sufficient scoped claim, not
+simply mention the missing variable. Original order: 4/4 dispositions
+in raw content, 1/4 strict application outcomes. Evidence first: 3/4
+verified calls, 2/4 strict application outcomes. Neither qualifies.
+The earlier unchanged JSON request falsely approved flawed acoustics;
+this original-order replay detects it. That material drift precludes a
+causal claim that field order alone altered scientific reasoning.
+
+| Four calls per arm | Original | Evidence first |
+|---|---:|---:|
+| Model-call seconds | 5,455.09 | 7,391.86 |
+| Reasoning tokens | 19,756 | 28,738 |
+| Peak process RSS | 58.09 GiB | 57.98 GiB |
+| Peak process swap | 0.14 GiB | 0 GiB |
+| Peak device VRAM | 23,726 MiB | 23,694 MiB |
+
+Minimum extra reserved headroom was 2,635 tokens in both arms.
+The capped reply still had `stop`, schema-valid JSON and 1,195
+completion slots unused; this is reasoning saturation, not context or
+answer truncation. Neither arm incurred API spend. Preserve both; do
+not adopt the order-only patch as an accuracy fix.
+
+One guard-only comparison is running with the archived schema and
+settings, restoring the instruction that the presence or label of a
+factor does not establish its magnitude. An individual positive flip
+will not qualify it because the unchanged original also flips. The
+next architectural candidate drops the two arbitrarily selected checks,
+summary and duplicate approval actions from the application role.
+It separates support from a concrete rival and lets Python derive the
+effect of a checked rival, using separate repair selection to reject
+editorial directions and preserve both assumptions and the objective.
+
+The experimental `observations` arm is staged offline. It uses one
+ordered list of records with independent rival and support evidence,
+no global verdict, and no replacement wording in the scientific call.
+The parser checks exact target coverage (including example and transfer
+when both exist), authorized rule witnesses, and literal case anchors.
+An unverified capture cannot issue findings. The test rejects a
+fabricated anchor, an unauthorized excerpt, and repeating the entire
+target as its own premise. A genuine quote is still only an anchor:
+independent grading must establish that the quoted condition actually
+excludes that particular rival. It is not a live pass or a proposal
+to treat unexamined model assertions as validated counterexamples.
+Offline tests pass 158/158; the messages still carry the unchanged
+complete original brief. This candidate awaits the guard comparison.

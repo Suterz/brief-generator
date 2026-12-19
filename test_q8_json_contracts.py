@@ -217,3 +217,34 @@ class Q8JsonRepairTests(TestCase):
         self.assertEqual(first, last)
         self.assertNotEqual(ordered_request(first), ordered_request(last))
         self.assertEqual(list(json.loads(ordered_request(first))["properties"]), ["evidence", "finding"])
+
+    def test_application_evidence_derives_a_finding_from_witnesses_without_approval(self):
+        from scripts.research_q8_application_decisions import parse_application_evidence
+
+        loc = "example/result[0]"
+        sentence = "If both use equal units, a larger number represents a greater height."
+        rule = {"source": "s1", "quote": "With equal units, compare the numbers."}
+        packet = {
+            "complete_brief": {"introduction": {"explanation": "Compare displays.", "fact_ids": []},
+                               "conclusion": {"explanation": "Check the units.", "fact_ids": []},
+                               "example": {"scenario": "Two displays are used.", "assumptions": "One scale is unknown.",
+                                           "result": sentence, "limits": "No data were measured."}},
+            "citation_map": {loc: {"direct": ["s1"]}},
+            "retained_excerpts": [{"id": "s1", "quote": rule["quote"]},
+                                  {"id": "unbound", "quote": rule["quote"]}],
+        }
+        support = {"inputs": [{"location": loc, "quote": "If both use equal units"}],
+                   "rule": rule, "basis": "The result follows within its explicit equal-units antecedent."}
+        candidate = {"change": "Use different units per display.", "effect": "The comparison can reverse.",
+                     "rule": rule}
+        row = {"location": loc, "support": [support], "rivals": [candidate], "unresolved": []}
+        parse = lambda row: parse_application_evidence(json.dumps({"results": [row]}), packet)
+        self.assertEqual(parse(row)["findings"][0]["kind"], "material_correction")
+        excluded = {**candidate, "excluded_by": support["inputs"][0]}
+        self.assertEqual(parse({**row, "rivals": [excluded]})["findings"], [])
+        with self.assertRaisesRegex(ValueError, "authorized evidence"):
+            parse({**row, "rivals": [{**candidate, "rule": {**rule, "source": "unbound"}}]})
+        with self.assertRaisesRegex(ValueError, "exact case input"):
+            parse({**row, "rivals": [{**excluded, "excluded_by": {"location": loc, "quote": sentence}}]})
+        with self.assertRaisesRegex(ValueError, "exact case input"):
+            parse({**row, "rivals": [{**excluded, "excluded_by": {"location": loc, "quote": "On another site"}}]})
