@@ -275,3 +275,68 @@ before deciding whether to add a comparison step. A missing or wrong
 witness still fails; this is not a production adjudicator or a clean
 four-brief pass. If this task still silently assumes decisive missing
 inputs, stop the sequence for an architectural planning checkpoint.
+
+## Forward prediction result and planning checkpoint — `q8-forward-prediction-af77624`
+
+**4/4 runtime and structural completions, 3/4 scientifically
+correct prediction texts, 2/4 complete sound prediction-and-witness
+records.** This pass had no approval vote, adjudication or repair.
+
+| Case | Independent grade |
+|---|---|
+| Valid acoustics | Correct reconstruction. The appreciable-amplitude stipulation is genuinely present in the setup. |
+| Flawed acoustics | Wrong prediction. The cited excerpt relates brightness to upper-partial energy, but the case witness establishes only frequencies. The trace explicitly equates the needed high-frequency energy with the presence of the components. Without a supported strength premise the definite audible contrast does not follow. |
+| Valid shadows | Correct: the explicit common-angle and level-ground antecedent supports the three-meter comparison. |
+| Flawed shadows | Correct conditional prediction in prose, invalid premise role. The record names “even if the sunlight angles differ” as an antecedent that restricts the case. It is part of what makes the original claim too broad, not a premise that establishes the same angle. The quote exists, so text/offset checks alone cannot catch this. |
+
+Cost: **3,780.05s** and **12,661 reasoning tokens** (7,249 /
+3,377 acoustics, 857 / 1,178 shadows). Minimum extra reserve
+3,904 tokens, peak process RSS 57.26 GiB, swap 0.14 GiB, device
+VRAM 23,710 MiB. All four completed below caps with no recorded
+truncation or API spend. Four-case observations had taken
+5,791.91s and 20,095 tokens with correct scientific judgments
+but two rejected witness records. Faster reconstruction did not
+improve reliability.
+
+**Stop condition met.** The free input was silently fixed even
+when the acceptance judgement was removed. Retire forward-only
+reconstruction as a gate candidate. Keep its receipts, the exact
+delimiters baseline and the observations contract for analysis.
+Do not add a comparator to incorrect reconstructed predictions:
+agreement with the authored claim would simply propagate this
+error. No clean four-case pipeline or repair pilot has passed.
+1214 download and 20 → 40 → 35 remain gated; no holdout access.
+
+Across these six 1017 diagnostics, the 26 new calls consumed
+approximately **39,720.6 model-call seconds (11h02m01s)** and
+**144,791 reasoning tokens**, excluding model startup and
+grading time. Zero API spend. This is investigation time, not
+benchmark qualification time; the earlier archived runs are not
+counted again.
+
+### Smallest defensible next design
+
+The evidence supports two separate issues: the model can omit a
+scientific objection from the final evidence, and a literal quote
+can be assigned the wrong logical role. A narrower next diagnostic
+should test the relationship between a single concrete variation
+and an *explicit* case constraint, without asking the same call to
+generate the rival, endorse an answer, or assess materiality.
+
+1. Use the already archived rival controls as independent fixtures:
+   weak-but-present and entirely absent harmonics are different;
+   same site and same sunlight angle are different; “even if” broadens
+   a claim instead of fixing an input. Preserve the exact complete
+   brief in each future call, and grade admissibility separately from
+   whether the scientific rule predicts a different outcome.
+2. Compare a narrow compatibility check with the successful
+   delimiter application path. For JSON, isolate final grammar
+   from the injected schema text only if rendering proves the
+   two decoder arms receive identical prompt bytes and token IDs.
+   Carry over the same scientific obligations; do not combine that
+   test with another role split, larger schema, or budget increase.
+3. Advance only if both positives remain valid and both negatives
+   yield actionable, correctly anchored diagnoses, then test
+   sufficient repair text and the two clean full-pipeline repeats.
+   Supplied-rival tests are mechanism diagnostics; they cannot
+   stand in for unassisted detection on any qualification case.
