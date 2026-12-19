@@ -1,14 +1,17 @@
 """Publish a read-only edition of individual and consolidated local research results."""
 import argparse
 from html import escape
+import json
 from pathlib import Path
 import re
 
 from briefgen.contracts import canonical, digest, read
+from briefgen.runtime import sha
 from scripts import research_q8_comparison as ab, research_q8_plain_audit as plain
-from scripts.research_q8_inputs import cohort
+from scripts.research_q8_inputs import check_packet, cohort
 from scripts.research_q8_installation import installation
 from scripts.research_q8_metrics import summarize
+from scripts.research_q8_plain import mentioned
 from scripts.research_q8_protocol import STAGES
 from scripts.research_q8_qualification import score
 from scripts.research_q8_scoring import submitted_drafts
@@ -158,6 +161,73 @@ def transcription(study, scores):
     return result, text, {}
 
 
+def reference_links(packet, passages, observations):
+    """Measure what the raw passage links recover, independent of the assigned judgment or validity."""
+    links = set()
+    for item in observations or ():
+        refs = item["passages"]
+        if len(refs) == len(set(refs)) and set(refs) <= passages.keys():
+            links.update(refs)
+    identifiers = {"claims": packet["citation_map"].keys(),
+                   "evidence": {r["id"] for r in packet["retained_excerpts"]} | packet["checked_calculations"].keys()}
+    result = {"passages": {"original": sorted(passages), "linked": sorted(links) if observations is not None else None}}
+    for field, ids in identifiers.items():
+        where = {key: {ref for ref, text in passages.items() if mentioned(key, text)} for key in ids}
+        result[field] = {"original": sorted(k for k, refs in where.items() if refs),
+                         "linked": sorted(k for k, refs in where.items() if refs & links)
+                         if observations is not None else None}
+    return result
+
+
+def extraction_references(archive, study):
+    """Include partial coverage of rejected indexes without rescuing any failed extraction."""
+    users, _ = cohort(archive, "four")
+    run = study["run"]
+    rows, links, drafts = [], {}, []
+    grades = {**study["previous_science"], **study["science"]}
+    for label, result in study["extractions"].items():
+        case = label.rsplit(".", 1)[0]
+        packet = check_packet(users[case.replace(".", "/", 1)])
+        audit = study["audits"].get(label, {})
+        observations = None
+        if audit.get("execution") and audit["contract"] == "pass":
+            raw = archive / run / "panel" / f"{label}.response.json"
+            if sha(raw) != audit["response_sha256"]:
+                raise ValueError(f"{label}: extraction response changed after grading")
+            answer = read(raw)["choices"][0]["message"]["content"]
+            observations = json.loads(answer)["observations"]
+        links[label] = {}
+        # A failed role can prevent a combined request. Other roles may still have proposed edits.
+        roles = result.get("roles") or [k.rsplit(".", 1)[1] for k in grades if k.rsplit(".", 1)[0] == case]
+        for role in roles:
+            key = f"{case}.{role}"
+            passages = study["records"][key]["passages"]
+            coverage = reference_links(packet, passages, observations)
+            links[label][role] = coverage
+            counts = [f"{len(v['linked'])}/{len(v['original'])}" if v["linked"] is not None else None
+                      for v in coverage.values()]
+            rows.append((label, role, *counts))
+            if not label.endswith(".reverse"):
+                grade = grades[key]
+                for finding in grade["observations"]:
+                    for text in finding.get("replacements", ()):
+                        drafts.append((key, finding.get("location"), grade["repair"], text))
+    evidence = (f"[Sealed answers](../../{run}/panel/science.json) · "
+                f"[Independent inventory](../../{run}/panel/science-grades.json) · "
+                f"[Extraction records](../../{run}/panel/extractions.json)")
+    if study.get("prior"):
+        evidence += f" · [Prior applications]({study['prior']}.md)"
+    sections = ["## Passage and reference coverage", evidence,
+                "Linked / original, counted once per reviewer and identifier. A link must belong to one role. "
+                "These counts include usable links in rejected indexes. They measure access to the original text; "
+                "the independent assessment checks whether the index preserves the meaning and attribution.",
+                table(("Extraction", "Role", "Passages", "Claim IDs", "Evidence IDs"), rows)]
+    if drafts:
+        sections.extend(["## Original scientific proposals",
+                         table(("Review", "Location", "Draft grade", "Submitted text"), drafts)])
+    return links, sections
+
+
 def complete(study, grades, scores, earlier):
     cfg, summary = study["config"], scores["summary"]
     result = f"{summary['strict']}/{summary['cases']} strict; {'passed' if scores['clean'] else 'blocked'}"
@@ -272,8 +342,11 @@ def report(name, loaded, earlier, archive):
         if "phase" in study:
             title = "1214 · C · " + study["phase"]
             result, text, delta = transcription(study, scores)
+            links, sections = extraction_references(archive, study)
+            text.extend(sections)
             grades_summary = {k: scores[k] for k in ("science_correct", "science_calls", "grounded", "sufficient_raw_proposals",
-                                                      "order_stable", "execution", "screen_passed")}
+                                                       "order_stable", "execution", "screen_passed")}
+            grades_summary["reference_links"] = links
             grades_summary.update({k: sum(r[k] for r in scores["extractions"].values())
                                    for k in ("faithful", "validated", "mapped", "transcribed")})
         else:

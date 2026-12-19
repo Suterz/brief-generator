@@ -1,13 +1,18 @@
 from copy import deepcopy
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 from briefgen.contracts import digest, read, save
 from briefgen.runtime import sha
 from scripts.research_q8_metrics import summarize, transaction
-from scripts.research_q8_reports import ab, complete, decoding, plain, publish, transcription
+from scripts.research_q8_reports import (
+    ab, complete, decoding, extraction_references, plain, publish, reference_links, transcription,
+)
 from scripts.research_q8_scoring import score_record
+from test_q8_plain import A_EDIT, RESULT, packet
 from test_q8_plain_audit import fixture
 from test_q8_scoring import LOC, sample
 from test_q8_telemetry import LOG
@@ -154,6 +159,47 @@ class ReportTests(TestCase):
         result, text, _ = transcription(study, plain.evaluate(study, grades))
         self.assertIn("11/12 correct scientific reviews; 6/6 faithful extractions; screen failed", result)
         self.assertIn("under reversal", text[-1])
+
+    def test_link_counts_reject_cross_role_groups_and_do_not_count_invented_ids(self):
+        lines = {"A01": f"See {RESULT} and s1.", "A02": "s1 and s2.", "A03": "See s10, s2-1."}
+        groups = [{"passages": ["A01"], "source": "s2"}, {"passages": ["A01", "A03"]},
+                  {"passages": ["F01", "A02"]}, {"passages": ["A02", "A02"]}]
+        links = reference_links(packet(), lines, groups)
+        self.assertEqual(links["passages"]["linked"], ["A01", "A03"])
+        self.assertEqual(links["evidence"], {"original": ["s1", "s2"], "linked": ["s1"]})
+        self.assertEqual(links["claims"]["linked"], [RESULT])
+        self.assertIsNone(reference_links(packet(), lines, None)["evidence"]["linked"])
+
+    def test_partial_index_shows_missing_evidence_and_keeps_original_proposal(self):
+        run, label, key = "q8-1214-c-test", "fresh.dev-07.extract", "fresh.dev-07.applications"
+        grade = {"repair": "sufficient", "observations": [{"location": RESULT, "replacements": [A_EDIT]}]}
+        with TemporaryDirectory() as tmp, patch("scripts.research_q8_reports.cohort", return_value=(
+                {"fresh/dev-07": {}}, {})), patch("scripts.research_q8_reports.check_packet", return_value=packet()):
+            archive = Path(tmp)
+            raw = archive / run / "panel" / f"{label}.response.json"
+            raw.parent.mkdir(parents=True)
+            data = {"observations": [{"kind": "context", "passages": ["A01"]}]}
+            save(raw, {"choices": [{"message": {"content": json.dumps(data)}}]})
+            study = {"run": run, "previous_science": {}, "science": {key: grade},
+                     "audits": {label: {"execution": True, "contract": "pass", "response_sha256": sha(raw)}},
+                     "records": {key: {"passages": {"A01": RESULT, "A02": "s1: " + A_EDIT}}},
+                     "extractions": {label: {"roles": ["applications"], "transcription_error": "unassigned passages"}}}
+            links, lines = extraction_references(archive, study)
+            self.assertEqual(links[label]["applications"]["evidence"], {"original": ["s1"], "linked": []})
+            self.assertIn("1/2 | 1/1 | 0/1", "\n".join(lines))
+            self.assertIn(A_EDIT, lines[-1])
+            save(raw, {"choices": []})
+            with self.assertRaisesRegex(ValueError, "response changed"):
+                extraction_references(archive, study)
+            study["audits"] = {}
+            study["extractions"][label] = {"skipped": "incomplete scientific execution"}
+            study["previous_science"] = {key: grade}
+            study["science"] = {"fresh.dev-07.bindings": {"observations": []}}
+            study["records"]["fresh.dev-07.bindings"] = {"passages": {}}
+            links, lines = extraction_references(archive, study)
+            self.assertEqual(set(links[label]), {"applications", "bindings"})
+            self.assertEqual(links[label]["applications"]["evidence"], {"original": ["s1"], "linked": None})
+            self.assertIn(A_EDIT, lines[-1])
 
     def test_sole_editorial_draft_and_regressed_role_are_shown(self):
         user, ref, record, grade = sample(draft="Specify the reading.")

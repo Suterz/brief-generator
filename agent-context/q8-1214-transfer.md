@@ -1,5 +1,47 @@
 # 1214 qualification: working record
 
+## Literal support and reference preservation · offline, 19 December
+
+Prediction: requiring an exact setup quote would retain at least one of
+the two false acceptances and exclude valid conditional reasoning. Applied
+the check to 36 distinct A/B answers (20 historical, eight postboot, eight
+1214) at the disputed result of each pair. On A use double-quoted text
+in the premise; on B use `case_quote`. The 16 fully passing acceptances
+are a subset of the 18 scientifically correct acceptances.
+
+| Quote allowed in | Correct retained / 18 | Strict retained / 16 | False retained / 2 |
+|---|---:|---:|---:|
+| Setup | 13 | 11 | 1 |
+| Also a limiting antecedent | 15 | 13 | 1 |
+| Also authorized excerpts | 16 | 14 | 2 |
+
+The frequency list is a literal premise. The relationship between energy
+and brightness is a literal source statement. Neither establishes how
+strong these harmonics are. The valid shadow conclusion itself supplies
+a legitimate limiting condition. A also permits paraphrase. Reject this
+shortcut; retain independent assessment of premise use. Unchanged
+grades. `baselines/application_witnesses.py` and `1214-setup-witness-replay.json`
+(`eac60da4…`), reproduced in 0.070 s locally and 0.055 s on the station.
+
+The earlier `reasoning-d03a8e0` IQ2 extractor preserved the 16 judgments
+and core caveats graded under its own instructions. It retained 10/20
+distinct evidence IDs counted per answer; five answers lost IDs, none
+added a different in-packet ID. Copying every passage restored 20/20 even
+with every judgment mislabeled as context. `baselines/iq2-application-reference-counts.json`
+(`15a5d288…`), 0.019 s local. The station matched the 64 input and
+response files. Its original folder lacked the independent metrics;
+stored their verified copy under `reports-1214/baselines/` separately.
+
+C diagnostic reports now count reconstructible passages, claim IDs and
+evidence IDs per role even on partially rejected indexes. Preserve every
+original proposal, including one from a completed role when a different
+role prevents the combined call. In a fixture the skipped call initially
+hid that proposal; the revised report displays it and leaves coverage
+unavailable. Retaining links alone cannot establish correct attribution,
+classification or fidelity. No new inference or API spend, 253 local
+tests pass. The three earlier A/B reports and 1,113 scheduled primary
+requests reproduce. Keep the diagnostic and selection rules unchanged.
+
 ## First 1214 crossover · 19 December 20:13–21:47 UTC
 
 Neither arm of `q8-1214-ab-b7912d3` qualifies for a complete pass.
