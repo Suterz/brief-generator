@@ -48,6 +48,15 @@ def parse_adjudication(text, items):
     return raw
 
 
+def adjudication_messages(messages, assigned):
+    system, *remaining = messages
+    policy = system["content"].split("\n\n" + PROOF, 1)[0]
+    contract = PROOF.split("Output exactly one line", 1)[0].strip()
+    format_note = ("Return one object; do not repeat the single candidate ID." if len(assigned) == 1
+                   else "Return an object keyed by every supplied candidate ID.")
+    return [{**system, "content": f"{policy}\n\n{contract}\n\n{ADJUDICATION}\n{format_note}"}, *remaining]
+
+
 def adjudicate_json(call, out, prior, packet_source, *, capture):
     jobs, candidates, results = prepare(prior, typed_actions=True, recorded_overlap=True,
                                         packet_source=packet_source)
@@ -57,12 +66,7 @@ def adjudicate_json(call, out, prior, packet_source, *, capture):
     save(stage / "candidates.json", candidates)
     for case, job in jobs.items():
         assigned = candidates[case]
-        system, *remaining = job["input"]
-        policy = system["content"].split("\n\n" + PROOF, 1)[0]
-        contract = PROOF.split("Output exactly one line", 1)[0].strip()
-        format_note = ("Return one object; do not repeat the single candidate ID." if len(assigned) == 1
-                       else "Return an object keyed by every supplied candidate ID.")
-        messages = [{**system, "content": f"{policy}\n\n{contract}\n\n{ADJUDICATION}\n{format_note}"}, *remaining]
+        messages = adjudication_messages(job["input"], assigned)
         status = capture(call, case, messages, schema=decision_schema(assigned))
         row = results[case]
         verdict = {"verified": False, "findings": [], "status": status["status"]}

@@ -1,5 +1,31 @@
 # 1214 qualification: working record
 
+## Scoped decisions and repairs · offline control
+
+Risk: changing the way the four roles are combined could hide a failed
+obligation, discard a correction, or fix a citation incidentally. Expose
+the original `recorded_overlap` candidate and request builders for
+independent replay. `scripts.research_q8_resolution` keeps the primary
+findings before selective adjudication and the retained findings after it.
+An open scientific question stays open. A proposed change reduced to
+an attachment must have independent agreement from the binding task.
+Only a verified material target can go to the JSON writer. Every sole
+draft is retained for assessment, including editorial directions.
+
+Replayed the archived requests and responses without inference. All ten
+adjudication inputs, all 40 resulting case records and all original
+target and option sets matched. A retained 10 accepts / 6 material /
+3 citation / 1 incomplete, B retained 9 / 5 / 3 / 3. The 11 hypothetical
+JSON writer inputs fit, including the sole acoustic proposal, with at
+least 4,081 extra tokens in A and 8,414 in B across these follow-ups.
+This checks capacity only. The six isolated citation copies retained
+every claim and excerpt. Adding `d5-4-58` to `f4` propagates to four
+map entries; only `facts/f4` and `steps/1[1]` independently require
+that finding. An automatically propagated binding cannot supply a
+missing reviewer finding. The compact and fresh copies both require
+the fact and the conclusion. No baseline score changed. 189 tests
+passed locally; zero model calls and $0 API spend for this check.
+
 ## Independent response and execution audit
 
 The [original application controls](q8-1214-application-controls.md)

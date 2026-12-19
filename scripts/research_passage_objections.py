@@ -33,10 +33,35 @@ ACTION_TYPES = (
 )
 
 
-def prepare(prior, typed_actions=False, packet_source=None, factual_only=False, recorded_overlap=False):
+def candidates_for(row, *, factual_only=False, recorded_overlap=False):
+    group = {name: task for name, task in row["tasks"].items() if task["verified"]}
+    confirmed = {finding["location"] for owner, task in group.items() if owner != "recorded_facts"
+                 for finding in task["findings"] if finding["kind"] == "material_correction"}
+    factual_locations = {finding["location"] for finding in group.get("recorded_facts", {}).get("findings", [])
+                         if finding["kind"] == "material_correction"}
+    candidates = [(owner, offset, finding) for owner, task in group.items()
+                  for offset, finding in enumerate(task["findings"])
+                  if finding["kind"] == "material_correction" and (
+                      (not factual_only and not recorded_overlap)
+                      or (factual_only and owner == "recorded_facts" and finding["location"] not in confirmed)
+                      or (recorded_overlap and finding["location"] in factual_locations)
+                  )]
+    if row["disposition"] == "incomplete":
+        return {}
+    return {f"candidate-{n}": item for n, item in enumerate(candidates, 1)}
+
+
+def objection_messages(packet, labels, *, typed_actions):
     policy, separator, _ = INSTRUCTION.partition("\n\nStart the final answer")
     if not separator:
         raise ValueError("the holistic verdict-format boundary changed")
+    message = json.dumps({label: data[2] for label, data in labels.items()}, ensure_ascii=False)
+    full_proof = PROOF + (ACTION_TYPES if typed_actions else "")
+    return [{"role": "system", "content": policy + "\n\n" + full_proof}, packet,
+            {"role": "user", "content": "Proposed findings to test:\n" + message}]
+
+
+def prepare(prior, typed_actions=False, packet_source=None, factual_only=False, recorded_overlap=False):
     results = read(prior / "task-results.json")
     packet_source = packet_source or prior
     if read(packet_source / "grading-key.json") != read(prior / "grading-key.json"):
@@ -44,26 +69,11 @@ def prepare(prior, typed_actions=False, packet_source=None, factual_only=False, 
     requests = read(packet_source / "requests.json")
     jobs, inventory = {}, {}
     for case, row in results.items():
-        group = {name: task for name, task in row["tasks"].items() if task["verified"]}
-        confirmed = {finding["location"] for owner, task in group.items() if owner != "recorded_facts"
-                     for finding in task["findings"] if finding["kind"] == "material_correction"}
-        factual_locations = {finding["location"] for finding in group.get("recorded_facts", {}).get("findings", [])
-                             if finding["kind"] == "material_correction"}
-        candidates = [(owner, offset, finding) for owner, task in group.items()
-                      for offset, finding in enumerate(task["findings"])
-                      if finding["kind"] == "material_correction" and (
-                          (not factual_only and not recorded_overlap)
-                          or (factual_only and owner == "recorded_facts" and finding["location"] not in confirmed)
-                          or (recorded_overlap and finding["location"] in factual_locations)
-                      )]
-        if not candidates or row["disposition"] == "incomplete":
+        labels = candidates_for(row, factual_only=factual_only, recorded_overlap=recorded_overlap)
+        if not labels:
             continue
-        labels = {f"candidate-{n}": item for n, item in enumerate(candidates, 1)}
         packet = next(payload["input"][1] for label, payload in requests.items() if label.startswith(case + "."))
-        message = json.dumps({label: data[2] for label, data in labels.items()}, ensure_ascii=False)
-        full_proof = PROOF + (ACTION_TYPES if typed_actions else "")
-        jobs[case] = payload_for([{"role": "system", "content": policy + "\n\n" + full_proof}, packet,
-                                  {"role": "user", "content": "Proposed findings to test:\n" + message}], 6144)
+        jobs[case] = payload_for(objection_messages(packet, labels, typed_actions=typed_actions), 6144)
         inventory[case] = labels
     return jobs, inventory, results
 
