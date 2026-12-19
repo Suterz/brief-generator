@@ -1,5 +1,20 @@
 # 1214 qualification: working record
 
+## Accounting and recovery controls
+
+`scripts.research_q8_metrics` reads attempted requests, time and memory
+samples without writing into the source run. It distinguishes session
+time, timed generations, startup, missing measurements and failed
+preflight. The two 76-call control runs reproduce 46,201.233 versus
+48,362.047 model seconds, and 173,548 versus 168,271 reasoning tokens.
+The earlier schema-order intervention still counts its full four calls
+and 28,738 reasoning tokens, but verifies only three executions: a
+natural stop after hitting the reasoning limit does not pass.
+The [1017 recovery record](q8-1017-recovery.md) identifies the dedicated
+files and retains the original templates, downloader, runtime provenance,
+and receipt index. No eligibility to retire the old weights is inferred
+from the archive or diagnostic screens.
+
 ## Independent scientific finals and extraction — before C
 
 Hypothesis: giving the same responsibilities in ordinary language may
