@@ -1,5 +1,33 @@
 # 1214 qualification: working record
 
+## Retirement rehearsal · disposable files only
+
+Prediction: a file can remain in use with no open descriptor listed
+for the reader. On the workstation a disposable 4,096-byte file remained
+in `/proc/self/maps` after closing its only descriptor. A Linux exclusive
+file lease refused that mapping and an ordinary reader, succeeded after
+unmapping, and signaled a new conflicting open. Check the kernel lease
+again immediately before each unlink.
+
+`scripts.research_q8_retirement` independently replays both complete
+passes, selection and recovery archives on each host. The workstation
+requires equal evidence, both existing job locks, current publisher
+verification, all 24 full hashes and exclusive file leases. Inspection
+is the default. The explicit retirement mode restricts removal to the
+nine dedicated names and 416,214,021,421 bytes and checks the retained
+files and IQ2 alias afterward.
+
+On a miniature installation, mismatched host evidence stopped before
+model inspection. A matched run removed nine disposable files (63 bytes)
+and retained all 15 other files, the alias and metadata. An existing
+reader, memory mapping, changed file, lock conflict or changed target
+list blocked removal. The first test fixture lacked its metadata
+directory; added it before saving. 241 local tests pass. No model
+weights were removed, no live release was queued, no inference or API
+spend. Recovery digest `875b0a06…` and all 18 workload hashes still
+match. Both hosts reproduced the preceding 232 tests, five rejected C
+controls, two retained positives and archived A 4/4, B 3/4.
+
 ## Grounding before extraction · offline control
 
 Prediction: the C screen can admit a correct decision with an unsupported

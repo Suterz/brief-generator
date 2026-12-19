@@ -14,6 +14,7 @@ from scripts.research_q8_selection import graded, station_tokenizer, upstream
 
 RECOVERY = "1017-recovery-dfcee0e"
 DEDICATED = "deepseek-q8-dfcee0e"
+DEDICATED_BYTES = 416_214_021_421
 PINS = {"static-sha256.json": "e597b098cbed5890c55df3433ae2d1a39861cf1286cbb2540ed6d90f91214857",
         "earlier-local-receipts-sha256.json": "09925208a01a866f33fd5a0b4d495994ef6a195bc448a9141a67cdfbff415a22",
         "RECOVERY.md": "4ad346e6c187e3961e40da1b15d6295112ca8242331c05c43c6803064ebfcfe9"}
@@ -117,7 +118,7 @@ def workstation(root, folder, *, probe=False):
     lookup = assembly["lookup"]
     expected[lookup["file"]] = (retained[shared["shared_target"]], lookup["sha256"])
     rows = inventory["dedicated"]
-    if (len(rows) != 9 or len(retained) != 6 or sum(r["size"] for r in rows) != 416_214_021_421
+    if (len(rows) != 9 or len(retained) != 6 or sum(r["size"] for r in rows) != DEDICATED_BYTES
             or expected != {r["file"]: (r["size"], r["sha256"]) for r in rows}
             or lookup["source_sha256"] != shared["shared_sha256"] or assembly["revision"] != backbone.REVISION):
         raise ValueError("1017 assembly does not match the archived recovery inventory")
