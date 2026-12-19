@@ -37,7 +37,7 @@ def science_record(folder, label, job):
     status = read(folder / f"{label}.verification.json")
     response = folder / f"{label}.response.json"
     wire = folder / f"{label}.request-wire.json"
-    if wire.read_bytes() != canonical(body(job["input"])):
+    if wire.read_bytes() != canonical(body(job["input"], seed=job.get("seed", 437))):
         raise ValueError("scientific input differs from the frozen request")
     paths = [folder / f"{label}.{suffix}" for suffix in
              ("request-wire.json", "input.json", "preflight.json", "response.json", "verification.json", "json")]
@@ -82,27 +82,31 @@ def check_inventory(seal, inventory):
             raise ValueError(f"{label}: independent inventory does not cover the exact scientific final")
 
 
-def publish(folder, inventory):
+def publish(folder, inventory, *, prefix=""):
     """Signal the waiting research process. No grade or original packet goes to the extractor."""
-    check_inventory(read(folder / "science.json"), inventory)
-    with (folder / "science-grades.json").open("xb") as stream:
+    if prefix not in {"", "citation-"}:
+        raise ValueError("unknown science round")
+    check_inventory(read(folder / f"{prefix}science.json"), inventory)
+    with (folder / f"{prefix}science-grades.json").open("xb") as stream:
         stream.write(canonical(inventory) + b"\n")
-    with os.fdopen(os.open(folder / "graded.fifo", os.O_WRONLY | os.O_NONBLOCK), "wb") as pipe:
+    with os.fdopen(os.open(folder / f"{prefix}graded.fifo", os.O_WRONLY | os.O_NONBLOCK), "wb") as pipe:
         pipe.write(digest(inventory).encode())
 
 
-def collect_inventory(folder, seal):
-    fifo = folder / "graded.fifo"
+def collect_inventory(folder, seal, *, prefix=""):
+    if prefix not in {"", "citation-"}:
+        raise ValueError("unknown science round")
+    fifo = folder / f"{prefix}graded.fifo"
     os.mkfifo(fifo, 0o600)
     fd = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
     try:
-        save(folder / "science.json", seal)
-        save(folder.parent / "science-ready.json", {"epoch": time.time(), "science_sha256": digest(seal)})
+        save(folder / f"{prefix}science.json", seal)
+        save(folder.parent / f"{prefix}science-ready.json", {"epoch": time.time(), "science_sha256": digest(seal)})
         # No polling. Bound the workstation lease if the independent reviewer becomes unavailable.
         if not select.select([fd], [], [], 3 * 3600)[0]:
             raise TimeoutError("independent inventory was unavailable; preserved science and released GPU")
         pin = os.read(fd, 256).decode()
-        inventory = read(folder / "science-grades.json")
+        inventory = read(folder / f"{prefix}science-grades.json")
         if digest(inventory) != pin:
             raise ValueError("inventory differs from the reviewer's submission")
         check_inventory(seal, inventory)
@@ -209,11 +213,12 @@ def main():
     cli.add_argument("--phase", choices=("applications", "remaining"))
     cli.add_argument("--prior", type=Path)
     cli.add_argument("--submit-inventory", action="store_true", help="read independent inventory on stdin")
+    cli.add_argument("--citation-round", action="store_true", help="submit a fresh citation-copy inventory")
     args = cli.parse_args()
     os.umask(0o077)
     if args.submit_inventory:
-        publish(args.out, json.load(sys.stdin))
-    elif not args.phase or (args.phase == "remaining") != bool(args.prior):
+        publish(args.out, json.load(sys.stdin), prefix="citation-" if args.citation_round else "")
+    elif args.citation_round or not args.phase or (args.phase == "remaining") != bool(args.prior):
         cli.error("choose a phase, with --prior only for the remaining roles")
     else:
         run(args.root, args.out, args.phase, args.prior)

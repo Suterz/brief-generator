@@ -134,15 +134,18 @@ def cohort(archive, suite, *, originals=None):
     return users, key
 
 
-def primary(suite, arm, users):
+def instructions(arm, users):
     if arm == "A":
-        jobs, assignment = task_plan(users)
-    elif arm == "B":
-        jobs, assignment = integrated(users, reference_37d9bf9=True)
-    elif arm == "C":
-        jobs, assignment = plain_plan(users)
-    else:
-        raise ValueError("unknown research arm")
+        return task_plan(users)
+    if arm == "B":
+        return integrated(users, reference_37d9bf9=True)
+    if arm == "C":
+        return plain_plan(users)
+    raise ValueError("unknown research arm")
+
+
+def primary(suite, arm, users):
+    jobs, assignment = instructions(arm, users)
     if (digest(users) != PINS[suite][0] or digest(jobs) != PINS[suite][2 + "ABC".index(arm)]
             or len(jobs) != COUNTS[suite][3] or list(assignment) != list(users)):
         raise ValueError(f"{suite}/{arm}: scientific job inventory changed")

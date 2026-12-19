@@ -1,5 +1,38 @@
 # 1214 qualification: working record
 
+## Full review protocol · precommitment
+
+The first full pass repeats all four selected 1214 application requests
+from the diagnostic at seed 437, on a fresh server, as part of 16 new
+role reviews. Check identity of the actual prompt vectors and requests
+on those four pairs and compare the scientific outcomes. This provides
+the identical-seed repeats within the agreed diagnostic budget. The
+second full pass uses a third server, reversed case order and seed 1437.
+Both have the same four original packets and role instructions. C always
+indexes at seed 437 with thinking disabled and a separate, sealed science
+inventory. The 20, 40 and 35 runs use seed 437. The independently
+executed historical core uses reversed case order and seed 1437.
+
+`scripts.research_q8_protocol` reconstructs each model request from
+authenticated inputs and earlier responses in the same run. Testing
+the workflow offline on A and B reproduced the 132 historical primary
+requests and all ten adjudications. Deliberately withholding the writer
+made each of the ten cases requiring a selection incomplete. Using
+test fixtures, a missing role prevents a writer call; a citation-only
+decision never consults a writer. All three four-case job digests are
+unchanged. 203 tests passed locally. No new model calls or API spend
+for these controls.
+
+For citation-only findings, verify all explicitly requested bindings
+and an isolated additive copy in every suite. The historical 35 and
+the core additionally require a fresh review of the corrected copy
+under EducationalQuality/1. Test the original bundle and retrieval
+snapshots again on the workstation. The offline topic 28 fixture
+preserved every claim and evidence record, passed mechanical checks,
+and produced the same user message (`46f977af…`) from the 20, 35 and
+core inputs. The original bundle still hashes to `035bd9de…`; the
+isolated example hashes to `2cb7210a…`. No grade enters generation.
+
 ## C transcription checks before the first extraction
 
 Hypothesis: coverage of all passage IDs can still conceal a missed
