@@ -1,5 +1,32 @@
 # 1214 qualification: working record
 
+## C transcription checks before the first extraction
+
+Hypothesis: coverage of all passage IDs can still conceal a missed
+correction, a changed quotation or a loss of reviewer disagreement.
+`scripts.research_q8_plain_audit` checks the original science seal, the
+independent inventory commitment, the recorded order of requests, and
+every extraction rebuilt from the verbatim completed answers. It compares
+the per-role judgments and actions to the inventory without requiring
+identical grouping of the supporting passages. The independent inventory
+records `location` and `replacements` as written for material issues,
+and `source` and `source_quote` for factual contradictions and citation
+observations. Record a missing item as missing. Preserve the exact
+original proposals, including any that fail the educational rubric.
+
+The separate extraction assessment binds the response and the full
+inspection record. Assess coverage, judgments, qualifications, references,
+corrections, disagreements and added claims independently of scientific
+validity. The order comparison also checks the owner, target, witnesses
+and distinct replacements. Fixtures reject an omitted second proposal,
+a reclassified finding, a lost reference, a repeated completion and a
+changed source. A faithful record of an incorrect review remains a
+scientific failure. The synthetic clearances initially lacked a target
+as intended; fixed the fixture to handle clearances without a location.
+197 local tests pass. Using archived A finals only to test native prompt
+size, both orders use 1,403–1,782 tokens per combined extraction. No
+new inference or API spend. Only actual C answers can qualify this arm.
+
 ## Restart recovery and deployment verification
 
 The local service restart cancelled collection and cleared the temporary

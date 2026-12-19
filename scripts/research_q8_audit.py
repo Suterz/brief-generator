@@ -160,3 +160,26 @@ def audit_call(folder, label, request, model, *, tokenizer=None, legacy=False, e
                   final_sha256=digest(final), reasoning_sha256=digest(trace) if trace else None,
                   raw_id=raw.get("id"))
     return result
+
+
+def check_sequence(metrics, calls):
+    """Check the precise attempted workload against its observed execution order and call identities."""
+    if calls.keys() != metrics["requests"].keys() or not calls:
+        raise ValueError("missing or extra attempts")
+    ids, end = set(), 0
+    for label, check in calls.items():
+        measurement = metrics["requests"][label]
+        if (check["request_sha256"] != measurement["request_sha256"]
+                or check["response_sha256"] != measurement["artifacts"].get(".response.json")
+                or check["verification_sha256"] != measurement["artifacts"].get(".verification.json")):
+            raise ValueError(f"{label}: request or response changed during replay")
+        if check["response_sha256"] is not None:
+            identifier = check["raw_id"]
+            if not identifier or identifier in ids:
+                raise ValueError("missing or repeated completion identity")
+            ids.add(identifier)
+        if measurement["started"] is not None:
+            if measurement["started"] < end or measurement["ended"] < measurement["started"]:
+                raise ValueError("unexpected call order or overlapping executions")
+            end = measurement["ended"]
+    return ids

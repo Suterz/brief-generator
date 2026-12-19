@@ -135,13 +135,20 @@ def prior_science(folder, archive):
 def extract(call, label, finals, packet):
     job = extraction_job(finals)
     status = capture(call, label, job["input"], schema=job["schema"], extraction=True)
+    text = final_text(call.out, label) if status["scorable"] else ""
+    response = sha(call.out / f"{label}.response.json") if status["scorable"] else None
+    return extraction_record(status, text, finals, packet, response)
+
+
+def extraction_record(status, text, finals, packet, response):
+    """Reconstruct the submitted index independently of a live server, including both failure stages."""
     row = {"roles": list(finals), "finals": {role: digest(text) for role, text in finals.items()},
            "scorable": status["scorable"], "status": status["status"], "grading": "pending"}
     if not status["scorable"]:
         return row
-    row["response_sha256"] = sha(call.out / f"{label}.response.json")
+    row["response_sha256"] = response
     try:
-        obs = transcribe(final_text(call.out, label), finals)
+        obs = transcribe(text, finals)
     except (KeyError, ValueError) as error:
         row["transcription_error"] = str(error)
         return row

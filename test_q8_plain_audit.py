@@ -1,0 +1,126 @@
+from copy import deepcopy
+import json
+from unittest import TestCase
+
+from briefgen.contracts import digest
+from scripts.research_q8_audit import check_sequence
+from scripts.research_q8_plain_audit import (
+    CASES, FIDELITY, REVERSE, SCOPES, TARGETS, evaluate, extraction_record, fidelity_grade, inventory_difference,
+)
+from test_q8_plain import A_EDIT, F_EDIT, RESULT, TARGET, WITNESS, packet
+
+
+def verified(observation):
+    if observation["kind"] != "material":
+        return {"verified": True, "findings": []}
+    findings = [{"kind": "material_correction", "source": observation.get("source", "-"),
+                 "location": observation["location"], "replacement_options": observation["replacements"]}]
+    return {"verified": True, "findings": findings}
+
+
+def fixture(remaining):
+    roles = tuple(SCOPES) if remaining else ("applications",)
+    science, previous, extracts, grades, audits = {}, {}, {}, {}, {}
+    for case in CASES:
+        key = case.replace("/", ".")
+        observations = []
+        for role in roles:
+            row = {"role": role, "kind": "clear"}
+            if (role == "applications" and case in TARGETS) or (role == "recorded_facts" and case == CASES[3]):
+                row.update(kind="material", location=TARGETS[case],
+                           replacements=[F_EDIT if role == "recorded_facts" else A_EDIT])
+                if role == "recorded_facts":
+                    row.update(source="s1", source_quote=WITNESS)
+            grades_for_phase = previous if remaining and role == "applications" else science
+            grades_for_phase[f"{key}.{role}"] = {"science": "correct", "observations": [row],
+                                               "repair": "sufficient" if "replacements" in row else "none"}
+            observations.append(row)
+        for reverse in ([False, True] if remaining and case in REVERSE else [False]):
+            label = key + (".reverse" if reverse else ".extract")
+            audits[label] = {"execution": True, "contract": "pass", "response_sha256": label}
+            grades[label] = {**{field: True for field in FIDELITY}, "response_sha256": label,
+                             "basis": "Compared with the original passages.", "faithful": True}
+            ordered = observations[::-1] if reverse else observations
+            tasks = {row["role"]: verified(row) for row in ordered}
+            extracts[label] = {"transcript": deepcopy(ordered)}
+            if remaining:
+                extracts[label]["candidate"] = {"tasks": tasks,
+                                                  "disposition": "material_correction" if case in TARGETS else "accept"}
+            else:
+                extracts[label]["tasks"] = tasks
+    study = {"extractions": extracts, "phase": "remaining" if remaining else "applications",
+             "audits": audits, "science": science, "previous_science": previous, "extraction_sha256": "frozen"}
+    return study, {"reviews": grades, "grader": "reader", "study_sha256": digest(study), "extraction_sha256": "frozen"}
+
+
+class IndependentTranscriptionTests(TestCase):
+    def test_exact_transcription_can_fail_on_the_scientific_packet(self):
+        finals = {"applications": f"Error at {RESULT}. The sentence differs. {A_EDIT}"}
+        row = {"kind": "material", "passages": ["A01"], "location": RESULT, "replacements": [A_EDIT]}
+        status = {"scorable": True, "status": "complete"}
+        result = extraction_record(status, json.dumps({"observations": [row]}), finals, packet(), "original")
+        self.assertEqual(result["transcript"][0]["text"], finals["applications"])
+        self.assertIn("exact target", result["validation_error"])
+        self.assertNotIn("transcription_error", result)
+        finals["applications"] = f"{RESULT}: {TARGET} Proposed: {A_EDIT}"
+        result = extraction_record(status, json.dumps({"observations": [row]}), finals, packet(), "original")
+        self.assertTrue(result["tasks"]["applications"]["verified"])
+        result = extraction_record(status, "{}", finals, packet(), "invalid")
+        self.assertIn("transcription_error", result)
+        self.assertNotIn("tasks", result)
+
+    def test_matching_passages_cannot_hide_reclassification_or_a_lost_replacement(self):
+        item = {"kind": "material", "location": RESULT, "passages": ["A01", "A02"], "replacements": [A_EDIT]}
+        original = {"applications": {"observations": [item]}}
+        actual = {**item, "role": "applications"}
+        self.assertFalse(inventory_difference(original, [actual]))
+        for change in ({"kind": "context"}, {"location": "example/limits[0]"}, {"replacements": []},
+                       {"role": "explanations"}, {"replacements": [F_EDIT]}):
+            self.assertTrue(inventory_difference(original, [{**actual, **change}]))
+
+    def test_faithful_error_cannot_advance_and_correct_science_cannot_mask_reference_loss(self):
+        study, grades = fixture(False)
+        self.assertTrue(evaluate(study, grades)["screen_passed"])
+        label = "history.brief-07.applications"
+        study["science"][label]["science"] = "incorrect"
+        with self.assertRaisesRegex(ValueError, "exact study"):
+            evaluate(study, grades)
+        failed = evaluate(study, {**grades, "study_sha256": digest(study)})
+        self.assertFalse(failed["screen_passed"])
+        self.assertTrue(all(item["faithful"] for item in failed["extractions"].values()))
+        study["science"][label]["science"] = "correct"
+        value = grades["reviews"]["history.brief-07.extract"]
+        value["references"] = False
+        with self.assertRaisesRegex(ValueError, "contradictory"):
+            evaluate(study, grades)
+        value["faithful"] = False
+        self.assertFalse(evaluate(study, grades)["screen_passed"])
+        with self.assertRaisesRegex(ValueError, "unbound"):
+            fidelity_grade(value, "different")
+
+    def test_reverse_order_preserves_individual_proposals_and_clearances(self):
+        study, grades = fixture(True)
+        result = evaluate(study, grades)
+        self.assertTrue(result["screen_passed"])
+        self.assertEqual(result["order_stable"], {case: True for case in REVERSE})
+        label = "fresh.dev-07.reverse"
+        del study["extractions"][label]["candidate"]["tasks"]["recorded_facts"]
+        study["extractions"][label]["transcript"].pop()
+        changed = evaluate(study, {**grades, "study_sha256": digest(study)})
+        self.assertFalse(changed["screen_passed"])
+        self.assertFalse(changed["order_stable"]["fresh/dev-07"])
+        self.assertTrue(changed["extractions"][label]["inventory_difference"])
+
+    def test_session_rejects_extra_or_repeated_raw_generations(self):
+        calls = {name: {"raw_id": name, "verification_sha256": "v", "request_sha256": "i", "response_sha256": name}
+                 for name in ("first", "second")}
+        metrics = {"requests": {name: {"request_sha256": "i", "started": i + 2, "ended": i + 3,
+                   "artifacts": {".response.json": name, ".verification.json": "v"}} for i, name in enumerate(calls)}}
+        self.assertEqual(check_sequence(metrics, calls), set(calls))
+        with self.assertRaisesRegex(ValueError, "missing or extra"):
+            check_sequence(metrics, {"first": calls["first"]})
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            check_sequence(metrics, dict(reversed(calls.items())))
+        calls["second"]["raw_id"] = "first"
+        with self.assertRaisesRegex(ValueError, "completion identity"):
+            check_sequence(metrics, calls)
