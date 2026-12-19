@@ -1,5 +1,40 @@
 # 1214 qualification: working record
 
+## Independent scientific finals and extraction — before C
+
+Hypothesis: giving the same responsibilities in ordinary language may
+retain better scientific judgments; a separate transcription may lose
+qualifications or references. Test these independently. `plain_plan`
+keeps the full policy prefix, role, scope and all original user messages
+from A and restates the remaining substantive obligations in prose. The
+four-case 16-request plan hashes to `d14607b4…`. No reporting grammar,
+subsequent processing instructions or grading key enter these messages.
+
+`scripts.research_q8_plain_screen --phase applications` captures four
+finals. The session writes `science.json`, including immutable file
+hashes and stable, reversible, role-specific passage IDs. At this point
+the independent reviewer reads these answers and the supplied science
+packets, records findings and qualifications (including errors) and
+submits a complete inventory bound to the original hash. The worker
+waits on a local pipe with a bounded GPU lease. It rechecks the original
+records, then uses the same running server to index those four finals
+with reasoning off, seed 437 and temperature 0. The extractor only gets
+the verbatim final passages, their roles and IDs, and its own task.
+Every passage must remain linked; source and claim references are
+retained from the original text. An index that labels a finding as
+background can still cover every passage. Check classification, recall,
+proposals and disagreements separately against the independent inventory.
+
+Only after correct science and faithful extraction may `--phase remaining`
+reuse the four diagnostic application finals, add 12 reviews, repeat the
+independent inventory procedure and issue four combined plus two reversed
+extractions. Stable passage IDs and identical schema keep reviewer order
+the only change in the latter comparison. The offline validation fixture
+indexed the archived A answers by hand, in both orders: the one acoustic
+objection survived three clearances; both shadow proposals survived;
+both valid cases stayed clear. These are parser checks only. C has no
+live score until its two stages are independently read.
+
 ## Matched 1214 serving control — before generation
 
 Jinja2 3.1.2 rendered both the pinned upstream and embedded 1214
