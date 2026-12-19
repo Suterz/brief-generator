@@ -12,8 +12,9 @@ from briefgen.runtime import sha
 from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_local_task_transfer import final_text
 from scripts.research_q8_capture import body, capture
+from scripts.research_q8_comparison import grounded
 from scripts.research_q8_crossover import CASES, PIN, REPO, prepare, session
-from scripts.research_q8_plain import KINDS, check_observations, extraction_job, passages, plain_plan, transcribe
+from scripts.research_q8_plain import KINDS, check_observations, extraction_job, mentioned, passages, plain_plan, transcribe
 from scripts.research_task_architecture import SCOPES, joined
 
 
@@ -60,6 +61,11 @@ def freeze(folder, jobs):
                 "study.json", "runtime.json", "environment.json", "loaded.json", "native-probes.json")}}
 
 
+def sufficient_draft(grade):
+    return grade["repair"] == "sufficient" and any(
+        obs["kind"] == "material" and obs.get("replacements") for obs in grade["observations"])
+
+
 def check_inventory(seal, inventory):
     """Require independent observations for every original final, including scientific errors."""
     if (inventory.get("science_sha256") != digest(seal) or not inventory.get("grader", "").strip()
@@ -67,6 +73,7 @@ def check_inventory(seal, inventory):
         raise ValueError("independent science inventory missing or bound to another run")
     for label, row in seal["records"].items():
         grade = inventory["reviews"][label]
+        grounded(grade)  # Record negative assessments as well as positive ones before extraction.
         if grade["science"] not in {"correct", "incorrect", "unresolved", "incomplete"} or not grade["basis"].strip():
             raise ValueError(f"{label}: missing independent scientific assessment")
         if grade["repair"] not in {"sufficient", "insufficient", "missing", "unnecessary", "none"}:
@@ -74,12 +81,31 @@ def check_inventory(seal, inventory):
         if not row["scorable"] and (grade["science"] != "incomplete" or grade["observations"]):
             raise ValueError(f"{label}: unscorable execution cannot supply findings")
         covered = set()
+        original = row["passages"]
+        order = sorted(original, key=lambda key: int(key[1:]))
+        final = "".join(original[k] for k in order)
+        if row["scorable"] and digest(final) != row["final_sha256"]:
+            raise ValueError(f"{label}: passages do not reconstruct the scientific final")
         for obs in grade["observations"]:
-            if not obs["passages"] or obs["kind"] not in KINDS or not obs["basis"].strip():
+            refs = obs["passages"]
+            if (not isinstance(refs, list) or not refs or len(set(refs)) != len(refs)
+                    or not set(refs) <= original.keys() or obs["kind"] not in KINDS or not obs["basis"].strip()):
                 raise ValueError(f"{label}: observations require a type, passages and independent basis")
-            covered.update(obs["passages"])
-        if covered != row["passages"].keys():
+            covered.update(refs)
+            lines = [original[k] for k in order if k in refs]
+            for key in ("location", "source"):
+                if key in obs and (not obs[key] or not any(mentioned(obs[key], line) for line in lines)):
+                    raise ValueError(f"{label}: inventory {key} missing from the cited passages")
+            drafts = obs.get("replacements", [])
+            if not isinstance(drafts, list):
+                raise ValueError(f"{label}: proposed teaching text must be a list")
+            for text in drafts + ([obs["source_quote"]] if "source_quote" in obs else []):
+                if not isinstance(text, str) or not text.strip() or text not in final or text not in "".join(lines):
+                    raise ValueError(f"{label}: inventory quote or proposal differs from the cited passages")
+        if covered != original.keys():
             raise ValueError(f"{label}: independent inventory does not cover the exact scientific final")
+        if grade["repair"] == "sufficient" and not sufficient_draft(grade):
+            raise ValueError(f"{label}: cannot credit a missing material draft")
 
 
 def publish(folder, inventory, *, prefix=""):
@@ -128,12 +154,29 @@ def prior_science(folder, archive):
             or finished["extraction_sha256"] != sha(folder / "extractions.json")
             or finished["extraction_calls"] != 4 or fidelity["extraction_sha256"] != finished["extraction_sha256"]
             or not fidelity["grader"].strip() or fidelity["reviews"].keys() != captures.keys()
-            or not all(item["science"] == "correct" for item in inventory["reviews"].values())
+            or not all(item["science"] == "correct" and grounded(item) for item in inventory["reviews"].values())
             or not all(item["faithful"] is True and item["basis"].strip() for item in fidelity["reviews"].values())
             or not all(item.get("scorable") and item.get("tasks", {}).get("applications", {}).get("verified")
                        for item in captures.values())):
         raise ValueError("application extension needs complete, correct and faithfully transcribed science")
     return seal["records"]
+
+
+def verified_prior(folder, archive):
+    """Before a further 18 requests, replay the first phase and its independent scoring on this host."""
+    from scripts.research_q8_plain_audit import inspect
+    from scripts.research_q8_selection import graded, station_tokenizer
+
+    name = folder.parent.name
+    if folder.resolve() != (archive / name / "panel").resolve():
+        raise ValueError("the initial C screen must be in the local archive")
+    previous = prior_science(folder, archive)
+    study = inspect(archive, name, station_tokenizer(archive))
+    scores = graded(archive, name, study, transcription=True)
+    if (not scores["screen_passed"] or study["records"] != previous
+            or digest(read(folder / "extraction-grades.json")) != scores["grading_sha256"]):
+        raise ValueError("initial C assessment did not independently pass")
+    return previous
 
 
 def extract(call, label, finals, packet):
@@ -173,7 +216,7 @@ def run(root, out, phase, prior):
     archive = root / "reviewer-v8"
     packets, jobs = jobs_for(archive, phase)
     applications = phase == "applications"
-    previous = {} if applications else prior_science(prior, archive)
+    previous = {} if applications else verified_prior(prior, archive)
     with session(root, out, MODEL) as call:
         save(out / "study.json", {"phase": phase, "controls": PIN, "scientific_plan": PLAIN_SHA,
                                   "rubric": sha(RUBRIC), "order": list(jobs), "prior": str(prior) if prior else None,

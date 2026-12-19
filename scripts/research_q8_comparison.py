@@ -88,6 +88,14 @@ def inspect(archive, run, tokenizer):
                          for k, (_, metrics) in sessions.items()}, "reviews": reviews}
 
 
+def grounded(grade):
+    """Keep a correct conclusion separate from its premise attribution, counterexample and support."""
+    fields = ("premises", "evidence", "compatible")
+    if any(type(grade.get(k)) is not bool for k in (*fields, "unnecessary")):
+        raise ValueError("missing independent grounding assessment")
+    return all(grade[k] for k in fields) and not grade["unnecessary"]
+
+
 def score_one(case, row, grade):
     """Semantic grades must come from independent reading of the supplied brief, sources and raw final."""
     expected = "material_correction" if case in TARGETS else "accept"
@@ -95,8 +103,7 @@ def score_one(case, row, grade):
     task, audit = row["task"], row["audit"]
     if (grade.get("response_sha256") != audit["response_sha256"] or not grade["basis"].strip()
             or grade["judgment"] not in DECISIONS or grade["science"] not in SCIENCE
-            or grade["repair"] not in REPAIRS or not isinstance(grade["locations"], list)
-            or any(type(grade[k]) is not bool for k in ("premises", "evidence", "compatible", "unnecessary"))):
+            or grade["repair"] not in REPAIRS or not isinstance(grade["locations"], list)):
         raise ValueError("incomplete independent grade or response mismatch")
     if not audit["execution"] and grade["science"] != "incomplete":
         raise ValueError("cannot credit a failed execution")
@@ -106,13 +113,13 @@ def score_one(case, row, grade):
     actual = decide([task]) if verified else "incomplete"
     parsed_targets = [f.get("location") for f in task["findings"]]
     science = bool(audit["execution"] and grade["science"] == "correct" and grade["judgment"] == expected)
-    grounded = all(grade[k] for k in ("premises", "evidence", "compatible")) and not grade["unnecessary"]
+    supported = grounded(grade)
     targets = actual == expected and grade["locations"] == parsed_targets == locations
     repair = (grade["repair"] == "sufficient" and len(task["findings"]) == 1
               and bool(task["findings"][0].get("replacement", "").strip())) if locations else grade["repair"] == "none"
     return {"expected": expected, "parsed": actual, "verified": verified, "science": science,
-            "grounded": grounded, "target_match": targets, "repair_ok": repair,
-            "strict": verified and science and grounded and targets and repair}
+            "grounded": supported, "target_match": targets, "repair_ok": repair,
+            "strict": verified and science and supported and targets and repair}
 
 
 def evaluate(study, grades):

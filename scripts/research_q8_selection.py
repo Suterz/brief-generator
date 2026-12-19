@@ -10,6 +10,7 @@ from scripts.fetch_deepseek_1214 import DIRECTORY
 from scripts.research_q8_audit import upstream
 from scripts.research_q8_crossover import CASES, POSTBOOT
 from scripts.research_q8_installation import check_mapping, installation
+from scripts.research_q8_plain_screen import sufficient_draft
 from scripts.research_q8_protocol import implementation
 
 
@@ -84,7 +85,7 @@ def ranking(scores, initial, extension, science):
         rows[arm] = {"eligible": passed, "sufficient": totals["sufficient"], "application_scores": totals}
     if initial["screen_passed"] != (extension is not None):
         raise ValueError("extend C exactly when its independent application screen passes")
-    repairs = sum(science[f"{case.replace('/', '.')}.applications"]["repair"] == "sufficient" for case in ab.TARGETS)
+    repairs = sum(sufficient_draft(science[f"{case.replace('/', '.')}.applications"]) for case in ab.TARGETS)
     rows["C"] = {"eligible": bool(initial["screen_passed"] and extension["screen_passed"]),
                  "sufficient": repairs, "application_screen": initial["screen_passed"],
                  "remaining_screen": extension["screen_passed"] if extension else None}

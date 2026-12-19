@@ -1,13 +1,17 @@
 from copy import deepcopy
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
-from briefgen.contracts import digest
+from briefgen.contracts import digest, save
 from scripts.research_q8_audit import check_sequence
 from scripts.research_q8_plain_audit import (
     CASES, FIDELITY, REVERSE, SCOPES, TARGETS, evaluate, extraction_record, fidelity_grade, inventory_difference,
 )
-from test_q8_plain import A_EDIT, F_EDIT, RESULT, TARGET, WITNESS, packet
+from scripts.research_q8_plain_screen import verified_prior
+from test_q8_plain import A_EDIT, F_EDIT, GROUNDED, RESULT, TARGET, WITNESS, packet
 
 
 def verified(observation):
@@ -32,7 +36,7 @@ def fixture(remaining):
                 if role == "recorded_facts":
                     row.update(source="s1", source_quote=WITNESS)
             grades_for_phase = previous if remaining and role == "applications" else science
-            grades_for_phase[f"{key}.{role}"] = {"science": "correct", "observations": [row],
+            grades_for_phase[f"{key}.{role}"] = {**GROUNDED, "science": "correct", "observations": [row],
                                                "repair": "sufficient" if "replacements" in row else "none"}
             observations.append(row)
         for reverse in ([False, True] if remaining and case in REVERSE else [False]):
@@ -110,6 +114,44 @@ class IndependentTranscriptionTests(TestCase):
         self.assertFalse(changed["screen_passed"])
         self.assertFalse(changed["order_stable"]["fresh/dev-07"])
         self.assertTrue(changed["extractions"][label]["inventory_difference"])
+
+    def test_faithful_extraction_cannot_supply_grounding_for_a_correct_conclusion(self):
+        for field, value in GROUNDED.items():
+            study, grades = fixture(False)
+            study["science"]["history.brief-07.applications"][field] = not value
+            result = evaluate(study, {**grades, "study_sha256": digest(study)})
+            self.assertEqual((result["science_correct"], result["grounded"]), (4, 3))
+            self.assertTrue(all(r["faithful"] and r["validated"] for r in result["extractions"].values()))
+            self.assertFalse(result["screen_passed"])
+
+    def test_extension_requires_replay_and_the_same_grade_on_both_copies(self):
+        study, grades = fixture(False)
+        study["records"] = {"first": "original"}
+        with TemporaryDirectory() as tmp, patch("scripts.research_q8_plain_audit.inspect", return_value=study), \
+                patch("scripts.research_q8_selection.station_tokenizer"), \
+                patch("scripts.research_q8_plain_screen.prior_science", return_value=study["records"]):
+            archive = Path(tmp)
+            panel = archive / "q8-1214-c-unit/panel"
+            report = archive / "reports-1214" / panel.parent.name
+            panel.mkdir(parents=True)
+            report.mkdir(parents=True)
+
+            def assess():
+                grades["study_sha256"] = digest(study)
+                save(panel / "extraction-grades.json", grades)
+                save(report / "study.json", study)
+                save(report / "extraction-grades.json", grades)
+                save(report / "scores.json", evaluate(study, grades))
+
+            assess()
+            self.assertEqual(verified_prior(panel, archive), study["records"])
+            save(panel / "extraction-grades.json", {**grades, "grader": "different"})
+            with self.assertRaisesRegex(ValueError, "independently pass"):
+                verified_prior(panel, archive)
+            study["extractions"]["fresh.dev-07.extract"]["transcript"][0]["replacements"] = []
+            assess()
+            with self.assertRaisesRegex(ValueError, "independently pass"):
+                verified_prior(panel, archive)
 
     def test_session_rejects_extra_or_repeated_raw_generations(self):
         calls = {name: {"raw_id": name, "verification_sha256": "v", "request_sha256": "i", "response_sha256": name}

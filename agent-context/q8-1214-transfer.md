@@ -1,5 +1,32 @@
 # 1214 qualification: working record
 
+## Grounding before extraction · offline control
+
+Prediction: the C screen can admit a correct decision with an unsupported
+premise even when the independent reader marks that premise as wrong.
+On `3acfa03`, five synthetic negative controls passed: four independent
+changes to the acoustic application grade and one incompatible alternative
+in the combined shadows check. The positive controls also passed. The
+transcripts were held fixed and faithful throughout.
+
+C now uses the A/B grounding checks (`premises`, `evidence`, `compatible`,
+`unnecessary` booleans on every scientific grade), sealed before extraction.
+The reader's location, source, source quote and proposals, where supplied,
+must occur in the cited passages. Never fill a gap. A `sufficient` material
+grade needs an actual draft. The original queued C worker accepts these
+additional grade fields; the local submission command checks them before
+signaling that worker. Before extending to the combined phase, recheck
+the original study, both copies of its extraction grades and its score.
+
+After: 0/5 negative controls and 2/2 positive controls passed. An invented
+replacement was rejected. The four archived A applications passed both
+inventory submission checks offline. All 18 primary workload commitments
+and the historical A/B application scores are unchanged. 232 local tests
+pass. `reports-1214/baselines/c-grounding-control.json` (`54c042f6…`)
+records the comparison (1.251 s, zero model calls or API spend). There is
+no live C result yet. The workstation reproduced all 26 historical drafts
+and passed the previous 228 tests.
+
 ## Assessing excluded proposals · 19 December
 
 Hypothesis: grading only the proposals that reach an edit group hides

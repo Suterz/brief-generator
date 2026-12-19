@@ -9,13 +9,13 @@ from scripts.research_fixed_findings import decide
 from scripts.research_local_task_transfer import final_text
 from scripts.research_q8_audit import audit_call, check_sequence, read_session, upstream
 from scripts.research_q8_capture import body
-from scripts.research_q8_comparison import TARGETS, write
+from scripts.research_q8_comparison import TARGETS, grounded, write
 from scripts.research_q8_inputs import check_packet, check_policy
 from scripts.research_q8_metrics import measure
 from scripts.research_q8_plain import extraction_job
 from scripts.research_q8_plain_screen import (
     CASES, PIN, PLAIN_SHA, REVERSE, RUBRIC, SCOPES, check_inventory, extraction_record, freeze, jobs_for,
-    prior_science,
+    prior_science, sufficient_draft,
 )
 
 
@@ -170,15 +170,17 @@ def evaluate(study, grades):
                                       and result["actions"] == forward["actions"])
     science = study["science"]
     correct = sum(row["science"] == "correct" for row in science.values())
-    sufficient = sum(row["repair"] == "sufficient" for row in science.values())
+    supported = sum(grounded(row) for row in science.values())
+    sufficient = sum(sufficient_draft(row) for row in science.values())
     execution = all(row["execution"] and row["contract"] in {"pass", "unconstrained"}
                     for row in study["audits"].values())
     complete = all(row["execution"] and row["transcribed"] and row["validated"] and row["faithful"]
                    and row["mapped"] and not row["inventory_difference"] for row in outcomes.values())
     return {"study_sha256": digest(study), "grading_sha256": digest(grades), "grader": grades["grader"],
-            "science_correct": correct, "science_calls": len(science), "sufficient_raw_proposals": sufficient,
+            "science_correct": correct, "grounded": supported, "science_calls": len(science),
+            "sufficient_raw_proposals": sufficient,
             "extractions": outcomes, "order_stable": stable, "execution": execution,
-            "screen_passed": (execution and correct == len(science) and complete and all(stable.values())
+            "screen_passed": (execution and correct == supported == len(science) and complete and all(stable.values())
                               and (len(science), len(outcomes), len(stable)) ==
                               ((4, 4, 0) if study["phase"] == "applications" else (12, 6, 2)))}
 

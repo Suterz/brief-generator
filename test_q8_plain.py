@@ -19,6 +19,7 @@ TARGET = "The post is three meters tall even under another sunlight angle."
 WITNESS = "Compare at one angle on level ground."
 F_EDIT = "With equal angles on level ground, the height works out to three meters."
 A_EDIT = "The shadow ratio yields three meters if the angles match on level ground."
+GROUNDED = {"evidence": True, "premises": True, "compatible": True, "unnecessary": False}
 
 
 def packet():
@@ -145,9 +146,10 @@ class PlainReviewTests(TestCase):
         self.assertNotIn("sealed-key.applications", jobs)
 
     def test_independent_inventory_cannot_change_review_or_skip_a_passage(self):
-        data = {"records": {"review": {"passages": passages("applications", "first\nlast"), "scorable": True}}}
+        data = {"records": {"review": {"passages": passages("applications", "first\nlast"), "scorable": True,
+                                       "final_sha256": digest("first\nlast")}}}
         obs = {"kind": "clear", "basis": "Explicit role judgment", "passages": ["A01", "A02"]}
-        grade = {"science": "incorrect", "basis": "Misses the contradiction.", "repair": "missing",
+        grade = {**GROUNDED, "science": "incorrect", "basis": "Misses the contradiction.", "repair": "missing",
                  "observations": [obs]}
         receipt = {"science_sha256": digest(data), "grader": "reader", "reviews": {"review": grade}}
         check_inventory(data, receipt)
@@ -168,4 +170,23 @@ class PlainReviewTests(TestCase):
             check_inventory(data, receipt)
         data["records"]["review"]["scorable"] = False
         with self.assertRaisesRegex(ValueError, "bound to another"):
+            check_inventory(data, receipt)
+
+    def test_inventory_preserves_even_incorrect_science_but_cannot_invent_a_location_quote_or_draft(self):
+        text = self.final["recorded_facts"]
+        data = {"records": {"review": {"passages": passages("recorded_facts", text), "scorable": True,
+                                       "final_sha256": digest(text)}}}
+        obs = {**self.observations[0], "basis": "Contradiction with s1."}
+        grade = {**GROUNDED, "science": "incorrect", "compatible": False, "basis": "Incompatible alternative.",
+                 "repair": "sufficient", "observations": [obs]}
+        receipt = {"science_sha256": digest(data), "grader": "reader", "reviews": {"review": grade}}
+        check_inventory(data, receipt)
+        for change in ({"location": "conclusion[0]"}, {"source": "s2"}, {"source_quote": "Missing words."},
+                       {"replacements": []}, {"replacements": [A_EDIT]}, {"passages": ["F01", "F01", "F02"]}):
+            grade["observations"] = [{**obs, **change}]
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                check_inventory(data, receipt)
+        grade["observations"] = [obs]
+        del grade["compatible"]
+        with self.assertRaisesRegex(ValueError, "grounding"):
             check_inventory(data, receipt)

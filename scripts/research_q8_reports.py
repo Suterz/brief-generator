@@ -112,8 +112,9 @@ def transcription(study, scores):
     result = f"{correct}; {faithful}; screen {'passed' if scores['screen_passed'] else 'failed'}"
     text = ["The scientific grades were sealed before extraction. The extractor saw the completed answers "
             "with passage identifiers. Independent fidelity grades compare those answers with the resulting index.",
-            table(("Scientific review", "Science", "Draft", "Independent basis"),
-                  [(label, g["science"], g["repair"], g["basis"]) for label, g in study["science"].items()]),
+            table(("Scientific review", "Science", "Grounded", "Draft", "Independent basis"),
+                  [(label, g["science"], ab.grounded(g), g["repair"], g["basis"])
+                   for label, g in study["science"].items()]),
             table(("Extraction", "Executed", "Faithful", "Inventory agrees", "Validated", "Exact targets",
                    "Decision", "Independent basis", "Failure"),
                   [(label, r["execution"], r["faithful"], r["transcribed"] and not r["inventory_difference"],
@@ -223,7 +224,7 @@ def report(name, loaded, earlier):
         if "phase" in study:
             title = "1214 · C · " + study["phase"]
             result, text, delta = transcription(study, scores)
-            grades_summary = {k: scores[k] for k in ("science_correct", "science_calls", "sufficient_raw_proposals",
+            grades_summary = {k: scores[k] for k in ("science_correct", "science_calls", "grounded", "sufficient_raw_proposals",
                                                       "order_stable", "execution", "screen_passed")}
             grades_summary.update({k: sum(r[k] for r in scores["extractions"].values())
                                    for k in ("faithful", "validated", "mapped", "transcribed")})

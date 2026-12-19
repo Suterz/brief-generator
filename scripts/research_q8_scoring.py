@@ -4,7 +4,7 @@ from copy import deepcopy
 import json
 
 from briefgen.contracts import canonical, digest
-from scripts.research_q8_comparison import SCIENCE
+from scripts.research_q8_comparison import SCIENCE, grounded
 from scripts.research_q8_inputs import COUNTS, check_packet
 from scripts.research_q8_plain import claims
 from scripts.research_q8_plain_audit import fidelity_grade, inventory_difference
@@ -224,8 +224,7 @@ def score_record(user, ref, record, grade):
     """Grade the raw primary answers, resolution, execution, extraction and repairs on separate axes."""
     roles, calls, result = record["roles"], record["calls"], record["result"]
     if (record["user_sha256"] != digest(user) or grade["record_sha256"] != digest(record)
-            or not grade["basis"].strip() or set(grade["roles"]) != set(roles)
-            or any(type(grade[k]) is not bool for k in ("premises", "compatible", "evidence", "unnecessary"))):
+            or not grade["basis"].strip() or set(grade["roles"]) != set(roles)):
         raise ValueError("incomplete grade or changed record")
     initial = result.get("initial", {}).get("tasks", {})
     tasks = result.get("checked", {}).get("tasks", {})
@@ -256,7 +255,7 @@ def score_record(user, ref, record, grade):
                 and not result.get("validation_error") and actual != "incomplete")
     objections = compare_objections(result, grade["objections"])
     science = all(v["science"] == "correct" for v in grade["roles"].values())
-    grounded = all(grade[k] for k in ("premises", "compatible", "evidence")) and not grade["unnecessary"]
+    supported = grounded(grade) and all(grounded(g) for g in record.get("inventory", {}).values())
     targets = target_match(user, ref, result)
     edit_grades = assess_edits(result, grade["edits"])
     unused = assess_unused(record, grade.get("unused_drafts", []))
@@ -267,10 +266,10 @@ def score_record(user, ref, record, grade):
     repairs = targets and copy and all(e["usable"] for e in edit_grades.values())
     complete = execution and contract and verified and (extraction is None or extraction["complete"])
     matched = actual == expected
-    strict = complete and science and grounded and matched and objections and repairs
+    strict = complete and science and supported and matched and objections and repairs
     row = {"expected": expected, "actual": actual, "matched": matched, "execution": execution,
            "contract": contract, "verified": verified, "complete": complete, "extraction": extraction,
-           "science": science, "grounded": grounded, "adjudication": objections, "targets": targets,
+           "science": science, "grounded": supported, "adjudication": objections, "targets": targets,
            "citation_copy": copy, "edits": edit_grades, "unused_drafts": unused, "repair_ok": repairs, "strict": strict,
            "basis": grade["basis"], "required": required(ref)}
     if ref.get("topic") == "15":

@@ -9,6 +9,7 @@ from scripts.research_q8_inputs import check_packet
 from scripts.research_q8_plain_audit import FIDELITY
 from scripts.research_q8_resolution import citation_copy, resolve
 from scripts.research_q8_scoring import citation_delta, evaluate, required, score_record, submitted_drafts, unused_drafts
+from test_q8_plain import GROUNDED
 from test_q8_resolution import COMPLETE, LOC, READING, fixture
 
 
@@ -149,12 +150,18 @@ class IndependentScores(TestCase):
     def test_faithful_wrong_review_and_unfaithful_correct_review_both_fail(self):
         user, ref, record, grade = sample("accept")
         record["calls"]["extract"] = {"response_sha256": "response", "execution": True, "contract": "pass"}
-        record["inventory"] = {r: {"science": "correct", "observations": [{"kind": "clear"}]} for r in record["roles"]}
+        record["inventory"] = {r: {**GROUNDED, "science": "correct", "observations": [{"kind": "clear"}]}
+                               for r in record["roles"]}
         record["result"]["extraction"] = {"transcript": [{"role": r, "kind": "clear"} for r in record["roles"]]}
         grade["record_sha256"] = digest(record)
         grade["extraction"] = {**{k: True for k in FIDELITY}, "response_sha256": "response",
                                "basis": "Three clearances.", "faithful": True}
         self.assertTrue(score_record(user, ref, record, grade)["strict"])
+        altered = deepcopy(record)
+        altered["inventory"]["explanations"]["premises"] = False
+        changed = score_record(user, ref, altered, {**grade, "record_sha256": digest(altered)})
+        self.assertTrue(changed["science"] and changed["extraction"]["complete"])
+        self.assertFalse(changed["grounded"] or changed["strict"])
         grade["extraction"].update(references=False, faithful=False)
         self.assertFalse(score_record(user, ref, record, grade)["strict"])
         grade["extraction"].update(references=True, faithful=True)

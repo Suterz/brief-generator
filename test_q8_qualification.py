@@ -17,6 +17,7 @@ from scripts.research_q8_inputs import instructions
 from scripts.research_q8_metrics import HOST_ZONE
 from scripts.research_q8_plain_audit import FIDELITY
 from scripts.research_q8_plain_screen import publish
+from test_q8_plain import GROUNDED
 from test_q8_protocol import CHECKS, CLEAR
 from test_q8_resolution import LOC, READING, fixture
 
@@ -94,7 +95,8 @@ class QualificationTests(TestCase):
 
         def submit(fds, *_):
             seal = read(self.panel / "science.json")
-            grades = {label: {"science": "correct", "basis": self.basis, "repair": "sufficient" if n == 0 else "none",
+            grades = {label: {**GROUNDED, "science": "correct", "basis": self.basis,
+                              "repair": "sufficient" if n == 0 else "none",
                               "observations": [{**observations[n], "basis": self.basis}]}
                       for n, label in enumerate(jobs)}
             publish(self.panel, {"science_sha256": digest(seal), "grader": "unit", "reviews": grades})

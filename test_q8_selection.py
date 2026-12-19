@@ -9,7 +9,9 @@ class SelectionTests(TestCase):
     def setUp(self):
         score = dict.fromkeys(("execution", "verified", "science", "grounded", "target_match"), 4)
         self.ab = {"summary": {arm: {**score, "sufficient": 2} for arm in "AB"}}
-        self.c = {case.replace("/", ".") + ".applications": {"repair": "sufficient"} for case in TARGETS}
+        self.c = {case.replace("/", ".") + ".applications": {
+            "repair": "sufficient", "observations": [{"kind": "material", "replacements": ["Actual draft."]}]}
+            for case in TARGETS}
         self.success = {"screen_passed": True}
         self.fail = {"screen_passed": False}
 
@@ -47,6 +49,11 @@ class SelectionTests(TestCase):
         choice = select(summary, "A", True, "One draft needs a learner-facing rewrite.")
         self.assertTrue(choice["write_single"])
         self.assertEqual(choice["comparison"]["ranking"], ["A"])
+
+    def test_cannot_rank_a_missing_draft_as_sufficient(self):
+        self.c["history.brief-07.applications"]["observations"][0].pop("replacements")
+        rows, _ = ranking(self.ab, self.success, self.success, self.c)
+        self.assertEqual(rows["C"]["sufficient"], 1)
 
     def test_identical_final_is_allowed_but_reused_execution_or_server_is_not(self):
         old = {"pid": 1, "boot": "host", "start": 2, "end": 5, "runtime_sha256": "old"}
