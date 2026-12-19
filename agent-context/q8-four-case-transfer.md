@@ -156,3 +156,36 @@ excludes that particular rival. It is not a live pass or a proposal
 to treat unexamined model assertions as validated counterexamples.
 Offline tests pass 158/158; the messages still carry the unchanged
 complete original brief. This candidate awaits the guard comparison.
+
+## Scientific guard comparison — `q8-application-guard-6afe374`
+
+The only intervention added the original warning that a label does
+not fix strength or value and an outcome description is not an
+input. Exact full brief, runtime, schema and generation order stayed
+fixed. 4/4 verified native completions and schema-valid finals;
+**3/4 strict application outcomes**. Both positive controls passed.
+The shadow negative now conditions the inference itself on equal
+angle and level ground, with no other edit. The acoustic negative
+again supplied a literal frequency witness and declared the claim
+supported without confronting weak nonzero upper harmonics. This
+is a substantive false accept, not a malformed answer. The
+same-settings original control had found the acoustic defect;
+there is no demonstrated acoustic lift from the added warning.
+
+The four calls took **5,555.16s** and **20,510 reasoning tokens**
+(5,674 / 6,187 acoustics, 5,881 / 2,768 shadows), compared with
+5,455.09s and 19,756 tokens for the original-order replay.
+Minimum extra reserve 2,609 tokens; peak RSS 58.07 GiB, swap
+0.14 GiB, VRAM 23,682 MiB. No caps, truncation, or API spend.
+Retain the scientific distinction in the shorter observations
+instruction; retire guard-only and field-order-only changes as
+standalone accuracy fixes.
+
+**Next bounded test:** run the `observations` arm on the exact
+same four briefs. Predict that the flawed acoustic record exposes
+an admissible weak-but-nonzero rival, the valid acoustic record
+excludes it using the actual amplitude condition, and both
+shadow results preserve their different scopes. Grade the proposed
+witnesses and their effect separately from structural completion.
+This role diagnostic discovers and locates defects; a subsequent
+single-target repair path still needs to produce sufficient text.
