@@ -141,7 +141,7 @@ def complete(study, grades, scores, earlier):
                   [(case, *(r[k] for k in ("expected", "actual", "complete", "science", "grounded", "adjudication",
                                            "targets", "repair_ok", "strict", "basis")))
                    for case, r in ((c, rows[c]) for c in cfg["case_order"])])]
-    edits, rereviews, fidelity, failures = [], [], [], []
+    edits, retained, unused, rereviews, fidelity, failures = [], [], [], [], [], []
     for case, row in rows.items():
         if "disagreement" in row:
             d = row["disagreement"]
@@ -156,6 +156,8 @@ def complete(study, grades, scores, earlier):
             if not value:
                 continue
             record = study["records"][key]
+            for draft in value["unused_drafts"]:
+                unused.append((key, draft["role"], draft["location"], draft["quality"], draft["text"], draft["basis"]))
             if not value["strict"]:
                 for role, review in grades["reviews"][key]["roles"].items():
                     task = record["result"].get("initial", {}).get("tasks", {}).get(role, {})
@@ -167,12 +169,17 @@ def complete(study, grades, scores, earlier):
                                  grades["reviews"][key]["extraction"]["basis"]))
             for loc, grade in value.get("edits", {}).items():
                 edit = record["result"]["edits"][loc]
+                options = record["result"]["targets"][loc]["replacement_options"]
+                for item, quality in zip(options, grade["drafts"], strict=True):
+                    retained.append((key, ", ".join(item["roles"]), loc, quality, item["text"]))
                 final = edit.get("replacement") or edit.get("withhold") or edit.get("error")
                 edits.append((key, loc, grade["method"], ", ".join(grade["drafts"]) or None, grade["quality"],
                               final or ", ".join(edit["binding_additions"]), grade["basis"]))
     for title, header, details in (
             ("Failed roles", ("Case", "Role", "Science", "Independent basis", "Record error"), failures),
+            ("Proposals considered for edits", ("Case", "Roles", "Location", "Grade", "Text"), retained),
             ("Corrections", ("Case", "Target", "Method", "Drafts", "Final", "Text or source", "Basis"), edits),
+            ("Proposals excluded from final edits", ("Case", "Role", "Location", "Grade", "Text", "Basis"), unused),
             ("Fresh citation review", ("Case", "Exact copy", "Decision", "Strict", "Basis"), rereviews),
             ("Extraction fidelity", ("Case", "Faithful", "Complete", "Basis"), fidelity)):
         if details:

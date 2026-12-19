@@ -92,6 +92,12 @@ class ReportTests(TestCase):
         previous = {"reviews": {"earlier": deepcopy(grade)}}
         grade["roles"]["bindings"]["science"] = "incorrect"
         grade["edits"][LOC].update(drafts=["editorial"], quality="editorial")
+        proposal = "Record a value of 25."
+        record["result"]["initial"]["tasks"]["explanations"]["application_observations"] = [
+            {"location": "example/result[0]", "replacement": proposal}]
+        excluded = {"role": "explanations", "location": "example/result[0]", "text": proposal}
+        grade.update(record_sha256=digest(record), unused_drafts=[{
+            "draft_sha256": digest(excluded), "quality": "insufficient", "basis": "Proposes an incorrect number."}])
         row = score_record(user, ref, record, grade)
         cfg = {"arm": "A", "case_order": ["now"], "seed": 437, "write_single": False, "citation_rereview": False}
         match = {"case": "now", "prior_run": "old", "prior_case": "earlier", "role": "bindings",
@@ -104,4 +110,7 @@ class ReportTests(TestCase):
         self.assertIn("blocked", result)
         self.assertIn("editorial", "\n".join(text))
         self.assertIn("Specify the reading.", "\n".join(text))
+        self.assertIn("Proposals considered for edits", "\n".join(text))
+        self.assertIn("Proposals excluded from final edits", "\n".join(text))
+        self.assertIn("Record a value of 25.", "\n".join(text))
         self.assertTrue(delta["now.bindings"]["scientific_regression"])

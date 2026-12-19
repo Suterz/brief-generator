@@ -1,5 +1,33 @@
 # 1214 qualification: working record
 
+## Assessing excluded proposals · 19 December
+
+Hypothesis: grading only the proposals that reach an edit group hides
+usable teaching text in failed records. Replayed both historical 20-case
+runs against their complete inputs. All 132 primary records matched.
+The earlier report exposed 21/26 primary proposals for assessment. The
+new inventory also binds the other five to their original role, target,
+text and response. The C audit uses the independent science inventory
+even when the extractor drops a proposal. No proposal changes a finding.
+
+* A, `fresh/dev-04`: the factual answer starting 15 December 18:33 UTC
+  ended with CLEAR after a correction. Both small-angle drafts teach the
+  twofold ratio within its scope. The conflicting record remains incomplete.
+* B, `fresh/dev-07`: the explanation starting 16 December 15:57 UTC
+  quoted the worked result at the unrelated conclusion. Its edit there
+  is unnecessary. The factual and application drafts both correctly
+  restore the common-angle condition. The case remains incomplete.
+* Among retained proposals, 20/21 are sufficient. The factual draft
+  for A's gallery comparison makes equal or known illumination necessary
+  for the actual reading. The final chosen edit avoids that mistake.
+
+Independent coverage rose from 21 to 26 grade slots. Four of five
+excluded drafts are sufficient at their submitted locations. Historical
+results remain 19/20 and 17/20. `reports-1214/baselines/primary-draft-grades.json`
+(`fb66aa82…` canonical) records all 26 readings. Offline replay: 0.223 s,
+zero new model calls and $0 API spend. 228 local tests pass, including
+omitted and transposed grades, failed records and lost C proposals.
+
 ## Read-only recovery exercise
 
 The small Tandem source archive contains the patch distribution. To

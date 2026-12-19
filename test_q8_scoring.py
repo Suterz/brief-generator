@@ -8,7 +8,7 @@ from scripts.research_holistic import messages_for
 from scripts.research_q8_inputs import check_packet
 from scripts.research_q8_plain_audit import FIDELITY
 from scripts.research_q8_resolution import citation_copy, resolve
-from scripts.research_q8_scoring import citation_delta, evaluate, required, score_record
+from scripts.research_q8_scoring import citation_delta, evaluate, required, score_record, submitted_drafts, unused_drafts
 from test_q8_resolution import COMPLETE, LOC, READING, fixture
 
 
@@ -83,6 +83,52 @@ class IndependentScores(TestCase):
         self.assertEqual(scores["edits"][LOC]["drafts"], ["editorial"])
         record["calls"]["repair-01"]["execution"] = False
         self.assertFalse(score_record(user, ref, record, {**grade, "record_sha256": digest(record)})["strict"])
+
+    def test_conflicting_clear_preserves_both_drafts_without_correcting_the_missing_decision(self):
+        user, ref, record, grade = sample()
+        self.assertEqual(len(submitted_drafts(record)), 1)
+        self.assertEqual(unused_drafts(record), [])
+        tasks = record["result"]["initial"]["tasks"]
+        tasks["recorded_facts"].update(verified=False, protocol_error="CLEAR conflicts with a factual correction")
+        record["calls"]["recorded_facts"]["final"] = (
+            f"CONTRADICTED|{LOC}|s1|{READING}|Incorrect number.|{READING}\nCLEAR|The source is correct.")
+        record["result"] = resolve(user, tasks, "A", lambda *_: self.fail("no writer"), write_single=True)
+        drafts = record["unused_drafts"] = unused_drafts(record)
+        self.assertEqual(drafts, [{"location": LOC, "role": role, "text": READING}
+                                  for role in ("recorded_facts", "explanations")])
+        grade.update(edits={}, record_sha256=digest(record))
+        with self.assertRaisesRegex(ValueError, "each unused draft"):
+            score_record(user, ref, record, grade)
+        grade["unused_drafts"] = [{"draft_sha256": digest(d), "quality": "sufficient", "basis": "The log says 50."}
+                                  for d in drafts]
+        outcome = score_record(user, ref, record, grade)
+        self.assertEqual(outcome["actual"], "incomplete")
+        self.assertFalse(outcome["repair_ok"] or outcome["strict"])
+        self.assertEqual([d["quality"] for d in outcome["unused_drafts"]], ["sufficient"] * 2)
+        grade["unused_drafts"].reverse()
+        with self.assertRaisesRegex(ValueError, "recorded order"):
+            score_record(user, ref, record, grade)
+
+    def test_wrong_json_location_and_delimiter_material_proposal_keep_the_submitted_target(self):
+        _, _, record, _ = sample()
+        task = record["result"]["initial"]["tasks"]["explanations"]
+        task.update(verified=False, findings=[])
+        wrong = {"location": "facts/f1", "replacement": READING}
+        for value in (json.dumps({"findings": [wrong]}), f"MATERIAL|facts/f1|s1|Reason.|{READING}"):
+            record["calls"]["explanations"]["final"] = value
+            self.assertEqual(unused_drafts(record), [{"role": "explanations", "location": "facts/f1", "text": READING}])
+        for malformed in ('{"findings": [', '{"findings": [null]}', "MATERIAL|facts/f1|s1|Reason."):
+            record["calls"]["explanations"]["final"] = malformed
+            self.assertEqual(unused_drafts(record), [])
+
+    def test_extractor_cannot_erase_a_draft_from_the_sealed_scientific_inventory(self):
+        _, _, record, _ = sample()
+        record["inventory"] = {role: {"observations": []} for role in record["roles"]}
+        record["inventory"]["explanations"]["observations"].append(
+            {"kind": "material", "location": LOC, "replacements": [READING, "Specify 50."]})
+        self.assertEqual(unused_drafts(record), [{"location": LOC, "role": "explanations", "text": "Specify 50."}])
+        record["result"]["targets"].clear()
+        self.assertEqual([d["text"] for d in unused_drafts(record)], [READING, "Specify 50."])
 
     def test_copy_must_be_exact_and_kept_finding_must_cover_each_separate_claim(self):
         user, ref, record, grade = sample("citation_repair", partial=True)

@@ -1,6 +1,7 @@
 """Independent assessment of complete 1214 reviews. Never imported by the scientific prompt builders."""
 from collections import Counter
 from copy import deepcopy
+import json
 
 from briefgen.contracts import canonical, digest
 from scripts.research_q8_comparison import SCIENCE
@@ -123,6 +124,60 @@ def assess_edits(result, grades):
     return outcomes
 
 
+def submitted_drafts(record):
+    """Collect complete proposal fields, including those in scientifically or structurally failed records."""
+    result = record["result"]
+    proposals = []
+    for role in record["roles"]:
+        task = result.get("initial", {}).get("tasks", {}).get(role, {})
+        final = record["calls"][role].get("final") or ""
+        if "inventory" in record:
+            # Use the reader's original observations even when the extractor dropped an action.
+            drafts = [(obs.get("location"), text) for obs in record["inventory"][role]["observations"]
+                      for text in obs.get("replacements", [])]
+        elif task.get("verified"):
+            drafts = [(f["location"], f["replacement"]) for field in ("findings", "application_observations")
+                      for f in task.get(field, []) if "replacement" in f]
+        elif final.lstrip().startswith("{"):
+            # A schema-valid response can still fail its target, witness or role checks.
+            try:
+                value = json.loads(final)
+            except ValueError:
+                value = {}
+            findings = value.get("findings")
+            drafts = [(f.get("location"), f["replacement"]) for f in findings
+                      if isinstance(f, dict) and isinstance(f.get("replacement"), str)] if isinstance(findings, list) else []
+        else:
+            # Preserve a complete correction field even if a contradictory CLEAR invalidated the role.
+            drafts = []
+            for line in final.splitlines():
+                fields = [part.strip() for part in line.split("|")]
+                if (fields[0], len(fields)) in {("MATERIAL", 5), ("CONTRADICTED", 6)}:
+                    drafts.append((fields[1], fields[-1]))
+        for loc, text in drafts:
+            location = loc if isinstance(loc, str) else None
+            if text.strip():
+                proposals.append({"role": role, "location": location, "text": text})
+    return proposals
+
+
+def unused_drafts(record):
+    """A missing finding cannot be supplied by a draft excluded from the final edit groups."""
+    retained = {(role, loc, draft["text"]) for loc, group in record["result"]["targets"].items()
+                for draft in group["replacement_options"] for role in draft["roles"]}
+    return [d for d in submitted_drafts(record) if (d["role"], d["location"], d["text"]) not in retained]
+
+
+def assess_unused(record, grades):
+    drafts = unused_drafts(record)
+    if (record.get("unused_drafts", drafts) != drafts or not isinstance(grades, list) or len(grades) != len(drafts)
+            or not all(g.get("draft_sha256") == digest(d) and g["quality"] in QUALITY and g["basis"].strip()
+                       for d, g in zip(drafts, grades, strict=True))):
+        raise ValueError("grade each unused draft in the recorded order")
+    return [{**draft, "quality": grade["quality"], "basis": grade["basis"]}
+            for draft, grade in zip(drafts, grades, strict=True)]
+
+
 def compare_objections(result, grades):
     """Each independently assessed decision must agree, including the source of a binding-only action."""
     if grades.keys() != result.get("objections", {}).keys():
@@ -204,6 +259,7 @@ def score_record(user, ref, record, grade):
     grounded = all(grade[k] for k in ("premises", "compatible", "evidence")) and not grade["unnecessary"]
     targets = target_match(user, ref, result)
     edit_grades = assess_edits(result, grade["edits"])
+    unused = assess_unused(record, grade.get("unused_drafts", []))
     if expected == "citation_repair":
         copy = citation_delta(user, ref, result.get("citation_copy"))
     else:
@@ -215,7 +271,7 @@ def score_record(user, ref, record, grade):
     row = {"expected": expected, "actual": actual, "matched": matched, "execution": execution,
            "contract": contract, "verified": verified, "complete": complete, "extraction": extraction,
            "science": science, "grounded": grounded, "adjudication": objections, "targets": targets,
-           "citation_copy": copy, "edits": edit_grades, "repair_ok": repairs, "strict": strict,
+           "citation_copy": copy, "edits": edit_grades, "unused_drafts": unused, "repair_ok": repairs, "strict": strict,
            "basis": grade["basis"], "required": required(ref)}
     if ref.get("topic") == "15":
         row["disagreement"] = evidence_disagreement(check_packet(user), result)

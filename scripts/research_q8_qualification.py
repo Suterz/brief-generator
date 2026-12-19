@@ -13,7 +13,7 @@ from scripts.research_q8_crossover import session
 from scripts.research_q8_installation import check_mapping
 from scripts.research_q8_metrics import measure, optional, summarize
 from scripts.research_q8_protocol import STAGES, Transactions, plan, workflow
-from scripts.research_q8_scoring import evaluate
+from scripts.research_q8_scoring import evaluate, unused_drafts
 from scripts.research_q8_selection import fresh, metadata, session_identity, station_tokenizer, verify_selection
 
 
@@ -98,6 +98,7 @@ def records(folder, users, config, results, transactions, metrics):
                       "result": outcome, "calls": calls, "costs": summarize(costs)}
             if config["arm"] == "C":
                 record["inventory"] = {role: inventories[prefix][base + role] for role in roles}
+            record["unused_drafts"] = unused_drafts(record)
             output[prefix + case] = record
     if used != transactions.calls.keys():
         raise ValueError("unassigned model call")
