@@ -3,6 +3,7 @@ from pathlib import Path
 
 from briefgen.contracts import canonical, digest, read
 from briefgen.runtime import sha
+from scripts.diagnose_reasoning import ordered_request
 from scripts.fetch_deepseek_1214 import METADATA, MODEL, PIN as MODEL_PIN
 from scripts.research_q8_capture import LAUNCHER, LIBRARIES, assess, body, check_render, expected_text
 from scripts.research_q8_crossover import REFERENCE, SAMPLERS
@@ -82,6 +83,17 @@ def read_session(folder, model, *, legacy=False):
     return identity
 
 
+def ordered_control(path, request, model):
+    """The pre-migration order experiment hashed raw JSON. Only its reference schema is a matched repeat."""
+    data = read(path)
+    wire = path.read_bytes()
+    schema = data.get("response_format", {}).get("json_schema", {}).get("schema")
+    if (model["model"] != "deepseek-q8" or wire != ordered_request(data) or canonical(data) != canonical(request)
+            or schema is None or ordered_request(schema) != canonical(schema)):
+        raise ValueError("historical control requires the same request and exact reference schema order")
+    return digest({"model": model, "ordered_request": wire.decode()})
+
+
 def audit_call(folder, label, request, model, *, tokenizer=None, legacy=False, expected=None):
     """Report execution, record syntax and answer identity independently. Do not expose a reasoning trace."""
     def path(suffix):
@@ -99,7 +111,9 @@ def audit_call(folder, label, request, model, *, tokenizer=None, legacy=False, e
         return result
     off = request.get("chat_template_kwargs", {}).get("enable_thinking") is False
     ready = read(path("preflight.json"))
-    if legacy:
+    ordered = legacy and path("request-wire.json").is_file()
+    full_render = not legacy or ordered or "token_ids" in ready or "prompt" in ready
+    if not full_render:
         if off or digest(expected_text(request, False)) != ready["rendered_sha256"]:
             raise ValueError(f"{label}: archive render differs from the reconstructed request")
     else:
@@ -107,13 +121,14 @@ def audit_call(folder, label, request, model, *, tokenizer=None, legacy=False, e
         result["token_ids_sha256"] = digest(ready["token_ids"])
     if tokenizer:
         ids = tokenizer.encode(expected_text(request, off), add_special_tokens=False).ids
-        if len(ids) != ready["rendered_tokens"] or (not legacy and ids != ready["token_ids"]):
+        if len(ids) != ready["rendered_tokens"] or (full_render and ids != ready["token_ids"]):
             raise ValueError(f"{label}: upstream and runtime tokenization disagree")
         result["upstream_ids_sha256"] = digest(ids)
     result["rendered_sha256"] = ready["rendered_sha256"]
     supplied = read(path("input.json"))
     record = read(path("json"))
-    if (supplied != {"model": model, "request": request} or record["fingerprint"] != digest(supplied)
+    fingerprint = ordered_control(path("request-wire.json"), request, model) if ordered else digest(supplied)
+    if (supplied != {"model": model, "request": request} or record["fingerprint"] != fingerprint
             or any(status.get(k) != v for k, v in record.items())):
         raise ValueError(f"{label}: request, model, fingerprint or verification mismatch")
     raw = optional(path("response.json"))

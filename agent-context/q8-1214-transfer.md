@@ -1,5 +1,41 @@
 # 1214 qualification: working record
 
+## Same-prompt 1017 applications · historical supplement
+
+Prediction: matching request dictionaries alone will mix the schema-order
+intervention with its control. Across the 2,500-file pre-reboot index, 26
+application calls matched by dictionary. Four put `results` before
+`findings`, changing every rendered prompt with no change in token count.
+Two more used fixed expert shares. Excluded all six. The original order
+experiment bound its fingerprint to the wire string. Replaying that
+fingerprint, exact schema order, prompt and token IDs recovered the four
+reference-order calls and rejected all four reordered variants.
+
+Reread the 12 additional finals against the original four packets. Together
+with the eight previously graded controls, this gives 20 different outputs
+at the same per-arm prompts and automatic sharing. Full token vectors
+survive on six of them. Recomputed lengths and prompt hashes match on all
+20. The two modes of setting automatic sharing (runtime defaults and
+explicit `auto/auto`) remain visible. The sample counts and sessions
+differ, so keep these historical observations outside candidate ranking.
+
+* A: 12/12 sound judgments and verified records, 10/12 strict. The
+  flawed acoustic answers all detect the limitation. Two of four drafts
+  are sufficient. The 14 December 23:31 UTC answer treats audibility as
+  sufficient; the 18 December 20:25 UTC answer directs an editor.
+* B: 7/8 sound judgments, 7/8 verified records, 4/8 strict. One flawed
+  acoustic answer accepts the claim. The other detects the defect but
+  proposes mere audibility. One valid shadow proof lacks its premise field;
+  one shadow edit makes physical height depend on measurement conditions.
+
+Historical costs (including the eight archived controls): A 60,104
+reasoning tokens, 16,065.346 s; B 37,471 tokens, 10,340.344 s. The offline
+replay took 5.159 s, $0 API spend and zero new model calls. Receipt
+`reports-1214/baselines/1017-application-variability.json` (`64a3ac64…`).
+The original study and grades, 152 execution checks and 18 frozen plans
+are unchanged. 242 local tests pass. The workstation reproduced the
+previous 241 tests, both recovery indexes and all 15 original file identities.
+
 ## Retirement rehearsal · disposable files only
 
 Prediction: a file can remain in use with no open descriptor listed

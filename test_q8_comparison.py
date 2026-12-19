@@ -5,9 +5,10 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from briefgen.contracts import read, save
+from briefgen.contracts import canonical, digest, read, save
+from scripts.diagnose_reasoning import ordered_request
 from scripts.fetch_deepseek_1214 import MODEL
-from scripts.research_q8_audit import audit_call
+from scripts.research_q8_audit import audit_call, ordered_control
 from scripts.research_q8_capture import body, capture, expected_text
 from scripts.research_q8_comparison import CASES, TARGETS, score_one
 
@@ -47,6 +48,24 @@ class ReplayTests(TestCase):
             audit_call(self.folder, "one", body(self.msg), self.model, tokenizer=tok)
         with self.assertRaisesRegex(ValueError, "wire"):
             audit_call(self.folder, "one", body(self.msg, seed=1437), self.model)
+
+    def test_order_experiment_control_needs_exact_schema_order_and_wire_fingerprint(self):
+        path = self.folder / "old.request-wire.json"
+        model = {"model": "deepseek-q8"}
+        request = body(self.msg, schema={"type": "object", "properties": {"findings": {}, "results": {}}})
+        saved = json.loads(canonical(request))
+        data = {"response_format": saved.pop("response_format"), **saved}
+        wire = ordered_request(data)
+        path.write_bytes(wire)
+        self.assertEqual(ordered_control(path, request, model),
+                         digest({"model": model, "ordered_request": wire.decode()}))
+        with self.assertRaisesRegex(ValueError, "reference schema"):
+            ordered_control(path, request, self.model)
+        data["response_format"]["json_schema"]["schema"]["properties"] = {"results": {}, "findings": {}}
+        self.assertEqual(digest(data), digest(request))
+        path.write_bytes(ordered_request(data))
+        with self.assertRaisesRegex(ValueError, "reference schema"):
+            ordered_control(path, request, model)
 
     def test_cap_stays_incomplete_even_with_a_final_and_natural_stop(self):
         self.make_call(cap=True)
