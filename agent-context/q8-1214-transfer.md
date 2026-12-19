@@ -1,5 +1,30 @@
 # 1214 qualification: working record
 
+## Completion accounting · 1017 controls
+
+Prediction: a missing reasoning field alone cannot verify that a request
+used the intended chat mode. Compare reported usage with the independently
+tokenized final, reasoning and expected parser framing. Tandem at `8d077f9`
+accepts fenced JSON (`common/parsers/deepseek.cpp:266–289`). The native
+chat prompt already ends with the closing thought marker. Re-encoding
+does not recover the exact sampled IDs or spacing. Record differences
+for inspection, leaving the execution and scientific criteria fixed.
+
+Replayed all 410 indexed Q8 calls and 52 earlier IQ2 calls from
+`reasoning-d03a8e0`. All 462 counts reconciled (1,473,239 generated
+tokens). With reasoning on, 288 plain and 140 schema responses used
+two and six framing tokens respectively. With reasoning off, 10 plain
+and 24 schema responses used one and five. Increasing only reported
+usage by 500 on each disabled JSON control showed +500 in all 24.
+Those 34 earlier disabled calls used a separate server configuration.
+Live per-request switching on 1214 still needs verification.
+
+`reports-1214/baselines/1017-completion-counts.json` (`0074e119…`) and
+the parser source (`e7de1ecf…`) are mirrored. Local replay 7.643 s,
+zero new inference or API spend. All 18 workload commitments and the
+original grades and report page still match. 245 local tests pass.
+The previous C coverage control and 243 tests passed on both hosts.
+
 ## C coverage control · original scientific answers
 
 Prediction: a faithful index can hide missing scientific work. Tested the

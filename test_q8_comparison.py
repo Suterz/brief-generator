@@ -8,7 +8,7 @@ from unittest.mock import patch
 from briefgen.contracts import canonical, digest, read, save
 from scripts.diagnose_reasoning import ordered_request
 from scripts.fetch_deepseek_1214 import MODEL
-from scripts.research_q8_audit import audit_call, ordered_control
+from scripts.research_q8_audit import audit_call, completion_counts, ordered_control
 from scripts.research_q8_capture import body, capture, expected_text
 from scripts.research_q8_comparison import CASES, TARGETS, score_one
 
@@ -66,6 +66,26 @@ class ReplayTests(TestCase):
         path.write_bytes(ordered_request(data))
         with self.assertRaisesRegex(ValueError, "reference schema"):
             ordered_control(path, request, model)
+
+    def test_disabled_thinking_uses_no_generated_closing_marker_and_exposes_unexplained_tokens(self):
+        def encode(text, *, add_special_tokens):
+            self.assertFalse(add_special_tokens)
+            tokens = {"{}": 1, "```json\n{}\n```<｜end▁of▁sentence｜>": 6,
+                      "</think>{}<｜end▁of▁sentence｜>": 3, "trace fixture": 2}
+            return SimpleNamespace(ids=range(tokens[text]))
+
+        tokenizer = SimpleNamespace(encode=encode)
+        message = {"content": "{}"}
+        response = {"choices": [{"message": message}], "usage": {"completion_tokens": 6}}
+        counts = completion_counts(tokenizer, response, schema=True, thinking=False)
+        self.assertEqual((counts["reasoning"], counts["framing"], counts["difference"]), (0, 5, 0))
+        response["usage"]["completion_tokens"] += 500
+        self.assertEqual(completion_counts(tokenizer, response, schema=True, thinking=False)["difference"], 500)
+        message["reasoning_content"] = "trace fixture"
+        response["usage"]["completion_tokens"] = 5
+        counts = completion_counts(tokenizer, response, schema=False, thinking=True)
+        self.assertEqual((counts["reasoning"], counts["framing"], counts["difference"]), (2, 2, 0))
+        self.assertNotIn("trace fixture", json.dumps(counts))
 
     def test_cap_stays_incomplete_even_with_a_final_and_natural_stop(self):
         self.make_call(cap=True)

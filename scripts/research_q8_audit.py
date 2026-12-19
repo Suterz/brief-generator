@@ -94,6 +94,24 @@ def ordered_control(path, request, model):
     return digest({"model": model, "ordered_request": wire.decode()})
 
 
+def completion_counts(tokenizer, raw, *, schema, thinking):
+    """Compare usage with the DeepSeek parser's usual framing. Re-encoding cannot recover sampled IDs."""
+    message = raw["choices"][0]["message"]
+    final = message.get("content") or ""
+    trace = message.get("reasoning_content") or ""
+
+    def count(text):
+        return len(tokenizer.encode(text, add_special_tokens=False).ids) if text else 0
+
+    # In chat mode the prompt already ends in </think>. Tandem strips the JSON fences in schema mode.
+    text = "```json\n" + final + "\n```" if schema else final
+    framed = ("</think>" if thinking else "") + text + "<｜end▁of▁sentence｜>"
+    answer, reasoning, output = count(final), count(trace), count(framed)
+    generated = raw["usage"]["completion_tokens"]
+    return {"thinking": thinking, "schema": schema, "final": answer, "reasoning": reasoning,
+            "framing": output - answer, "reported": generated, "difference": generated - output - reasoning}
+
+
 def audit_call(folder, label, request, model, *, tokenizer=None, legacy=False, expected=None):
     """Report execution, record syntax and answer identity independently. Do not expose a reasoning trace."""
     def path(suffix):
@@ -154,14 +172,18 @@ def audit_call(folder, label, request, model, *, tokenizer=None, legacy=False, e
     count = (usage.get("completion_tokens_details") or {}).get("reasoning_tokens")
     if count is not None and count != record["reasoning_tokens"]:
         raise ValueError(f"{label}: inconsistent reported reasoning count")
+    schema = request.get("response_format", {}).get("json_schema", {}).get("schema")
+    if tokenizer and not legacy:
+        result["completion_counts"] = completion_counts(tokenizer, raw, schema=schema is not None, thinking=not off)
     if tokenizer and trace and record["reasoning_token_basis"] == "retokenized reasoning text":
-        if len(tokenizer.encode(trace, add_special_tokens=False).ids) != record["reasoning_tokens"]:
+        traced = (len(tokenizer.encode(trace, add_special_tokens=False).ids) if legacy
+                  else result["completion_counts"]["reasoning"])
+        if traced != record["reasoning_tokens"]:
             raise ValueError(f"{label}: upstream reasoning length differs")
     reviewed = assess(record, ready, off, final)
     if model["model"] == MODEL and (reviewed["scorable"] != status["scorable"]
                                      or reviewed["reasoning_state"] != status["reasoning_state"]):
         raise ValueError(f"{label}: recorded execution classification disagrees with replay")
-    schema = request.get("response_format", {}).get("json_schema", {}).get("schema")
     result["contract"] = "unconstrained"
     if schema is not None:
         try:

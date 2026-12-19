@@ -207,6 +207,18 @@ def complete(study, grades, scores, earlier):
     return result, text, delta
 
 
+def decoding(study):
+    """Show how much of each generated token count is accounted for without exposing private text."""
+    if "sessions" in study:
+        calls = {label: row["audit"] for label, row in study["reviews"].items()}
+    elif "phase" in study:
+        calls = study["audits"]
+    else:
+        calls = {case.replace("/", ".") + "." + tag: call for case, row in study["records"].items()
+                 for tag, call in row["calls"].items()}
+    return {k: calls[k]["completion_counts"] for k in study["order"] if "completion_counts" in calls[k]}
+
+
 def report(name, loaded, earlier):
     study, grades, scores = loaded
     legacy = name == "archives"
@@ -256,11 +268,25 @@ def report(name, loaded, earlier):
           seconds(r["wall_seconds"]), r["reserved_headroom"])
          for label, r in ((k, requests[k]) for k in study["order"])])])
     changes = delta.get("differences", delta)
+    counts = decoding(study)
+    if counts:
+        lines.extend(["### Completion token check",
+                      "The independent tokenizer counts the returned final and reasoning separately. "
+                      "Framing allows for the end token, a closing thought marker when thinking is enabled, "
+                      "and the usual JSON fences for schema output. The difference is reported minus reconstructed. "
+                      "A mismatch needs inspection: spacing and token boundaries can change on re-encoding.",
+                      table(("Call", "Thinking requested", "Final", "Reasoning", "Framing", "Reported", "Difference"),
+                            [(k, v["thinking"], v["final"], v["reasoning"], v["framing"], v["reported"],
+                              v["difference"]) for k, v in counts.items()])])
     summary = {"title": title, "result": result, "grades": grades_summary, "costs": overall, "comparison": delta,
                "scientific_regressions": [k for k, d in changes.items() if d["scientific_regression"]],
                "study_sha256": digest(study), "scores_sha256": digest(scores), "archived": legacy,
                "session": {k: metrics.get(k) for k in (
-                   "revision", "load_seconds", "elapsed_seconds_including_waits", "server_memory", "api_usd")}}
+                    "revision", "load_seconds", "elapsed_seconds_including_waits", "server_memory", "api_usd")}}
+    if counts:
+        summary["completion_check"] = {"checked": len(counts), "thinking_disabled": sum(
+            not v["thinking"] for v in counts.values()), "differences": {k: v["difference"] for k, v in counts.items()
+                                                                      if v["difference"]}}
     return summary, "\n\n".join(lines), list(requests.values())
 
 

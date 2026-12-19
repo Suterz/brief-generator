@@ -5,7 +5,7 @@ from unittest import TestCase
 
 from briefgen.contracts import digest, read, save
 from scripts.research_q8_metrics import summarize, transaction
-from scripts.research_q8_reports import ab, complete, plain, publish, transcription
+from scripts.research_q8_reports import ab, complete, decoding, plain, publish, transcription
 from scripts.research_q8_scoring import score_record
 from test_q8_plain_audit import fixture
 from test_q8_scoring import LOC, sample
@@ -50,6 +50,18 @@ def applications(root, run, *, miss=False):
 
 
 class ReportTests(TestCase):
+    def test_completion_counts_keep_order_and_distinguish_fresh_citation_calls(self):
+        call = {"completion_counts": {"difference": 0}}
+        second = {"completion_counts": {"difference": 5}}
+        study = {"records": {"history/brief": {"calls": {"applications": call, "extract": {}}},
+                             "citation-history/brief": {"calls": {"applications": second}}},
+                 "order": ["history.brief.applications", "history.brief.extract", "citation-history.brief.applications"]}
+        values = decoding(study)
+        self.assertEqual(list(values), study["order"][::2])
+        self.assertEqual([v["difference"] for v in values.values()], [0, 5])
+        self.assertEqual(decoding({"phase": "applications", "audits": {"test": second}, "order": ["test"]}),
+                         {"test": {"difference": 5}})
+
     def test_historical_calls_excluded_and_one_science_regression_visible_despite_verification(self):
         with TemporaryDirectory() as tmp:
             archive = Path(tmp)
