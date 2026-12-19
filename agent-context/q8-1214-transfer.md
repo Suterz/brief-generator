@@ -1,5 +1,27 @@
 # 1214 qualification: working record
 
+## Pre-download evidence — 2026-12-19
+
+`scripts.fetch_deepseek_1214` without a root checked all nine published
+headers and the upstream tokenizer on the target workstation. The 1,043
+tensors include 120 native MXFP4 routed tensors, 351 BF16, 571 F32 and
+one **Q8_0** lookup (`per_layer_token_embd.weight`, 256 × 768,022,850).
+The Q8_0 package name describes this mixture. All 129,280 token IDs
+and 127,741 merges agree with upstream. The tokenizer uses EOS for
+padding (ID 1); Engram uses ID 2. The embedded Unsloth Jinja template
+and official template have different hashes. Test their actual text
+renderings before scoring. Header agreement only establishes the pins;
+it cannot establish inference compatibility or full-file integrity.
+
+Install under `models/deepseek-1214-q8-d84dcde` after the eight 1017
+captures. Download authenticated by pinned SHA-256 and size, with
+bounded range requests and a single resumable staging file per shard.
+Free space must cover the remaining 514,520,947,494-byte package plus
+80,000,000,000 bytes of operational space. Preserve the 1017 stack.
+The new verification includes per-file identity and modification stamps
+for later starts. `scripts.research_q8_crossover` reproduced all eight
+archived A/B results exactly, both locally and on the workstation.
+
 ## Post-maintenance reference — protocol before first call
 
 The revised approval supersedes the previous 1017 promotion prerequisite.
