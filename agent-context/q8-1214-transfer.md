@@ -1,5 +1,25 @@
 # 1214 qualification: working record
 
+## Read-only recovery exercise
+
+The small Tandem source archive contains the patch distribution. To
+protect against changes in the build inputs, copied the four relevant
+derived C++ files (429,483 bytes) to `derived-runtime/` on both hosts.
+Each matches the hash in the original inventory. The server parser
+merges per-request booleans and removes the default reasoning effort
+when the request specifies `none` (`server-common.cpp:1480–1506`).
+That supports the planned C settings; actual decoding still needs checking.
+
+`scripts.research_q8_recovery` verified the original 26 metadata files,
+2,500 earlier receipts, four additional source files and recovery notes
+on both hosts (shared digest `875b0a06…`). The dedicated and retained
+files have 15 separate physical identities; the original IQ2 alias still
+points at its own lookup. All eight publisher backbone ranges matched
+the installed headers and sizes. The rehearsal uses no inference or
+API spend. It grants no retirement authority. Full content hashes,
+exclusive leases, reference receipts and the two independently graded
+1214 passes are still required. 225 local tests pass.
+
 ## Execution reports · archived control
 
 The eight archived applications come from two 76-call sessions. Counting
