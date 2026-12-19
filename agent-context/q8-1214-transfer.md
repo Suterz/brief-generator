@@ -1,5 +1,91 @@
 # 1214 qualification: working record
 
+## First 1214 crossover · 19 December 20:13–21:47 UTC
+
+Neither arm of `q8-1214-ab-b7912d3` qualifies for a complete pass.
+Both 1017 controls had scored 4/4 after maintenance. The expected
+advantage for A on the acoustic distinction did not hold on 1214.
+
+| Reviewer | Correct science | Verified records | Grounded | Strict | Sufficient drafts | Reasoning tokens | Call seconds |
+|---|---|---|---|---|---|---:|---:|
+| A · delimiter | 4 → 3 | 4 → 4 | 4 → 3 | 4 → 3 | 2 → 1 | 17,744 → 11,795 | 4,782.971 → 3,440.199 |
+| B · JSON | 4 → 4 | 4 → 2 | 4 → 2 | 4 → 1 | 2 → 1 | 18,573 → 5,828 | 5,027.249 → 2,146.867 |
+
+* Both accepted valid acoustics with its explicit amplitude condition.
+  A's flawed acoustic call began at 21:00:21. At `example/result[1]`
+  it used “harmonic-rich” in the answer as a premise. Its check actually
+  described the weak-partial alternative and dismissed it on that basis.
+  `CLEAR` survived parsing. The frequencies and d1-2-5 leave relative
+  energy open. This is the single scientific regression.
+* B caught that defect. Its supporting quote for `example/result[2]`
+  came from result 0, invalidating the record. Its excluded proposal
+  assumes appreciable harmonics for brightness and explicitly conditions
+  only buzziness. Neither reviewer supplied usable acoustic teaching text.
+* Both understood the conditional height calculation. B omitted the
+  premise explanation on that supported result. On the flawed case its
+  argument twice assumes that a change of time entails a change of
+  sunlight angle. The brief permits a different angle; s1 supplies no
+  rule forcing one. Both shadow corrections are sufficient in isolation.
+  A's taller post preserves both observations. Only A's correction
+  passed all checks.
+
+Tested the two record failures on copies. Replacing B's result quote
+with its original scenario quote, or filling the absent premise with
+the answer's summary, made the respective records verify. Quoting the
+result broke the valid acoustic control. Removing the premise text from
+the unsupported shadow result with a contrast left that record verified.
+All four copies met the original schema, with findings unchanged.
+`baselines/1214-b-validation-controls.json` (`86ae28eb…`), 0.021 s
+local, 0.004 s workstation, zero inference. No credit for these fixtures.
+
+The prior report called the strict correction count a draft count.
+B has one sufficient draft and zero strict corrections. The 1214 report
+now shows both, all three proposals and both parser errors. Selection
+criteria, requests, and all prior scores and pages are unchanged. Both
+hosts replayed the raw study (`2ad184a6…`), independent grades
+(`b320a288…`) and scores (`b82e8988…`). All 18 workload plans match,
+251 local tests pass. `reports-1214/edition-03/execution.json` file
+SHA-256 `b7e908b6…`.
+
+All eight requests matched the 1017 reference through prompt token IDs.
+Every final and reasoning hash changed. No cap, truncation, token-count
+or server-log discrepancy. Calls 5,587.065 s, session 5,618.713 s,
+40,278 prompt and 21,978 generated tokens including 17,623 reasoning.
+The 43.0% drop in time accompanies shorter generations; throughput
+was 4.338 → 4.326 tokens/s. RSS peaked at 57.9532 GiB, VRAM at
+23,744 MiB, process / host swap 0 / 0.0327 GiB. Minimum available
+RAM 9.9833 GiB, $0 API. C started separately. Test whether its final
+keeps the supported contrast distinct from the example's own claim.
+Inventory all scientific decisions before testing live extraction.
+
+## Complete 1214 installation and first two starts · 19 December
+
+`q8-install-1214-a51f315` ran from 18:50:57 to 20:13:49 UTC after
+the 1017 reference. All nine SHA-256 pins passed, including the
+208,902,215,392-byte Q8_0 Engram. 244 ranges, 514,520,947,494 bytes,
+4,972.806 s including hashing, no interruption, 182,568,878,080 bytes
+free, $0 API. `reports-1214/edition-02/` matched on both hosts. All
+1,043 tensor names, offsets, layer shapes, routing and lookup metadata
+checked. All 24 physical files have distinct device/inode identities.
+The earlier stamps and original IQ2 alias are intact.
+
+Both servers mapped the nine installed inodes with the same runtime
+libraries, trained six-of-384 routing and one shared expert, automatic
+sharing, embedded template and identical 86 / 61 / 86 token on/off/on
+probes. `baselines/q8-1214-c-applications-0b171f4-installation.json`
+file SHA-256 `d625d5ae…`. At 20:15:09 all nine A/B mappings were
+read-only and 651,436 KiB of lookup pages were resident (`49647936…`).
+This sample says nothing about how many expert rows each token used.
+
+| Session | PID | Ready s | Host / GPU samples | RSS GiB | VRAM MiB | Process / host swap GiB | Min available GiB |
+|---|---:|---:|---|---:|---:|---|---:|
+| A/B | 15189 | 21.286 | 24 / 23 | 49.1613 | 23,164 | 0 / 0.0322 | 10.8024 |
+| C applications | 16183 | 26.342 | 29 / 28 | 49.1791 | 23,166 | 0 / 0.0669 | 10.7785 |
+
+These are startup samples only. No host OOM kills. Two fresh loads
+establish serving compatibility. Leave the dedicated 1017 files in
+place until both complete passes and the retirement checks succeed.
+
 ## Server execution and startup accounting · 19 December
 
 Hypothesis: the client records alone cannot show an extra generation

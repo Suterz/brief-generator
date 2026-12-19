@@ -52,6 +52,36 @@ def applications(root, run, *, miss=False):
 
 
 class ReportTests(TestCase):
+    def test_usable_draft_in_ungrounded_review_and_excluded_draft_remain_visible(self):
+        with TemporaryDirectory() as tmp:
+            archive = Path(tmp)
+            root = archive / "reports-1214"
+            root.mkdir()
+            names = ["archives", ab.POSTBOOT, "q8-1214-ab-unit"]
+            for name in names:
+                applications(root, name)
+            path = root / names[-1]
+            study, grades = read(path / "study.json"), read(path / "grades.json")
+            grades["reviews"]["B.fresh.dev-07.applications"]["evidence"] = False
+            label = "B.history.brief-07.applications"
+            study["reviews"][label].update(
+                final='{"findings":[{"location":"example/result[1]","replacement":"Excluded suggestion."}]}',
+                task={"verified": False, "findings": [], "protocol_error": "Invalid witness."})
+            grades["reviews"][label]["repair"] = "insufficient"
+            grades["study_sha256"] = digest(study)
+            save(path / "study.json", study)
+            save(path / "grades.json", grades)
+            save(path / "scores.json", ab.evaluate(study, grades))
+            out = root / "first"
+            publish(archive, names, out)
+            page = (out / (names[-1] + ".md")).read_text()
+            self.assertIn("B 2/4 strict, 1/2 sufficient drafts", page)
+            self.assertIn("insufficient | no | no | Excluded suggestion.", page)
+            self.assertIn("sufficient | yes | no | Use the condition.", page)
+            self.assertIn("Invalid witness.", page)
+            totals = read(out / "execution.json")["runs"][names[-1]]["grades"]["B"]
+            self.assertEqual((totals["sufficient_raw_proposals"], totals["sufficient"]), (1, 0))
+
     def test_unrecorded_generation_in_server_log_is_visible_without_adding_invented_call_costs(self):
         with TemporaryDirectory() as tmp:
             archive = Path(tmp)

@@ -181,7 +181,8 @@ def main():
     summary = comparison(args.archive, tokenizer, pins)
     print("Diagnostic attempts", summary["diagnostic_attempts"], "eligible candidates", summary["ranking"])
     for arm, row in summary["arms"].items():
-        print(arm, "eligible", row["eligible"], "sufficient application drafts", row["sufficient"])
+        measure = "strict application corrections" if arm in "AB" else "sufficient application drafts"
+        print(arm, "eligible", row["eligible"], measure, row["sufficient"])
     if args.out:
         if not args.arm or not args.sole or not args.basis:
             cli.error("supply the candidate, single-draft policy and independent rationale")

@@ -11,6 +11,7 @@ from scripts.research_q8_installation import installation
 from scripts.research_q8_metrics import summarize
 from scripts.research_q8_protocol import STAGES
 from scripts.research_q8_qualification import score
+from scripts.research_q8_scoring import submitted_drafts
 from scripts.research_q8_selection import metadata
 from scripts.research_q8_telemetry import server_tasks, startup
 
@@ -74,10 +75,29 @@ def load(folder, name):
     return study, grades, scores
 
 
-def applications(study, scores, previous):
+def application_drafts(study, scores):
+    """Count independently sufficient drafts even when a different part of the review failed."""
+    proposals = []
+    sufficient = dict.fromkeys(scores["summary"], 0)
+    for label in study["order"]:
+        row = study["reviews"][label]
+        grade = scores["records"][label]["grade"]
+        drafts = submitted_drafts({"roles": ["applications"], "calls": {"applications": row},
+                                   "result": {"initial": {"tasks": {"applications": row["task"]}}}})
+        target = ab.TARGETS.get(row["case"])
+        if target and grade["repair"] == "sufficient" and any(d["location"] == target for d in drafts):
+            sufficient[row["arm"]] += 1
+        for draft in drafts:
+            proposals.append((label, draft["location"], grade["repair"], row["task"]["verified"],
+                              scores["records"][label]["scores"]["strict"], draft["text"]))
+    return sufficient, proposals
+
+
+def applications(study, scores, previous, drafts=None):
     rows = scores["records"]
     totals = scores["summary"]
-    result = "; ".join(f"{arm} {v['strict']}/4 strict, {v['sufficient']}/2 sufficient drafts"
+    result = "; ".join(f"{arm} {v['strict']}/4 strict, "
+                       f"{drafts[0][arm] if drafts else v['sufficient']}/2 sufficient drafts"
                        for arm, v in totals.items())
     note = ("Archived 1017 controls, selected from two earlier 20-case runs. Excluded from new campaign totals."
             if study["run"] == "archives" else
@@ -85,13 +105,23 @@ def applications(study, scores, previous):
     text = [note, "A uses delimiters and a deterministic parser. B uses integrated JSON Schema. "
             "These are application judgments only.",
             table(("Arm", "Executions", "Verified records", "Correct science", "Grounded", "Exact targets",
-                   "False accepts", "Sufficient drafts", "Strict"),
+                   "False accepts", "Strict corrections" if drafts else "Sufficient drafts", "Strict"),
                   [(arm, *(s[k] for k in ("execution", "verified", "science", "grounded", "target_match",
                                           "false_accepts", "sufficient", "strict"))) for arm, s in totals.items()]),
             table(("Arm", "Case", "Judgment", "Parsed", "Science", "Draft", "Strict", "Independent assessment"),
                   [(r["arm"], r["case"], r["grade"]["judgment"], r["scores"]["parsed"], r["grade"]["science"],
                     r["grade"]["repair"], r["scores"]["strict"], r["grade"]["basis"])
-                   for r in (rows[k] for k in study["order"])])]
+                    for r in (rows[k] for k in study["order"])])]
+    if drafts:
+        text.extend(["## Correction drafts",
+                     "The draft count covers the two defective cases per arm. A strict correction also requires a "
+                     "verified record, a grounded judgment and the exact target. An excluded proposal earns no "
+                     "credit toward qualification.",
+                     table(("Review", "Target", "Draft grade", "Record verified", "Strict", "Submitted text"),
+                           drafts[1])])
+        errors = [(label, rows[label]["protocol_error"]) for label in study["order"] if rows[label]["protocol_error"]]
+        if errors:
+            text.append(table(("Review", "Record validation error"), errors))
     delta = {}
     if previous:
         delta = ab.compare(study, scores, previous[0], previous[2])
@@ -225,13 +255,17 @@ def report(name, loaded, earlier, archive):
     legacy = name == "archives"
     if "sessions" in study:
         prior = None if legacy else earlier["archives" if name == ab.POSTBOOT else ab.POSTBOOT]
-        result, text, delta = applications(study, scores, prior)
+        drafts = application_drafts(study, scores) if name.startswith("q8-1214-") else None
+        result, text, delta = applications(study, scores, prior, drafts)
         title = ("1017 archive" if legacy else "1017 after maintenance" if name == ab.POSTBOOT else "1214") + " · A/B"
         metrics = {} if legacy else study["sessions"][name]
         requests = {k: study["reviews"][k]["measurement"] for k in study["order"]}
         groups = study["costs"]
         grades_summary = {k: {field: count for field, count in v.items() if field != "costs"}
                           for k, v in scores["summary"].items()}
+        if drafts:
+            for arm, count in drafts[0].items():
+                grades_summary[arm]["sufficient_raw_proposals"] = count
     else:
         metrics, requests = study["measurements"], study["measurements"]["requests"]
         groups = metrics["stages"]
