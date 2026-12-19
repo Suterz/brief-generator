@@ -11,7 +11,7 @@ from scripts.research_q8_audit import audit_call
 from scripts.research_q8_capture import body, capture
 from scripts.research_q8_crossover import CASES, REPO
 from scripts.research_q8_inputs import MANIFEST, RUBRIC, check_packet, cohort, instructions, parsed, primary
-from scripts.research_q8_plain import extraction_job
+from scripts.research_q8_plain import extraction_job, proof_gaps
 from scripts.research_q8_plain_screen import check_inventory, collect_inventory, extraction_record, freeze
 from scripts.research_q8_resolution import citation_copy, resolve
 
@@ -148,11 +148,18 @@ def review(users, jobs, assigned, arm, write_single, transactions, *, prefix="")
             label = base + "extract"
             status, text = transactions.invoke(label, job["input"], job["schema"], extraction=True)
             response = sha(transactions.folder / f"{label}.response.json") if status["scorable"] else None
-            index = extraction_record(status, text.strip(), tasks, check_packet(user), response)
+            packet = check_packet(user)
+            index = extraction_record(status, text.strip(), tasks, packet, response)
             if "candidate" not in index:
                 results[case] = {"disposition": "incomplete", "edits": {}, "targets": {}, "extraction": index}
                 continue
-            tasks = index["candidate"]["tasks"]
+            # Keep a faithful transcription of an incomplete primary answer intact for its own grade.
+            tasks = deepcopy(index["candidate"]["tasks"])
+            for role, task in tasks.items():
+                gaps = proof_gaps(packet, role, answers[case][role])
+                if gaps:
+                    errors = [task["protocol_error"]] if task.get("protocol_error") else []
+                    task.update(verified=False, protocol_error="; ".join([*errors, *gaps]))
 
         def submit(stage, messages, schema):
             if len(messages) != 3 or messages[1] != user:

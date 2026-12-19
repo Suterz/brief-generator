@@ -112,8 +112,9 @@ def transcription(study, scores):
     result = f"{correct}; {faithful}; screen {'passed' if scores['screen_passed'] else 'failed'}"
     text = ["The scientific grades were sealed before extraction. The extractor saw the completed answers "
             "with passage identifiers. Independent fidelity grades compare those answers with the resulting index.",
-            table(("Scientific review", "Science", "Grounded", "Draft", "Independent basis"),
-                  [(label, g["science"], ab.grounded(g), g["repair"], g["basis"])
+            table(("Scientific review", "Science", "Grounded", "Draft", "Missing checks", "Independent basis"),
+                  [(label, g["science"], ab.grounded(g), g["repair"], "; ".join(study["proof_gaps"][label]) or None,
+                    g["basis"])
                    for label, g in study["science"].items()]),
             table(("Extraction", "Executed", "Faithful", "Inventory agrees", "Validated", "Exact targets",
                    "Decision", "Independent basis", "Failure"),

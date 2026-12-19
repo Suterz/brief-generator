@@ -12,7 +12,7 @@ from scripts.research_q8_capture import body
 from scripts.research_q8_comparison import TARGETS, grounded, write
 from scripts.research_q8_inputs import check_packet, check_policy
 from scripts.research_q8_metrics import measure
-from scripts.research_q8_plain import extraction_job
+from scripts.research_q8_plain import extraction_job, proof_gaps
 from scripts.research_q8_plain_screen import (
     CASES, PIN, PLAIN_SHA, REVERSE, RUBRIC, SCOPES, check_inventory, extraction_record, freeze, jobs_for,
     prior_science, sufficient_draft,
@@ -98,6 +98,8 @@ def inspect(archive, run, tokenizer, *, prior=None):
     if any((metrics["requests"][label]["ended"] or 0) > ready["epoch"] for label in calls):
         raise ValueError("science inventory preceded a scientific answer")
     records = {**previous, **seal["records"]}
+    gaps = {label: proof_gaps(check_packet(packets[row["case"]]), row["role"], "".join(row["passages"].values()))
+            for label, row in records.items()}
     orders = [(case, False) for case in CASES] + ([(case, True) for case in REVERSE] if prior else [])
     results = {}
     for case, reverse in orders:
@@ -127,7 +129,7 @@ def inspect(archive, run, tokenizer, *, prior=None):
     return {"run": run, "phase": phase, "prior": prior, "science_sha256": digest(seal),
             "science_grades_sha256": digest(inventory), "extraction_sha256": finished["extraction_sha256"],
             "science": inventory["reviews"], "previous_science": previous_grades,
-            "science_grader": inventory["grader"], "records": records,
+            "science_grader": inventory["grader"], "records": records, "proof_gaps": gaps,
             "order": list(calls), "audits": calls, "measurements": metrics, "extractions": captures}
 
 
@@ -138,6 +140,8 @@ def evaluate(study, grades):
         raise ValueError("independent fidelity grades must cover this exact study")
     outcomes = {}
     inventories = {**study["previous_science"], **study["science"]}
+    if study["proof_gaps"].keys() != inventories.keys():
+        raise ValueError("missing original scientific coverage checks")
     for label, row in extracts.items():
         case = label.rsplit(".", 1)[0].replace(".", "/", 1)
         audit = study["audits"].get(label, {})
@@ -147,9 +151,11 @@ def evaluate(study, grades):
             raise ValueError("no credit for an incomplete extraction")
         expected_roles = ("applications",) if study["phase"] == "applications" else tuple(SCOPES)
         originals = {role: inventories[f"{case}.{role}".replace("/", ".")] for role in expected_roles}
+        gaps = {role: study["proof_gaps"][f"{case}.{role}".replace("/", ".")] for role in expected_roles}
         difference = inventory_difference(originals, row.get("transcript", ()))
         tasks = row.get("tasks", row.get("candidate", {}).get("tasks", {}))
-        verified = set(tasks) == set(expected_roles) and all(task["verified"] for task in tasks.values())
+        verified = (set(tasks) == set(expected_roles) and all(task["verified"] for task in tasks.values())
+                    and not any(gaps.values()))
         expected = "material_correction" if case in TARGETS else "accept"
         decision = row["candidate"]["disposition"] if "candidate" in row else (
             decide(tasks.values()) if tasks else "incomplete")
@@ -160,6 +166,7 @@ def evaluate(study, grades):
             "case": case, "faithful": faithful, "execution": audit.get("execution", False),
             "transcribed": "transcript" in row, "validated": verified, "mapped": mapped, "decision": decision,
             "actions": actions, "basis": grade["basis"], "inventory_difference": difference,
+            "proof_gaps": {role: missing for role, missing in gaps.items() if missing},
             "failure": row.get("skipped") or row.get("transcription_error") or row.get("validation_error"),
         }
     stable = {}

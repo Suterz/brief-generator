@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from briefgen.contracts import digest, save
 from scripts.research_q8_audit import check_sequence
+from scripts.research_q8_plain import proof_gaps
 from scripts.research_q8_plain_audit import (
     CASES, FIDELITY, REVERSE, SCOPES, TARGETS, evaluate, extraction_record, fidelity_grade, inventory_difference,
 )
@@ -53,11 +54,32 @@ def fixture(remaining):
             else:
                 extracts[label]["tasks"] = tasks
     study = {"extractions": extracts, "phase": "remaining" if remaining else "applications",
-             "audits": audits, "science": science, "previous_science": previous, "extraction_sha256": "frozen"}
+             "audits": audits, "science": science, "previous_science": previous, "extraction_sha256": "frozen",
+             "proof_gaps": {label: [] for label in {**science, **previous}}}
     return study, {"reviews": grades, "grader": "reader", "study_sha256": digest(study), "extraction_sha256": "frozen"}
 
 
 class IndependentTranscriptionTests(TestCase):
+    def test_a_faithful_index_of_a_partial_review_is_still_incomplete(self):
+        full = f"See **{RESULT}**: “{TARGET}”\n\nCompare `example/scenario[0]`."
+        self.assertEqual(proof_gaps(packet(), "applications", full), [])
+        self.assertEqual(proof_gaps(packet(), "bindings", "See introduction[0] and conclusion[0]."), [])
+        for final in ("No error.", full.replace(TARGET, "A shortened statement."),
+                      full.replace(RESULT, "example/result[01]"), full.replace("example/scenario[0]", RESULT)):
+            gaps = proof_gaps(packet(), "applications", final)
+            self.assertTrue(gaps)
+            for remaining in (False, True):
+                study, grades = fixture(remaining)
+                study["proof_gaps"]["fresh.dev-03.applications"] = gaps
+                scores = evaluate(study, {**grades, "study_sha256": digest(study)})
+                outcome = scores["extractions"]["fresh.dev-03.extract"]
+                self.assertTrue(outcome["faithful"] and outcome["mapped"])
+                self.assertEqual(outcome["proof_gaps"], {"applications": gaps})
+                self.assertFalse(outcome["validated"] or scores["screen_passed"])
+        del study["proof_gaps"]["fresh.dev-03.applications"]
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            evaluate(study, {**grades, "study_sha256": digest(study)})
+
     def test_exact_transcription_can_fail_on_the_scientific_packet(self):
         finals = {"applications": f"Error at {RESULT}. The sentence differs. {A_EDIT}"}
         row = {"kind": "material", "passages": ["A01"], "location": RESULT, "replacements": [A_EDIT]}

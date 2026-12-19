@@ -110,7 +110,11 @@ class WorkflowTests(TestCase):
 
         t = SimpleNamespace(invoke=invoke, seal=seal, seed=1437, folder=self.folder)
         results = review(users, jobs, roles, "C", False, t)
-        self.assertEqual(results["hidden"]["disposition"], "accept")
+        outcome = results["hidden"]
+        self.assertEqual(outcome["extraction"]["candidate"]["disposition"], "accept")
+        self.assertEqual(outcome["disposition"], "incomplete")
+        self.assertTrue(all("two distinct" in task["protocol_error"] for task in outcome["initial"]["tasks"].values()))
+        self.assertFalse(outcome["edits"])
         self.assertEqual(events, [*jobs, "sealed", "hidden.extract"])
 
     def test_no_generation_reuse_or_extraction_seed_drift(self):

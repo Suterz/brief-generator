@@ -87,8 +87,9 @@ class QualificationTests(TestCase):
         if arm == "A":
             replies = [CHECKS + f'CONTRADICTED|{LOC}|s1|"{READING}"|{self.basis}|{READING}', CLEAR, CLEAR]
         else:
-            replies = [f"{LOC} contradicts s1, “{READING}” Replace with: {READING}",
-                       "No inference changes.", "No citation changes.", json.dumps({"observations": observations})]
+            replies = [f"{LOC} contradicts facts/f1 in s1, “{READING}” Replace with: {READING}",
+                       f"Compare facts/f1 with {LOC}. No inference changes.",
+                       f"Both facts/f1 and {LOC} cite s1. No citation changes.", json.dumps({"observations": observations})]
         replies.extend(["KEEP|candidate-1|" + self.basis,
                         json.dumps({"action": "edit", "justification": self.basis, "replacement": READING})])
         answers = iter(enumerate(replies))

@@ -179,6 +179,22 @@ def claims(packet):
     return values
 
 
+def proof_gaps(packet, role, final):
+    """Check the original review, independent of transcription, formatting or scientific merit."""
+    targets = claims(packet)
+    cited = {loc for loc in targets if mentioned(loc, final)}
+    gaps = [] if len(cited) >= 2 else ["fewer than two distinct claim IDs"]
+    if role == "applications":
+        for loc, sentence in targets.items():
+            if not loc.startswith("example/result["):
+                continue
+            if loc not in cited:
+                gaps.append(f"{loc}: missing claim ID")
+            if sentence not in final:
+                gaps.append(f"{loc}: missing exact result sentence")
+    return gaps
+
+
 def check_observations(observations, packet, roles):
     """Map a transcript to candidate findings; no semantic entailment or completeness inference."""
     targets = claims(packet)

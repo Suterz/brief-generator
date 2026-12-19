@@ -1,5 +1,31 @@
 # 1214 qualification: working record
 
+## C coverage control · original scientific answers
+
+Prediction: a faithful index can hide missing scientific work. Tested the
+four archived A answers as surrogates in the C application audit. Indexed
+each whole answer, keeping positive reader flags fixed. At `e5397b3` the
+complete control and all five incomplete versions passed. The latter
+used a bare clearance, removed the pitch check, shortened a quotation,
+changed a result ID or repeated one location instead of checking two.
+
+Check the original answer against the existing C instructions: two
+distinct claim IDs, plus each example result ID and its entire sentence
+for applications. The reader still checks their association, relevance
+and meaning. Preserve the raw transcript and its independent fidelity
+grade even if the review fails. An incomplete review cannot go to the
+writer. No changes to prompts, schema, generation or the frozen rubric.
+
+After: 0/5 incomplete versions and the complete control passed. All five
+incomplete variants still had faithful indexes and matched the expected
+decisions. All 16 complete historical primary answers in A supplied the
+required references, including both shadow objections in either order.
+All 132 earlier A/B records reproduced, including all five failures. B's
+keyed answers bind their complete results through the submitted schema.
+All 18 plans and the archived scores are unchanged. 243 local tests pass.
+`reports-1214/baselines/c-proof-coverage-control.json` (`e2fbed89…`) records
+the control (3.953 s, zero new calls and $0 spend). No live C score.
+
 ## Complete historical controls · original 1017 decisions
 
 Prediction: application performance alone overstates B's complete coverage.
