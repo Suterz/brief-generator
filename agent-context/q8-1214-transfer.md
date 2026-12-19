@@ -1,5 +1,42 @@
 # 1214 qualification: working record
 
+## Post-maintenance 1017 · acoustics, 19 December 16:07–17:52 UTC
+
+First four matched applications only. The earlier A/B comparison
+predicted more stable discrimination in A. Against the original
+archived controls, A retained 2/2 strict; B moved from 1/2 to 2/2.
+At 16:44 UTC B began the flawed case. It left the unsupported premise
+field empty, kept 880, 1320 and 1760 Hz weak but present, and explained
+why the sound can remain soft and round. A independently supplied the
+same rival. Both repairs condition the audible result on appreciable
+high-frequency energy. Both valid answers locate the supplied amplitude.
+
+All four responses are fresh. The exact request, rendered text and
+independently reconstructed token sequence match each archived control.
+All four final and reasoning hashes changed. All four token counts
+reconciled; the smallest extra reserve was 2,635 tokens. Adding this
+pair to the historical same-prompt sessions gives 5/5 detections with
+3/5 sufficient drafts in A, 2/3 and 1/3 in B. The samples are uneven;
+one B reversal cannot establish a reboot effect or reliability.
+
+| Arm | Strict before → after | Reasoning tokens | Call seconds | New peak RSS / VRAM | Process / host swap |
+|---|---|---:|---:|---|---|
+| A | 2/2 → 2/2 | 12,930 → 11,861 | 3,373.962 → 3,230.209 | 58.270 GiB / 23,728 MiB | 0.096 / 0.141 GiB |
+| B | 1/2 → 2/2 | 9,782 → 11,214 | 2,747.457 → 3,097.812 | 57.881 GiB / 23,728 MiB | 0 / 0.015 GiB |
+
+Both hosts reproduced `reports-1214/baselines/postboot-1017-acoustics.json`
+(`bb5382c7…`), to be included unchanged in the eight-application grades.
+The companion `postboot-1017-acoustic-costs.json` (`bce5ac21…`) covers
+only those four calls. Count them once: 6,328.021 s, 23,075 reasoning
+tokens and $0 API spend. Shadows are pending. No qualification credit.
+
+Both hosts also passed 245 tests and reproduced all 462 earlier token
+counts on `ab6bf50`. Next control: after the first 1214 metadata file
+arrives, exercise the installed server parser with the vocabulary only.
+Prediction: the same template object can switch thinking on, off and
+back while preserving the exact prompt IDs and stripping only the
+expected response framing. Fixed sample replies cannot verify decoding.
+
 ## Completion accounting · 1017 controls
 
 Prediction: a missing reasoning field alone cannot verify that a request
