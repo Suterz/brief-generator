@@ -1,5 +1,119 @@
 # Application controls for the 1214 migration
 
+## Decision after the 1214 comparison · 20 December 2026
+
+**Return to planning.** The delimiter reviewer (A) passed three reviews,
+integrated JSON (B) passed one, and plain science with separate JSON
+extraction (C) passed none. All three failed at least one scientific
+grounding check on the same acoustic example. A parser or editor that
+preserves those judgments will also preserve their errors.
+
+### How much could better recording and writing recover?
+
+This retrospective calculation holds the scientific answers fixed. Give
+each a hypothetical lossless record and a perfect final writer. Still
+require an executed scientific call, a correct decision, accurate premises
+and evidence, a compatible contrast, no unnecessary action and exactly
+the right raw targets in the independent assessment. The last column is
+an upper bound on **these answers**. No review was changed or combined
+with another, and the bound gives no qualification credit.
+
+| 1214 reviewer | Correct decisions / 4 | Grounded / 4 | Verified records / 4 | Sufficient original drafts / 2 | Passed reviews / 4 | Upper bound / 4 |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 3 | 3 | 4 | 1 | 3 | 3 |
+| B | 4 | 2 | 2 | 1 | 1 | 2 |
+| C | 4 | 3 | 0 | 2 | 0 | 3 |
+
+| Original case | Passed review | Meets the scientific and raw target checks | Limiting observation |
+|---|---|---|---|
+| `history/brief-03` | A, B | A, B, C | All three use the explicit amplitude condition. C's index puts headings in claim fields. |
+| `history/brief-07` | None | None | A borrows strength from a result label. B cites one result as a premise for another. C misattributes assumptions and treats an example as necessary. |
+| `fresh/dev-03` | A | A, B, C | B leaves a required premise blank. C's index substitutes claim IDs for evidence IDs. |
+| `fresh/dev-07` | A | A, C | B infers a different angle from a different time. C's index adds an objection to the scenario. |
+
+The same calculation retained 4/4 for each postboot 1017 reviewer and
+4/4 A, 3/4 B for the earlier controls. Across both versions the replay
+checked 28 distinct scientific responses and their original requests
+against the bound grades. See `reports-1214/baselines/application_grounding.py`
+and `1214-application-grounding.json` (file SHA-256 `227203d8…`).
+
+### What actually distinguishes each pair?
+
+The question, objective, assignment, evidence, citation map and every
+part of the brief outside the worked example match within each pair.
+
+* **Acoustics:** only `example/assumptions[1]`, `example/result[1]`
+  and `example/limits[1]` change. The label `harmonic-rich` occurs at
+  offsets `[47:60]` of both result sentences. Only the valid assumptions
+  stipulate appreciable amplitude and slow falloff. The general rule
+  `d1-2-5` relates high-frequency energy to brightness and gives a
+  sawtooth-like spectrum as one buzzy example. It supplies neither the
+  amplitudes in this comparison nor a universal requirement for buzziness.
+* **Shadows:** only `example/result[0]` changes. The valid statement
+  limits the calculation to the same sunlight angle on level ground.
+  The flawed statement extends the calculation to different angles.
+  Ignoring every clause in the result would remove the only distinction.
+  The exact same limit on different angles appears in `s1`, `facts/f1`
+  and `steps/0[2]`. A literal match alone cannot identify the source's role.
+
+### Next experiment to plan · no calls scheduled
+
+The alternative explanations are that the reviewer fails to find a
+useful counterexample or that it finds one and incorrectly excludes it.
+In A's first 1214 flawed acoustic answer, the first check already says
+that negligible components can leave the tone soft and round. It then
+uses the conclusion to exclude that possibility. The earlier `94b2416`,
+`2c35904` and `749316d` scoped runs all found the weak-component example.
+They lost it at three different decisions: source effect, scope and
+admission. Test the disputed relation on its own before designing any
+further sequence of reviewers.
+
+**Prediction:** separating “consistent with the setup” from “within the
+stated claim's scope” will let the reviewer identify the precise source
+of an exclusion. Test one supplied hypothetical at a time against the
+complete original user message. Use the same two hypotheticals for
+both members of each pair, presented separately. These are prepared
+diagnostics. Keep the table, grades, prior judgments, expected locations
+and other case outside the request.
+
+| Hypothetical, preserving all other setup details | Valid case | Flawed case |
+|---|---|---|
+| Keep all four frequencies and use negligible nonzero upper components at matched loudness and duration | Excluded by the amplitude stipulation | Allowed by the setup and within the assertion |
+| Remove the three upper components | Excluded by the frequency list | Excluded by the frequency list |
+| Keep the two observed shadows, level ground and site; use a different sunlight angle for the second photo | Allowed by the setup, outside the conditional | Allowed by the setup and within the assertion |
+| Make the lamp post's shadow four meters long | Excluded by the observed six meters | Excluded by the observed six meters |
+
+Eight independent calls would isolate compatibility. Hold the 1214
+weights, server settings, effort, seed 437, sampler and limits fixed.
+For each hypothetical, ask whether the setup permits it. Only if it
+does, ask whether it lies within the claim's express conditions. Require
+the controlling words and their locations. Allow explicit uncertainty.
+Give no suggested verdict or edit. Independently require 8/8 complete,
+correctly supported classifications, checking the direction of any
+implication the reviewer asserts. A failure ends this proposal.
+
+A pass would establish recognition with supplied examples only. For a
+new application screen, remove every supplied hypothetical and require
+4/4 unassisted reviews on the original packets. Keep the two valid cases
+unchanged. Both defects require compatible counterexamples, accurate
+premise and evidence attribution, and the exact targets. Grade drafts
+and final corrections separately under the existing rubric.
+
+Use A as the recorded comparison for that future unassisted test: it
+preserved four records with one generation per application. It remains
+ineligible. Keep the scientific test separate from any redesign of C.
+For a later extraction experiment, let software copy exact spans from
+the original final and keep action targets, evidence and local judgments
+distinct. Test lost and invented actions against sealed reader inventories
+before considering combined extraction. The present C extension stays
+closed.
+
+This design borrows paired perturbations from [Gardner et al.](https://aclanthology.org/2020.findings-emnlp.117/),
+separate evidence for subclaims from [WiCE](https://aclanthology.org/2023.emnlp-main.470/),
+and independent verification questions from [Dhuliawala et al.](https://aclanthology.org/2024.findings-acl.212/).
+Those studies evaluate other systems and tasks. The evidence about
+this deployment comes from the original reviews and controlled replays.
+
 ## Original 1017 applications · individual assessments
 
 The eight answers are the applications from `q8-single-20-654c29c`

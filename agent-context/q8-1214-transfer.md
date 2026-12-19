@@ -1,5 +1,104 @@
 # 1214 qualification: working record
 
+## Planning checkpoint · 20 December 2026 local
+
+**No eligible reviewer.** Both hosts replayed the original 1017
+applications, postboot reference, installation, 1214 crossover and
+independently graded C screen. `reports-1214/comparison-1214-01.json`
+has an empty ranking (digest `ca6dc1fe…`). All six choices of A/B/C and
+sole-draft policy were refused. The scientific implementation remains
+`c9016ee1…`. No writer policy was selected. The workers ended and both
+locks were released. Keep the dedicated 1017 files and original IQ2 assets.
+
+Tested whether recording and writing alone could recover four reviews.
+Kept each original scientific judgment, its premise and evidence use,
+contrast, scope and submitted targets. Ignored every downstream obstacle
+to copying or writing a sufficient correction. The upper bounds on these
+exact answers are A 3/4, B 2/4, C 3/4, versus actual reviews 3/4, 1/4,
+0/4. The postboot 1017 controls each retained 4/4. On 1214 **zero of
+three** flawed acoustic answers have sound grounds. Both alternative
+designs recovered the objection but still failed attribution. End the
+attempts to solve this by changing the reporting format.
+
+The [paired controls and next experiment](q8-1214-application-controls.md)
+isolate the condition a hypothetical violates. The shadow packets differ
+only at the result. Removing every result clause from consideration would
+erase the valid conditional. In acoustics “harmonic-rich” occurs only in
+the result and is identical across the pair. Retain the complete packets.
+`baselines/application_grounding.py` checked 28 original scientific
+answers and their grades (`1214-application-grounding.json`, digest
+`f6a89cf9…`, 0.056 s local / 0.026 s workstation, zero new inference).
+On disposable copies, changes to the cited source in either paired
+packet or a mismatched response hash were detected. The analysis cannot
+promote a review. Both hosts passed 254 tests. All 18 workload plans
+and 1,113 scheduled primary requests still match. The report CLI refused
+an output directory outside `reports-1214` as designed. Replaying in a
+temporary archive with the required layout reproduced all seven files.
+
+The 18-call C extension, two full passes, 20 → 40 → historical 35 and
+core replay remain unrun on 1214. Both holdouts are sealed. No production
+integration, downstream qualification, model retirement or further GPU
+job. A new design needs its own unassisted diagnostic before any expansion.
+
+## C application results · 19 December 21:47–22:55 UTC
+
+`q8-1214-c-applications-0b171f4` tested the same four user messages.
+All eight worked-result sentences and IDs were present. The scientific
+answers identified both material problems and gave two sufficient edits.
+At 22:04:03 the flawed acoustic call began. Its first attribution error
+is A06: the three assumptions sentences are all assigned to `[0]`.
+A15 cites `[0]` for the instrument limit in `[2]`. A28 turns one example
+in `d1-2-5` into a requirement for a buzzy spectrum. The same review
+correctly keeps all four frequencies while allowing weak upper components.
+Correct decisions 4/4, grounded 3/4. All other applications passed both.
+
+Sealed `b07905cd…` at 22:45:48 UTC, recorded the independent inventory
+`524f26c5…` 97.886 s later, before any extraction. The first extraction
+began at 22:47:26. On the same PID 16183, the four extraction requests
+contained just their own role and final passages plus indexing instructions
+and schema. All four had thinking disabled, temperature 0 and seed 437.
+All four returned valid JSON against the schema. All four failed fidelity
+and record validation. Verified links recovered 72/72 passages, 23/23
+claim IDs and 8/8 evidence IDs, counted per answer.
+
+* On valid acoustics, section headings occupy claim locations. On the
+  flawed version, the replacement in A17 is absent from the action.
+  Local acceptances conflict with the objection under the role contract.
+* On valid shadows the index uses claim IDs in all six source fields.
+  On the flawed version it creates a new objection to the unspecified
+  photograph time and splits one result correction into two records.
+  The original scientific answer asks for exactly one edit.
+
+Offline controls on both hosts, with no inference, regrading or change
+to the parser:
+
+* Indexing only from the sealed reader inventory verified 4/4 records,
+  both exact targets and both proposals. The original 3/4 grounding
+  result persisted. Eight attributed source spans checked.
+  `baselines/1214-c-inventory-replay.json`, digest `641f4253…`,
+  0.065 / 0.030 s.
+* On copies of the actual indexes, omitting background locations gave
+  1/4 verified, omitting source fields gave 1/4, and omitting both gave
+  2/4 (the valid pair). Both defective briefs still failed. Among 27
+  observations, 12 locations were unknown and seven of nine named
+  sources were claims. `baselines/1214-c-extraction-fields.json`,
+  digest `07b9f37a…`, 0.057 / 0.030 s.
+
+| C stage | Calls | Prompt | Generated | Reasoning | Call s | VRAM MiB | RSS GiB | Process / host swap GiB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Science | 4 | 18,081 | 14,354 | 11,695 | 3,471.316 | 23,694 | 57.9284 | 0 / 0.0492 |
+| Extraction | 4 | 5,627 | 1,560 | disabled | 464.378 | 23,742 | 57.9559 | 0.0847 / 0.1434 |
+| Total | 8 | 23,708 | 15,914 | 11,695 | 3,935.695 | 23,742 | 57.9559 | 0.0847 / 0.1434 |
+
+Session 4,069.510 s, minimum available RAM 8.5056 GiB. No cache reuse,
+caps, truncations, completion-count differences or server-log discrepancies.
+All 68 raw files matched. Both hosts reproduced the study `c2577270…`,
+fidelity grades `967ba4b6…`, scores `d3f9e450…` and all seven files of
+`reports-1214/edition-04/` (execution file SHA-256 `8e200c55…`).
+The 16 calls on 1214 used 9,522.760 s and 29,318 reasoning tokens.
+Including the eight postboot calls, 24/24 completed, 19,332.979 s and
+65,635 reasoning tokens, $0 API. Earlier individual reports are unchanged.
+
 ## Comparing the same four reviews · 19 December, before C grading
 
 The smallest aggregate count can overstate the number of usable reviews.
