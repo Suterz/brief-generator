@@ -305,13 +305,15 @@ def material(item, packet, role):
     return finding
 
 
-def parse_role(text, status, packet, role, *, premise_quote=False, targets=None, integrated=False):
+def parse_role(text, status, packet, role, *, premise_quote=False, targets=None, integrated=False,
+               submitted_schema=None):
     row = {"verified": False, "status": status["status"], "findings": []}
     if not status["scorable"]:
         return row
     try:
-        output = decode(text, schema_for(role, premise_quote=premise_quote, targets=targets,
-                                         packet=packet if integrated else None))
+        schema = submitted_schema if submitted_schema is not None else schema_for(
+            role, premise_quote=premise_quote, targets=targets, packet=packet if integrated else None)
+        output = decode(text, schema)
         checks = checks_for(output["checks"], packet)
         summary = nonblank(output["summary"])
         unresolved = output.get("unresolved")
