@@ -1,5 +1,29 @@
 # 1214 qualification: working record
 
+## Complete historical controls · original 1017 decisions
+
+Prediction: application performance alone overstates B's complete coverage.
+Read all 24 other primary answers on the four shared briefs and replayed
+the original aggregation, adjudication, selected replacements and grades.
+Application → complete: A 4/4 → 4/4, B 3/4 → 2/4. Both accepted the
+valid controls. B's two incomplete cases failed before a writer could
+help. On flawed acoustics two roles submitted binding observations for
+already attached sources and the application missed the amplitude gap.
+On flawed shadows the explanation targeted the unrelated conclusion.
+The two other proposals still have sufficient independent draft grades.
+
+These are overlapping subsets of the two original 20-case sessions.
+The single A acoustic edit was used directly. Shadow consolidation used
+the original delimiter selection after two KEEP decisions. The new JSON
+writer policy remains open. Building requests offline for every verified
+material target reached both A targets (4,081 and 8,748 spare tokens)
+and neither failed B case. No model call, API spend, new gate credit or
+change to the original results. Both hosts reproduced all 34 responses,
+measurements and outcomes (`reports-1214/baselines/1017-complete-four.json`,
+`d52952b3…`, 1.625 s local replay). See the [control table](q8-1214-application-controls.md).
+The workstation also reproduced the 20 earlier same-prompt application
+scores and all 18 workload commitments. Both hosts passed 242 tests.
+
 ## Same-prompt 1017 applications · historical supplement
 
 Prediction: matching request dictionaries alone will mix the schema-order
