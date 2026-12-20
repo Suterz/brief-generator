@@ -1,5 +1,62 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 20 December · effort diagnostic completed, 20:01–20:32 UTC
+
+`q8-1214-effort-c8888ca`: **2/3**, against 1/3 on the same three roles
+in the reversal. Reject the effort increase. The shadow overcorrection
+persisted. The valid comparison was accepted again. The acoustic
+application recovered without a writer. There was no new regression.
+
+At 20:10:00–20:32:01 the acoustic review (`1ead3041…`) recognized the
+open amplitudes, kept the three upper components nonzero and described
+a slight audible difference. Its proposal at `example/result[1]`
+conditions brightness on relative energy and makes buzziness possible
+with strong upper harmonics and slow falloff. The unchanged next sentence
+repeats the pitch distinction. That is optional cleanup. This review
+used 5,142 reasoning tokens, up from 2,232, and accounted for 698.841 s
+of the 711.337 s increase in model time.
+
+| Diagnostic | Passed | Prompt | Generated | Reasoning | Model s |
+|---|---:|---:|---:|---:|---:|
+| Reversal subset, effort 50 | 1/3 | 11,637 | 4,079 | 3,254 | 1,090.397 |
+| Effort 75 | 2/3 | 11,637 | 7,307 | 6,240 | 1,801.734 |
+
+All three requests changed exactly one prompt token. Three natural
+stops and faithful records. Zero retries, server discrepancies or
+completion-count differences. Startup 25.860 s, session 1,836.276 s.
+Peak RSS 57.6983 GiB, device 23,738 MiB, process / host swap 0 / 0.0716
+GiB. Both machines reproduced the 35 raw files (`48c81939…`), study
+`6d358dc9…`, grades `590a43bf…`, scores `f151e8f3…` and 11 edition 08
+files (`execution.json` SHA-256 `0323e79d…`). Campaign: 65 calls,
+126,128 reasoning tokens, 37,259.875 model seconds, $0 API.
+
+### Sampler check before the second intervention
+
+At `a2fd969` both hosts passed 268 tests, matched all 375 original
+prompt vectors and reproduced the temperature plan `80a682e5…`.
+The workstation replay took 5.050 s, peak RSS 132,116 KiB. The same
+protocol failed closed on a disposable archive missing the effort study.
+
+Tandem's chat response does not echo the effective sampler settings.
+Checked the six request bodies with the pinned server libraries,
+vocabulary only and zero tensors. The first helper loaded the C++
+`top_p` default 0.95 (`common/common.h:236`), inconsistent with the live
+server. Both members of the first pair showed that value. The installed
+metadata explicitly sets `general.sampling.top_p` to 1.0. Server
+initialization reads it at `common/common.cpp:1197,1415`. Loading that
+same value before `server_schema::eval_llama_cmpl_schema` reproduced
+the observed defaults. Each pair produced the same tokens, grammar,
+seed 1437, caps, cache and other checked sampler fields. Only task
+temperature differed (1.0 → 0.7). No live configuration was changed.
+Preserve `baselines/native-parser/{sampling-01,sampling-diagnosis-01,sampling-02}/`,
+including both helper versions. Diagnostic 1.728 s; verified test
+1.818 s, peak child RSS 333,248 KiB, result file SHA-256 `7b6167b1…`.
+
+`q8-1214-temperature-a2fd969` began at 20:34:04 on a fresh server.
+The first preflight matched the reversal byte for byte. The request
+changed only temperature. The prior result cannot supply any credit.
+Keep the 3/3 criterion and the stopping rule below.
+
 ## 20 December · first effort result and prediction for temperature
 
 The first effort-75 answer (`95917060…`, 20:01:59–20:07:56 UTC)
