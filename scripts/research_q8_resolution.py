@@ -6,6 +6,7 @@ from briefgen.contracts import canonical
 from briefgen.evidence_refs import resolve_quote
 from scripts.research_holistic import messages_for, whole_packet
 from scripts.research_passage_objections import apply_decisions, candidates_for, classify, objection_messages
+from scripts.research_q8_direct import ARM as DIRECT
 from scripts.research_q8_final_contracts import locator_only
 from scripts.research_q8_gate_diagnostics import MERGE
 from scripts.research_q8_inputs import check_packet
@@ -111,14 +112,19 @@ def repair_messages(user, loc, group):
     return [{"role": "system", "content": instruction}, user, {"role": "user", "content": content}]
 
 
-def resolve(user, tasks, arm, submit, *, write_single):
+def resolve(user, tasks, arm, submit, *, write_single, screen=False):
     """Compute a candidate. A direct sole draft and a writer's answer both require independent grading."""
     packet = check_packet(user)
     worked = any(packet["complete_brief"][k] is not None for k in ("example", "transfer"))
-    if set(tasks) != {role for role in SCOPES if worked or role != "applications"} or arm not in {"A", "B", "C"}:
+    expected = {role for role in SCOPES if worked or role != "applications"}
+    if screen:
+        if arm != DIRECT or not worked:
+            raise ValueError("unexpected application screen")
+        expected = {"applications"}
+    if set(tasks) != expected or arm not in {"A", "B", "C", DIRECT}:
         raise ValueError("missing or extra role or unknown review arm")
     primary = joined(tasks)
-    checked, objections = adjudicate(user, primary, arm, submit)
+    checked, objections = (primary, {}) if arm == DIRECT else adjudicate(user, primary, arm, submit)
     result = {"initial": primary, "objections": objections, "checked": checked, "edits": {}, "targets": {},
               "disposition": checked["disposition"]}
     try:

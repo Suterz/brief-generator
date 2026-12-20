@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 
 from briefgen.contracts import canonical, digest
+from scripts import research_q8_direct as direct
 from scripts.research_q8_comparison import SCIENCE, grounded
 from scripts.research_q8_inputs import COUNTS, check_packet
 from scripts.research_q8_plain import claims
@@ -220,7 +221,7 @@ def evidence_disagreement(packet, result):
             "continuation": "bill initially.", "detected": bool(bindings.get("verified") and found)}
 
 
-def score_record(user, ref, record, grade):
+def score_record(user, ref, record, grade, *, direct_review=False):
     """Grade the raw primary answers, resolution, execution, extraction and repairs on separate axes."""
     roles, calls, result = record["roles"], record["calls"], record["result"]
     if (record["user_sha256"] != digest(user) or grade["record_sha256"] != digest(record)
@@ -272,6 +273,14 @@ def score_record(user, ref, record, grade):
            "science": science, "grounded": supported, "adjudication": objections, "targets": targets,
            "citation_copy": copy, "edits": edit_grades, "unused_drafts": unused, "repair_ok": repairs, "strict": strict,
            "basis": grade["basis"], "required": required(ref)}
+    if direct_review:
+        auxiliary = grade.get("auxiliary_errors")
+        if (any(type(grade.get(k)) is not bool for k in ("educational", "faithful"))
+                or not isinstance(auxiliary, list) or not all(isinstance(s, str) and s.strip() for s in auxiliary)):
+            raise ValueError("grade teaching, recording fidelity and auxiliary errors separately")
+        faithful = grade["faithful"] and direct.faithful(record)
+        row.update(educational=grade["educational"], faithful=faithful, auxiliary_errors=auxiliary,
+                   unnecessary=grade["unnecessary"], strict=strict and grade["educational"] and faithful)
     if ref.get("topic") == "15":
         row["disagreement"] = evidence_disagreement(check_packet(user), result)
     return row
@@ -286,6 +295,14 @@ def evaluate(study, users, key, grades):
             or digest(key) != config["key_sha256"] or users.keys() != key.keys()):
         raise ValueError("independent grades require the exact study, briefs and frozen key")
     n_accept, n_material, n_citation, primary = COUNTS[config["suite"]]
+    direct_review = config.get("arm") == direct.ARM
+    if direct_review:
+        if config["stage"] == "applications":
+            if config["suite"] != "four" or any(records[k]["roles"] != ["applications"] for k in users):
+                raise ValueError("wrong application screen")
+            primary = 4
+        if any(record["roles"] != config["roles"][record["case"]] for record in records.values()):
+            raise ValueError("responsibility changed")
     if (len(users) != n_accept + n_material + n_citation or list(users) != config["case_order"]
             or sum(len(records[k]["roles"]) for k in users) != primary):
         raise ValueError("partial suite or changed order")
@@ -294,7 +311,7 @@ def evaluate(study, users, key, grades):
     for case, user in users.items():
         record = records[case]
         ref = key[case]
-        outcome = score_record(user, ref, record, grades["reviews"][case])
+        outcome = score_record(user, ref, record, grades["reviews"][case], direct_review=direct_review)
         used.add(case)
         label = "citation-" + case
         needed = config["citation_rereview"] and ref["expected"] == "citation_repair"
@@ -302,7 +319,7 @@ def evaluate(study, users, key, grades):
             if not config["citation_rereview"]:
                 raise ValueError("unexpected citation rereview")
             revised = score_record(record["result"]["citation_copy"], {"expected": "accept"},
-                                   records[label], grades["reviews"][label])
+                                    records[label], grades["reviews"][label], direct_review=direct_review)
             used.add(label)
             outcome["rereview"] = revised
             outcome["strict"] &= needed and revised["strict"] and "bundle" in record["result"]
@@ -314,6 +331,9 @@ def evaluate(study, users, key, grades):
     rows = list(outcomes.values())
     summary = {field: sum(r[field] for r in rows) for field in (
         "matched", "execution", "contract", "verified", "complete", "science", "grounded", "targets", "strict")}
+    if direct_review:
+        summary.update({field: sum(r[field] for r in rows) for field in ("educational", "faithful", "unnecessary")})
+        summary["auxiliary_errors"] = sum(len(r["auxiliary_errors"]) for r in rows)
     summary.update(cases=len(rows), decisions=dict(Counter(r["actual"] for r in rows)),
                    false_accepts=sum(r["expected"] != "accept" and r["actual"] == "accept" for r in rows),
                    valid_accepted=sum(r["expected"] == "accept" and r["strict"] for r in rows),

@@ -5,6 +5,7 @@ import time
 
 from briefgen.contracts import check_brief, digest, read, save, verify_snapshots
 from briefgen.runtime import sha
+from scripts import research_q8_direct as direct
 from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_holistic import messages_for, whole_packet
 from scripts.research_q8_audit import audit_call
@@ -24,6 +25,7 @@ STAGES = {
     "historical": ("historical", 437, False),
     "core": ("core", 1437, True),
 }
+DIRECT_STAGES = {"applications": ("four", 437, False), **STAGES}
 
 
 def implementation():
@@ -33,16 +35,20 @@ def implementation():
 
 
 def plan(archive, stage, arm, *, originals=None):
-    suite, seed, reverse = STAGES[stage]
+    suite, seed, reverse = (DIRECT_STAGES if arm == direct.ARM else STAGES)[stage]
     users, key = cohort(archive, suite, originals=originals)
-    jobs, assigned = primary(suite, arm, users)
+    if arm == direct.ARM:
+        jobs, assigned = direct.workload(suite, users, stage == "applications")
+    else:
+        jobs, assigned = primary(suite, arm, users)
     if suite == "four" and tuple(users) != CASES:
         raise ValueError("four-case reference order changed")
     order = list(reversed(users)) if reverse else list(users)
     users = {case: users[case] for case in order}
     study = {"model": MODEL, "arm": arm, "stage": stage, "suite": suite, "seed": seed, "case_order": order,
              "jobs_sha256": digest(jobs), "messages_sha256": digest(users), "key_sha256": digest(key),
-             "roles": assigned, "rubric": sha(RUBRIC), "implementation": implementation(),
+             "roles": assigned, "rubric": sha(direct.RUBRIC if arm == direct.ARM else RUBRIC),
+             "implementation": implementation(),
              "retries": 0, "citation_rereview": stage in {"historical", "core"}}
     return study, users, key, jobs
 
@@ -116,7 +122,7 @@ class Transactions:
         return isolated_bundle(source, original, amended, ref["bundle_sha256"])
 
 
-def review(users, jobs, assigned, arm, write_single, transactions, *, prefix=""):
+def review(users, jobs, assigned, arm, write_single, transactions, *, prefix="", screen=False):
     """No grading key, prior answers or case IDs in the messages. No retries on incomplete executions."""
     answers, science = {}, {}
     for case, user in users.items():
@@ -130,6 +136,8 @@ def review(users, jobs, assigned, arm, write_single, transactions, *, prefix="")
             if arm == "C":
                 science[label] = {**job, "role": role, "case": case, "seed": transactions.seed}
                 answers[case][role] = final
+            elif arm == direct.ARM:
+                answers[case][role] = direct.parse(job, role, status, final)
             else:
                 answers[case][role] = parsed(arm, role, job, status, final.strip())
     if science:
@@ -167,7 +175,7 @@ def review(users, jobs, assigned, arm, write_single, transactions, *, prefix="")
             status, text = transactions.invoke(base + stage, messages, schema)
             return status, text.strip()
 
-        result = resolve(user, tasks, arm, submit, write_single=write_single)
+        result = resolve(user, tasks, arm, submit, write_single=write_single, screen=screen)
         if index is not None:
             result["extraction"] = index
         results[case] = result
@@ -177,7 +185,8 @@ def review(users, jobs, assigned, arm, write_single, transactions, *, prefix="")
 def workflow(study, users, key, jobs, transactions, *, originals=None):
     """The independent key is used only to authenticate a historical bundle after the model's decision."""
     arm, single = study["arm"], study["write_single"]
-    results = review(users, jobs, study["roles"], arm, single, transactions)
+    results = review(users, jobs, study["roles"], arm, single, transactions,
+                     screen=study.get("stage") == "applications")
     revised = {}
     for case, result in results.items():
         if result["disposition"] != "citation_repair":
@@ -192,7 +201,7 @@ def workflow(study, users, key, jobs, transactions, *, originals=None):
             result["bundle"] = transactions.bundle(originals, case, key[case], users[case], copy)
             revised[case] = copy
     if revised:
-        fresh, roles = instructions(arm, revised)
+        fresh, roles = direct.jobs_for(revised) if arm == direct.ARM else instructions(arm, revised)
         rerun = review(revised, fresh, roles, arm, single, transactions, prefix="citation-")
         for case, row in rerun.items():
             results[case]["rereview"] = row

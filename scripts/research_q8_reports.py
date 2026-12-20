@@ -8,18 +8,19 @@ import re
 from briefgen.contracts import canonical, digest, read
 from briefgen.runtime import sha
 from scripts import research_q8_comparison as ab, research_q8_plain_audit as plain
+from scripts.research_q8_direct import ARM as DIRECT
 from scripts.research_q8_inputs import check_packet, cohort
 from scripts.research_q8_installation import installation
 from scripts.research_q8_metrics import summarize
 from scripts.research_q8_plain import mentioned
-from scripts.research_q8_protocol import STAGES
+from scripts.research_q8_protocol import DIRECT_STAGES, STAGES
 from scripts.research_q8_qualification import score
 from scripts.research_q8_scoring import submitted_drafts
 from scripts.research_q8_selection import metadata
 from scripts.research_q8_telemetry import server_tasks, startup
 
 
-STAGE_NAME = {"first": "Four complete reviews", "repeat": "Four in reverse order",
+STAGE_NAME = {"applications": "Four application reviews", "first": "Four complete reviews", "repeat": "Four in reverse order",
               "twenty": "Matched 20", "development": "Original 40", "historical": "Historical 35",
               "core": "Independent historical core"}
 
@@ -62,7 +63,7 @@ def load(folder, name):
     grades = read(path / f"{key}.json")
     if "config" in study:
         cfg = study["config"]
-        suite, seed, reverse = STAGES[cfg["stage"]]
+        suite, seed, reverse = (DIRECT_STAGES if cfg.get("arm") == DIRECT else STAGES)[cfg["stage"]]
         users, refs = cohort(folder.parent, suite)
         if reverse:
             users = dict(reversed(users.items()))
@@ -282,17 +283,28 @@ def complete(study, grades, scores, earlier):
     result = f"{summary['strict']}/{summary['cases']} strict; {'passed' if scores['clean'] else 'blocked'}"
     rows = scores["outcomes"]
     policy = "all verified material targets" if cfg["write_single"] else "targets with multiple drafts or no draft"
+    middle, fields = ("Grounded", "Adjudication"), ("grounded", "adjudication")
+    if cfg["arm"] == DIRECT:
+        policy = "all verified material targets" if cfg["write_single"] else "targets with distinct competing drafts"
+        middle = ("Operative support", "Educational", "Faithful", "Unnecessary")
+        fields = ("grounded", "educational", "faithful", "unnecessary")
     text = [f"Reviewer {cfg['arm']}, seed {cfg['seed']}. JSON writer for {policy}. "
             "Every primary role, proposal, decision and final edit is graded on its own evidence.",
             f"Correct science on {summary['science']} briefs. {summary['matched']} matching dispositions, "
             f"{summary['targets']} exact target sets, {summary['false_accepts']} false acceptances. "
             f"Strict results: {summary['valid_accepted']} valid, {summary['sufficient_material']} material, "
             f"{summary['sufficient_citation']} citation-only. Complete accounting: {cell(scores['accounting'])}.",
-            table(("Case", "Expected", "Actual", "Complete", "Science", "Grounded", "Adjudication",
+            table(("Case", "Expected", "Actual", "Complete", "Science", *middle,
                    "Targets", "Action sufficient", "Strict", "Basis"),
-                  [(case, *(r[k] for k in ("expected", "actual", "complete", "science", "grounded", "adjudication",
+                  [(case, *(r[k] for k in ("expected", "actual", "complete", "science", *fields,
                                            "targets", "repair_ok", "strict", "basis")))
                    for case, r in ((c, rows[c]) for c in cfg["case_order"])])]
+    if cfg["arm"] == DIRECT:
+        text.append("The direct protocol grades the evidence needed for the decision and teaching text. "
+                    "Incidental inaccuracies are recorded separately. Earlier A/B/C scores use the original rubric.")
+        notes = [(case, error) for case, g in grades["reviews"].items() for error in g["auxiliary_errors"]]
+        if notes:
+            text.append(table(("Case", "Auxiliary error and independent justification"), notes))
     edits, retained, unused, rereviews, fidelity, failures = [], [], [], [], [], []
     for case, row in rows.items():
         if "disagreement" in row:

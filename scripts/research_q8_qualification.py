@@ -6,15 +6,17 @@ import time
 
 from briefgen.contracts import canonical, digest, read, save
 from briefgen.runtime import process_identity, sha
+from scripts import research_q8_direct as direct
 from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_q8_audit import check_sequence, read_session, upstream
 from scripts.research_q8_comparison import write
 from scripts.research_q8_crossover import session
 from scripts.research_q8_installation import check_mapping
 from scripts.research_q8_metrics import measure, optional, summarize
-from scripts.research_q8_protocol import STAGES, Transactions, plan, workflow
+from scripts.research_q8_protocol import DIRECT_STAGES, STAGES, Transactions, implementation, plan, workflow
 from scripts.research_q8_scoring import evaluate, unused_drafts
-from scripts.research_q8_selection import fresh, metadata, session_identity, station_tokenizer, verify_selection
+from scripts.research_q8_selection import comparison, fresh, metadata, session_identity, station_tokenizer, verify_selection
+from scripts.research_q8_telemetry import server_tasks
 
 
 def checked_name(run):
@@ -23,8 +25,17 @@ def checked_name(run):
     return run
 
 
+def direct_candidate(baseline):
+    """New prospective qualification. No A/B/C eligibility or correction credit carries over."""
+    if digest(baseline) != "ca6dc1fe44f374bd7a92eaa6b3a90513e41acead574971488ec80f8e98f3e812":
+        raise ValueError("expected the original comparison through dd87c41")
+    return {"arm": direct.ARM, "comparison": baseline, "implementation": implementation(),
+            "rubric": sha(direct.RUBRIC), "write_single": False}
+
+
 def workload(archive, selection, stage, earlier, *, originals=None):
-    if [item["stage"] for item in earlier] != list(STAGES)[:list(STAGES).index(stage)]:
+    stages = list(DIRECT_STAGES if selection.get("arm") == direct.ARM else STAGES)
+    if stage not in stages or [item["stage"] for item in earlier] != stages[:stages.index(stage)]:
         raise ValueError("incomplete or out-of-order qualification history")
     config, users, key, jobs = plan(archive, stage, selection["arm"], originals=originals)
     if config["implementation"] != selection["implementation"]:
@@ -108,13 +119,13 @@ def records(folder, users, config, results, transactions, metrics):
 def repeat_comparison(config, rows, selection, studies):
     """Find repeated inputs by packet identity, including the relabeled historical cases."""
     stage = config["stage"]
-    if stage == "first":
+    if stage == "first" and config["arm"] != direct.ARM:
         run = selection["comparison"]["runs"]["applications" if config["arm"] == "C" else "ab"]
         earlier = {case: {"applications": audit} for case, audit in
                    selection["comparison"]["applications"][config["arm"]].items()}
         sources = {case: case for case in earlier}
-    elif stage in {"repeat", "twenty", "historical", "core"}:
-        prior = studies[{"historical": "twenty", "core": "historical"}.get(stage, "first")]
+    elif stage in {"first", "repeat", "twenty", "historical", "core"}:
+        prior = studies[{"first": "applications", "historical": "twenty", "core": "historical"}.get(stage, "first")]
         run, previous = prior["run"], prior["records"]
         originals = {row["user_sha256"]: case for case, row in previous.items() if not case.startswith("citation-")}
         sources = {case: originals[row["user_sha256"]] for case, row in rows.items()
@@ -172,6 +183,9 @@ def inspect(archive, run, selection, batch, tokenizer, studies):
         raise ValueError("replay differs from the captured decisions, inventory or requests")
     metrics = measure(folder)
     check_sequence(metrics, transactions.calls)
+    if config["arm"] == direct.ARM:
+        metrics["server_tasks"] = server_tasks(folder / "model.log", metrics["requests"],
+                                                metrics["session_sha256"]["model.log"])
     science_order(transactions.seals, metrics["requests"])
     current = session_identity(folder)
     launch, start, end = (read(worker / f"{f}.json") for f in ("launch", "started", "ended"))
@@ -209,17 +223,26 @@ def score(study, users, key, grades):
                   and all(memory[k] is not None for k in
                           ("peak_vram_mib", "peak_rss_gib", "peak_process_swap_gib", "peak_host_swap_gib"))
                   and totals["timed_calls"] == totals["calls"] == totals["execution_verified"] == totals["attempts"])
+    if study["config"].get("arm") == direct.ARM:
+        accounting = accounting and not metrics["server_tasks"]["issues"]
     result.update(accounting=bool(accounting), clean=result["clean"] and bool(accounting))
     return result
 
 
 def previous_stages(archive, selection, tokenizer, previous):
     """Recheck every earlier run, independent reading and score. A receipt with a pass flag alone is insufficient."""
-    verify_selection(archive, tokenizer, selection)
-    if len(previous) > len(STAGES) or len(set(previous)) != len(previous):
+    if selection.get("arm") == direct.ARM:
+        stages = DIRECT_STAGES
+        baseline = comparison(archive, tokenizer, selection["comparison"]["runs"])
+        if selection != direct_candidate(baseline):
+            raise ValueError("direct reviewer, writer policy or grading protocol changed")
+    else:
+        stages = STAGES
+        verify_selection(archive, tokenizer, selection)
+    if len(previous) > len(stages) or len(set(previous)) != len(previous):
         raise ValueError("unknown or repeated qualification stage")
     earlier, studies = [], {}
-    for stage, name in zip(STAGES, previous):
+    for stage, name in zip(stages, previous):
         batch = workload(archive, selection, stage, list(earlier))
         study = inspect(archive, name, selection, batch, tokenizer, studies)
         folder = archive / "reports-1214" / name
@@ -259,8 +282,10 @@ def main():
     location = cli.add_mutually_exclusive_group(required=True)
     location.add_argument("--root", type=Path, help="execute on the workstation")
     location.add_argument("--archive", type=Path, help="read completed runs without inference")
-    cli.add_argument("--stage", choices=tuple(STAGES))
-    cli.add_argument("--selection", type=Path)
+    cli.add_argument("--stage", choices=tuple(DIRECT_STAGES))
+    candidate = cli.add_mutually_exclusive_group()
+    candidate.add_argument("--selection", type=Path)
+    candidate.add_argument("--direct", action="store_true", help="start or continue the prospective direct protocol")
     cli.add_argument("--previous", nargs="*", default=[], help="all previously passed run names, in order")
     cli.add_argument("--out", type=Path)
     cli.add_argument("--run")
@@ -269,17 +294,18 @@ def main():
     args = cli.parse_args()
     os.umask(0o077)
     if args.root:
-        if not args.stage or not args.selection or not args.out or args.run or args.grade or args.tokenizer:
-            cli.error("execution requires --stage, --selection and a fresh --out")
+        if not args.stage or not (args.selection or args.direct) or not args.out or args.run or args.grade or args.tokenizer:
+            cli.error("execution requires --stage, --selection or --direct, and a fresh --out")
         archive = args.root / "reviewer-v8"
         if (args.out.exists() or args.out.name != "panel" or args.out.parent.parent.resolve() != archive.resolve()
                 or checked_name(args.out.parent.name) in args.previous):
             cli.error("use a fresh qualification worker directory")
-        selection = read(args.selection)
+        selection = (direct_candidate(read(archive / "reports-1214/comparison-1214-01.json"))
+                     if args.direct else read(args.selection))
         prior, _ = previous_stages(archive, selection, station_tokenizer(archive), args.previous)
         batch = workload(archive, selection, args.stage, prior, originals=args.root)
         execute(args.root, args.out, selection, batch)
-    elif not args.run or args.out or args.stage or args.selection or args.previous:
+    elif not args.run or args.out or args.stage or args.selection or args.direct or args.previous:
         cli.error("offline replay requires --archive and --run")
     else:
         tokenizer = upstream(args.tokenizer) if args.tokenizer else station_tokenizer(args.archive)

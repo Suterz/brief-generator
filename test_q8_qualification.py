@@ -71,10 +71,11 @@ class QualificationTests(TestCase):
     def run_case(self, arm):
         users = {"probe": fixture()[0]}
         key = {"probe": {"expected": "material_correction", "subject": "scale"}}
-        jobs, roles = instructions(arm, users)
+        direct = arm == q.direct.ARM
+        jobs, roles = q.direct.jobs_for(users) if direct else instructions(arm, users)
         config = {"stage": "development", "suite": "unit", "arm": arm, "seed": 437, "roles": roles,
                   "case_order": list(users), "messages_sha256": digest(users), "key_sha256": digest(key),
-                  "earlier": [], "write_single": True, "citation_rereview": False}
+                  "earlier": [], "write_single": not direct, "citation_rereview": False}
         batch = config, users, key, jobs
         q.workload.return_value = batch
         cmd = ["scripts.research_q8_qualification", "--stage", config["stage"]]
@@ -84,14 +85,21 @@ class QualificationTests(TestCase):
         (self.worker / "worker.pid").write_text(str(self.pid))
         (self.worker / "run.log").write_text("fixture\n")
         observations = [self.proposal, {"kind": "clear", "passages": ["E01"]}, {"kind": "clear", "passages": ["B01"]}]
-        if arm == "A":
+        if direct:
+            finding = {"location": LOC, "source": "s1", "source_quote": READING, "reason": self.basis,
+                       "replacement": READING}
+            replies = [json.dumps({"basis": self.basis, "unresolved": [], "findings": [finding] if n == 0 else []})
+                       for n in range(3)]
+            self.enterContext(patch.object(q, "server_tasks", return_value={"issues": []}))
+        elif arm == "A":
             replies = [CHECKS + f'CONTRADICTED|{LOC}|s1|"{READING}"|{self.basis}|{READING}', CLEAR, CLEAR]
         else:
             replies = [f"{LOC} contradicts facts/f1 in s1, “{READING}” Replace with: {READING}",
                        f"Compare facts/f1 with {LOC}. No inference changes.",
                        f"Both facts/f1 and {LOC} cite s1. No citation changes.", json.dumps({"observations": observations})]
-        replies.extend(["KEEP|candidate-1|" + self.basis,
-                        json.dumps({"action": "edit", "justification": self.basis, "replacement": READING})])
+        if not direct:
+            replies.extend(["KEEP|candidate-1|" + self.basis,
+                            json.dumps({"action": "edit", "justification": self.basis, "replacement": READING})])
         answers = iter(enumerate(replies))
 
         def submit(fds, *_):
@@ -128,6 +136,8 @@ class QualificationTests(TestCase):
                 patch("scripts.diagnose_reasoning.completion", side_effect=generate) as calls, \
                 patch("scripts.research_q8_plain_screen.select.select", side_effect=submit):
             q.execute(self.root, self.panel, self.selection, batch)
+        if direct:
+            (self.panel / "model.log").write_text("server\n")
         self.assertEqual(calls.call_count, len(replies))
         save(self.worker / "ended.json", {"epoch": time.time(), "code": 0})
         (self.worker / "exit-code").write_text("0\n")
@@ -138,7 +148,7 @@ class QualificationTests(TestCase):
         record = study["records"]["probe"]
         self.assertEqual(record["result"]["edits"][LOC]["replacement"], READING)
         self.assertEqual(record["costs"]["calls"], len(replies))
-        self.assertEqual(record["costs"]["reasoning_tokens"], 255)
+        self.assertEqual(record["costs"]["reasoning_tokens"], 153 if direct else 255)
         grade = {"record_sha256": digest(record), "basis": self.basis, "compatible": True,
                  "premises": True, "evidence": True, "unnecessary": False,
                  "roles": {role: {"science": "correct", "basis": self.basis} for role in roles["probe"]},
@@ -147,11 +157,21 @@ class QualificationTests(TestCase):
         if arm == "C":
             grade["extraction"] = {**dict.fromkeys(FIDELITY, True), "faithful": True, "basis": self.basis,
                                    "response_sha256": record["calls"]["extract"]["response_sha256"]}
+        if direct:
+            grade.update(objections={}, educational=True, faithful=True, auxiliary_errors=[])
         grades = {"grader": "unit", "study_sha256": digest(study), "reviews": {"probe": grade}}
         save(self.report / "grades.json", grades)
         q.audit(self.archive, self.name, tokenizer, grading=True)
         self.assertTrue(read(self.report / "scores.json")["clean"])
         return study, grades, users, key, tokenizer
+
+    def test_direct_live_replay_retains_one_draft_and_requires_server_agreement(self):
+        study, grades, users, key, _ = self.run_case(q.direct.ARM)
+        self.assertEqual(len(study["order"]), 3)
+        self.assertEqual(study["records"]["probe"]["result"]["edits"][LOC]["method"], "sole")
+        study["measurements"]["server_tasks"]["issues"].append("truncated")
+        grades["study_sha256"] = digest(study)
+        self.assertFalse(q.score(study, users, key, grades)["clean"])
 
     def test_live_and_replay_require_exact_records_grades_and_accounting(self):
         study, grades, users, key, tok = self.run_case("A")
