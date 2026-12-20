@@ -63,12 +63,23 @@ def load(folder, name):
     grades = read(path / f"{key}.json")
     if "config" in study:
         cfg = study["config"]
-        suite, seed, reverse = (DIRECT_STAGES if cfg.get("arm") == DIRECT else STAGES)[cfg["stage"]]
+        direct = cfg.get("arm") == DIRECT
+        suite, seed, reverse = (DIRECT_STAGES if direct else STAGES)[cfg["stage"]]
         users, refs = cohort(folder.parent, suite)
         if reverse:
             users = dict(reversed(users.items()))
         if (cfg["suite"], cfg["seed"]) != (suite, seed):
             raise ValueError("unexpected study settings")
+        if direct:
+            # Canonical JSON sorts object keys. Direct reviews group competing proposals in
+            # the recorded role order. Restore that traversal, leaving all arrays untouched.
+            for record in study["records"].values():
+                roles = record["roles"]
+                checked = record["result"]["checked"]
+                tasks = checked["tasks"]
+                if len(roles) != len(tasks) or set(roles) != tasks.keys():
+                    raise ValueError("checked tasks differ from the recorded roles")
+                checked["tasks"] = {role: tasks[role] for role in roles}
         scores = score(study, users, refs, grades)
     elif "phase" in study:
         scores = plain.evaluate(study, grades)

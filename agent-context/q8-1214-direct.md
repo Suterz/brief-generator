@@ -1,5 +1,75 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 20 December · first complete reviews passed, 15:59–18:04 UTC
+
+`q8-1214-direct-first-e70a4a0` scored **4/4** on the first attempt. Both
+valid briefs were accepted. All 16 primary reviews passed science,
+evidence and recording checks. The only edit in each defective brief was
+at the required worked result. All three proposals and both final edits
+were sufficient. No scientific regression, unresolved question, added
+citation, unnecessary action or retry.
+
+* The acoustic proposal conditions brightness on appreciable upper
+  amplitudes, allows weak partials, and describes rolloff. Its last
+  sentence repeats the following sentence. Preserve the draft and flag
+  that repetition as optional wording cleanup.
+* The factual and application reviews independently found the shadow
+  error. The writer received only these findings and the full brief. It
+  retained the same-angle and level-ground conditions, calculation and
+  uncertainty about the second photograph. One auxiliary units error
+  in the binding rationale equates a ratio with a length. The map and
+  explicit exclusion in `s1` settle that decision independently. The
+  error is absent from the writer request and final teaching.
+
+| Calls | Prompt | Generated | Reasoning | Model s |
+|---|---:|---:|---:|---:|
+| 16 primary | 75,528 | 28,517 | 24,958 | 7,286.945 |
+| 1 shadow writer | 2,110 | 454 | 256 | 149.328 |
+| Total | 77,638 | 28,971 | 25,214 | 7,436.273 |
+
+All four application requests matched the earlier screen down to the
+prompt token IDs and seed. All four finals and reasoning digests changed.
+The judgments, targets and sufficiency held. Model time on these calls
+fell from 1,977.697 s to 1,332.763 s. This shows variation in wording
+and cost on 1214. There is still no material variation on these repeats
+to justify changing temperature. The complete archived 1017 B results
+were 2/4 at 17,553.856 s; both the model and review protocol differ.
+
+Startup 29.806 s, session 7,475.852 s. Peak RSS 57.9477 GiB, device
+23,876 MiB, process / host swap 0.1411 / 0.2937 GiB during session
+sampling (startup process swap reached 0.1583 GiB). All 17 calls stopped
+naturally. Server counts, independent token counts and timings agreed.
+API spend $0. Both hosts matched 120 files (`e8645b7d…`), study
+`de443705…`, grades `03d98416…` and scores `83829387…`.
+
+### Publishing the two shadow proposals
+
+The first report attempt stopped before writing an edition. Both hosts
+reproduced it. Raw replay scored 4/4; scoring a JSON-loaded study in
+alphabetical task order produced 3/4 (`b226d208…`). The study digest
+was identical. Only `findings` and `replacement_options` at the shadow
+target were reconstructed in reverse order. Diagnostic:
+`reports-1214/baselines/q8-1214-direct-first-e70a4a0-reader-failure.json`
+(`8f3f7c23…`). The live request to the writer was correct.
+
+The report reader now visits checked tasks in each direct record's
+ordered `roles` list after checking exact membership. All arrays, grades,
+scores and raw evidence are unchanged. A two-proposal test reproduced
+the error before the fix. Reversing either recorded array or adding a
+task still fails. All 262 tests passed locally. The public report command
+reproduced all eight files of edition 05, then matched `83829387…` on the
+original failure. The publisher has no authority to advance a stage.
+
+**Frozen execution:** keep inference and `research_q8_qualification`
+audits in a separate clean `9448321` checkout. Its `scripts/`, `briefgen/`
+and rubric match `e70a4a0`; candidate `dbc9a771…`, implementation
+`0ea3de98…`. Use the corrected checkout only for `research_q8_reports`.
+Both frozen replays cleared the prerequisites for
+`q8-1214-direct-repeat-9448321` (started 18:07 UTC). The new server uses
+the four cases in reverse order and seed 1437; all 16 primary requests
+otherwise match. Prediction: 4/4 with sufficient corrections and no
+added interventions. Require independent reading before matched 20.
+
 ## 20 December · applications passed, 15:24–15:58 UTC
 
 `q8-1214-direct-applications-e70a4a0`, B-direct/1, scored **4/4**.

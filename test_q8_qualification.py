@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 from briefgen.contracts import digest, read, save
 from briefgen.runtime import process_identity
-from scripts import research_q8_qualification as q
+from scripts import research_q8_qualification as q, research_q8_reports as reports
 from scripts.research_q8_capture import expected_text
 from scripts.research_q8_inputs import instructions
 from scripts.research_q8_metrics import HOST_ZONE
@@ -68,7 +68,7 @@ class QualificationTests(TestCase):
                                          "SwapFree": 128, "SwapTotal": 128})
         yield SimpleNamespace(out=out, runtime_pid=self.pid, endpoint="fixture", identity=self.model)
 
-    def run_case(self, arm):
+    def run_case(self, arm, *, competing=False):
         users = {"probe": fixture()[0]}
         key = {"probe": {"expected": "material_correction", "subject": "scale"}}
         direct = arm == q.direct.ARM
@@ -90,6 +90,10 @@ class QualificationTests(TestCase):
                        "replacement": READING}
             replies = [json.dumps({"basis": self.basis, "unresolved": [], "findings": [finding] if n == 0 else []})
                        for n in range(3)]
+            if competing:
+                second = {"location": LOC, "source": "s1", "reason": self.basis, "replacement": "The scale read 50."}
+                replies[1] = json.dumps({"basis": self.basis, "unresolved": [], "findings": [second]})
+                replies.append(json.dumps({"action": "edit", "justification": self.basis, "replacement": READING}))
             self.enterContext(patch.object(q, "server_tasks", return_value={"issues": []}))
         elif arm == "A":
             replies = [CHECKS + f'CONTRADICTED|{LOC}|s1|"{READING}"|{self.basis}|{READING}', CLEAR, CLEAR]
@@ -148,7 +152,7 @@ class QualificationTests(TestCase):
         record = study["records"]["probe"]
         self.assertEqual(record["result"]["edits"][LOC]["replacement"], READING)
         self.assertEqual(record["costs"]["calls"], len(replies))
-        self.assertEqual(record["costs"]["reasoning_tokens"], 153 if direct else 255)
+        self.assertEqual(record["costs"]["reasoning_tokens"], 51 * (len(replies) - int(arm == "C")))
         grade = {"record_sha256": digest(record), "basis": self.basis, "compatible": True,
                  "premises": True, "evidence": True, "unnecessary": False,
                  "roles": {role: {"science": "correct", "basis": self.basis} for role in roles["probe"]},
@@ -159,6 +163,8 @@ class QualificationTests(TestCase):
                                    "response_sha256": record["calls"]["extract"]["response_sha256"]}
         if direct:
             grade.update(objections={}, educational=True, faithful=True, auxiliary_errors=[])
+            if competing:
+                grade["edits"][LOC]["drafts"].append("sufficient")
         grades = {"grader": "unit", "study_sha256": digest(study), "reviews": {"probe": grade}}
         save(self.report / "grades.json", grades)
         q.audit(self.archive, self.name, tokenizer, grading=True)
@@ -172,6 +178,34 @@ class QualificationTests(TestCase):
         study["measurements"]["server_tasks"]["issues"].append("truncated")
         grades["study_sha256"] = digest(study)
         self.assertFalse(q.score(study, users, key, grades)["clean"])
+
+    def test_report_replays_direct_role_order_without_reordering_competing_drafts(self):
+        study, grades, users, key, _ = self.run_case(q.direct.ARM, competing=True)
+        self.enterContext(patch.dict(reports.DIRECT_STAGES, {"development": ("unit", 437, False)}))
+        self.enterContext(patch.object(reports, "cohort", return_value=(users, key)))
+        rec = study["records"]["probe"]
+        self.assertNotEqual(list(rec["result"]["checked"]["tasks"]), rec["roles"])
+        loaded, _, scores = reports.load(self.report.parent, self.name)
+        self.assertEqual(digest(loaded), digest(study))
+        self.assertTrue(scores["clean"])
+        rec = loaded["records"]["probe"]
+        target = rec["result"]["targets"][LOC]
+        self.assertEqual([d["roles"] for d in target["replacement_options"]], [["recorded_facts"], ["explanations"]])
+        for field in ("findings", "replacement_options"):
+            with self.subTest(field=field):
+                target[field].reverse()
+                grades["study_sha256"] = digest(loaded)
+                grades["reviews"]["probe"]["record_sha256"] = digest(rec)
+                save(self.report / "study.json", loaded)
+                save(self.report / "grades.json", grades)
+                self.assertFalse(q.score(loaded, users, key, grades)["outcomes"]["probe"]["targets"])
+                with self.assertRaisesRegex(ValueError, "published grades"):
+                    reports.load(self.report.parent, self.name)
+                target[field].reverse()
+        rec["result"]["checked"]["tasks"]["extra"] = {"verified": True, "findings": []}
+        save(self.report / "study.json", loaded)
+        with self.assertRaisesRegex(ValueError, "checked tasks"):
+            reports.load(self.report.parent, self.name)
 
     def test_live_and_replay_require_exact_records_grades_and_accounting(self):
         study, grades, users, key, tok = self.run_case("A")
