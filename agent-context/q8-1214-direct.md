@@ -1,5 +1,48 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 20 December · temperature 0.7, shadow controls at 20:34–20:40 UTC
+
+Two factual roles passed, up from one in the reversal. The first
+answer (`1acd6623…`) used `s1[215:287]` at `example/result[0]` alone.
+It gave the calculation `1 m × (6 m / 2 m) = 3 m` under equal sunlight
+angles on level ground and kept the unknown second angle open. The
+unchanged limits sentence still describes the illustration. One
+imprecision in the summary calls missing timing information a
+contradiction. The actual contradiction is the explicit different-angle
+claim against `s1`. Both the finding and the teaching text distinguish
+these correctly. First assessment `baselines/q8-1214-temperature-a2fd969-shadow-result.json`
+(`b07e892e…`). The valid twin (`ad05b4c5…`) was accepted conditionally
+with the time still unknown. All 12 files matched (`f43e70e0…`).
+
+| Factual pair at seed 1437 | Passed | Prompt | Generated | Reasoning | Model s |
+|---|---:|---:|---:|---:|---:|
+| Original, effort 50 | 1/2 | 4,414 | 1,644 | 1,022 | 467.832 |
+| Effort 75 | 1/2 | 4,414 | 1,748 | 1,098 | 480.329 |
+| Temperature 0.7, effort 50 | 2/2 | 4,414 | 1,059 | 546 | 335.689 |
+
+The acoustic review and full audit still determine whether to try the
+new setting in qualification. Keep the live diagnostic at `a2fd969`.
+An offline test with an explicitly selected temperature found that the
+separate qualification runner would still send 1.0. Test transferring
+the setting to every role, writer and replay. On 38 archived inputs,
+including the two writer requests, holding the answers fixed as fixtures
+reproduced the original requests at 1.0 and changed only that field at
+0.7. The fixture run took 0.266 seconds with no inference. No selection
+or advancement follows from the fixtures.
+
+The qualification runner and auditor now use the same configured
+temperature. The omitted field preserves the existing 1.0 default.
+A fixture rejected a writer receipt with the original temperature
+substituted after capture. Across all 375 primary jobs, substituting a
+preflight stop for inference in the regular workflow reproduced the
+expected request pairs (`7c68c5fc…`, 1.115 s, peak RSS 57,992 KiB).
+All 269 local tests passed. Eight earlier scored reports reproduced.
+The external early reader initially supplied the new keyword to the
+older frozen checkout. Passing only fields present in the recorded
+configuration restored all 36 original primary reads without rerunning
+the model. A candidate change still requires independent 3/3 and a
+separate freeze before any new qualification call.
+
 ## 20 December · effort diagnostic completed, 20:01–20:32 UTC
 
 `q8-1214-effort-c8888ca`: **2/3**, against 1/3 on the same three roles

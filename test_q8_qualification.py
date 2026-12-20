@@ -69,7 +69,7 @@ class QualificationTests(TestCase):
                                          "SwapFree": 128, "SwapTotal": 128})
         yield SimpleNamespace(out=out, runtime_pid=self.pid, endpoint="fixture", identity=self.model)
 
-    def run_case(self, arm, *, competing=False):
+    def run_case(self, arm, *, competing=False, temperature=None):
         users = {"probe": fixture()[0]}
         key = {"probe": {"expected": "material_correction", "subject": "scale"}}
         direct = arm == q.direct.ARM
@@ -77,6 +77,8 @@ class QualificationTests(TestCase):
         config = {"stage": "development", "suite": "unit", "arm": arm, "seed": 437, "roles": roles,
                   "case_order": list(users), "messages_sha256": digest(users), "key_sha256": digest(key),
                   "earlier": [], "write_single": not direct, "citation_rereview": False}
+        if temperature is not None:
+            config["temperature"] = temperature
         batch = config, users, key, jobs
         q.workload.return_value = batch
         cmd = ["scripts.research_q8_qualification", "--stage", config["stage"]]
@@ -126,7 +128,8 @@ class QualificationTests(TestCase):
 
         def generate(_, data, timeout):
             n, text = next(answers)
-            off = data["temperature"] == 0
+            off = arm == "C" and n == len(jobs)
+            self.assertEqual(data["temperature"], 0 if off else config.get("temperature", 1.0))
             if off:
                 self.assertNotIn("complete_brief", str(data))
                 self.assertTrue((self.panel / "science-accepted.json").exists())
@@ -179,6 +182,26 @@ class QualificationTests(TestCase):
         study["measurements"]["server_tasks"]["issues"].append("truncated")
         grades["study_sha256"] = digest(study)
         self.assertFalse(q.score(study, users, key, grades)["clean"])
+
+    def test_selected_temperature_applies_to_all_direct_roles_and_writer_on_capture_and_replay(self):
+        study, grades, _, _, tok = self.run_case(q.direct.ARM, competing=True, temperature=0.7)
+        self.assertEqual(study["order"][-1], "probe.repair-01")
+        self.assertEqual(len(study["order"]), 4)
+        for label in study["order"]:
+            request = read(self.panel / (label + ".request-wire.json"))
+            self.assertEqual((request["temperature"], request["seed"]), (0.7, 437))
+            self.assertNotIn("reasoning_effort", request)
+            self.assertEqual(read(self.panel / (label + ".preflight.json"))["rendered_reasoning_effort"], 50)
+        scores = read(self.report / "scores.json")
+        with patch.object(reports, "server_tasks", return_value={
+                "launches": 4, "released": 4, "truncated": 0, "timed_eval_seconds": 0, "issues": []}):
+            summary, page, _ = reports.report(self.name, (study, grades, scores), {}, self.archive)
+        self.assertIn("temperature 0.7", summary["title"])
+        self.assertIn("temperature 0.7", page)
+        wire = self.panel / "probe.repair-01.request-wire.json"
+        wire.write_bytes(wire.read_bytes().replace(b'"temperature":0.7', b'"temperature":1.0'))
+        with self.assertRaisesRegex(ValueError, "different wire body"):
+            q.audit(self.archive, self.name, tok, grading=True)
 
     def test_targeted_control_changes_one_token_and_cannot_qualify_a_review(self):
         self.check_targeted("effort")

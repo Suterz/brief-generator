@@ -55,7 +55,7 @@ def execute(root, out, selection, batch):
             raise ValueError("server process is unavailable")
         save(out / "study.json", config)
         save(out / "selection.json", selection)
-        transactions = Transactions(out, config["seed"], call=call)
+        transactions = Transactions(out, config["seed"], temperature=config.get("temperature", 1.0), call=call)
         results = workflow(config, users, key, jobs, transactions, originals=root)
         if process_identity(call.runtime_pid) != identity:
             raise ValueError("server process changed")
@@ -174,7 +174,8 @@ def inspect(archive, run, selection, batch, tokenizer, studies):
     directory = metadata(archive, selection["comparison"]["runs"]["install"])
     mapping = check_mapping(folder, directory)
     finish = read(folder / "finished.json")
-    transactions = Transactions(folder, config["seed"], model=model, tokenizer=tokenizer)
+    transactions = Transactions(folder, config["seed"], temperature=config.get("temperature", 1.0),
+                                model=model, tokenizer=tokenizer)
     replay = workflow(config, users, batch[2], jobs, transactions)
     if (canonical(replay) != canonical(read(folder / "results.json"))
             or finish["results_sha256"] != sha(folder / "results.json") or finish["seals"] != transactions.seals

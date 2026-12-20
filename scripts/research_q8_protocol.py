@@ -66,17 +66,19 @@ def isolated_bundle(source, original, amended, expected_sha256):
 
 class Transactions:
     """Live mode uses one server. Audit mode has no server and reconstructs every request from scratch."""
-    def __init__(self, folder, seed, *, call=None, model=None, tokenizer=None):
+    def __init__(self, folder, seed, *, temperature=1.0, call=None, model=None, tokenizer=None):
         if (call is None) == (model is None):
             raise ValueError("supply exactly one live or archived server")
         self.folder, self.seed, self.call = folder, seed, call
+        self.temperature = temperature
         self.model, self.tokenizer = model, tokenizer
         self.calls, self.seals = {}, {}
 
     def invoke(self, label, messages, schema=None, *, extraction=False):
         if label in self.calls or Path(label).name != label:
             raise ValueError("duplicate request or invalid label")
-        options = {"schema": schema, "seed": 437 if extraction else self.seed, "extraction": extraction}
+        options = {"schema": schema, "seed": 437 if extraction else self.seed, "extraction": extraction,
+                   "temperature": self.temperature}
         if self.call is not None:
             status = capture(self.call, label, messages, **options)
             self.calls[label] = digest(body(messages, **options))

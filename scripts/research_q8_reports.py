@@ -475,6 +475,8 @@ def report(name, loaded, earlier, archive):
                                    for k in ("faithful", "validated", "mapped", "transcribed")})
         else:
             title = "1214 · " + STAGE_NAME[study["config"]["stage"]]
+            if "temperature" in study["config"]:
+                title += f" · temperature {study['config']['temperature']}"
             result, text, delta = complete(study, grades, scores, earlier)
             grades_summary = {**scores["summary"], "accounting": scores["accounting"], "clean": scores["clean"]}
     overall = summarize(list(requests.values()))
