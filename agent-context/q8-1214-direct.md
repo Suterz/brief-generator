@@ -1,5 +1,59 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 20 December · reversed complete reviews, 18:07–20:00 UTC
+
+`q8-1214-direct-repeat-9448321` scored **2/4**, down from 4/4. The
+prediction of stable decisions and sufficient corrections failed. The
+independent replay refused progress to matched 20. Both valid briefs
+were accepted unchanged. Of the 16 primary judgments, 14 were correct;
+all 16 were faithfully recorded. Three of four overall decisions matched,
+but neither flawed brief had a fully satisfactory set of edits.
+
+* At 18:08:10 the facts review of flawed shadows began. It added the
+  unnecessary `example/limits[0]` action described below. Its first
+  proposal was insufficient, the application proposal sufficient. The
+  writer received those two proposals for `example/result[0]` alone and
+  supplied a sound conditional calculation. The separate limits edit
+  survived verbatim. This failure concerns selecting an extra target.
+  No necessary target received an insufficient sole draft.
+* At 19:02:17–19:12:39 the flawed acoustic application (`3aac42ed…`)
+  invoked substantial upper harmonics to clear `example/result[1]`.
+  The setup supplies only the four frequencies. Keep all components,
+  duration and loudness fixed while making the three upper amplitudes
+  arbitrarily weak relative to 440 Hz. The sound can be close to the
+  sinusoid. `d1-2-5` gives the general energy rule, and `d1-3-1` allows
+  a difference. Neither supplies the missing strength. No finding or
+  proposal reached the record because the final falsely accepted the
+  result. The binding review also overstated support in its opening
+  sentence. Every excerpt is already authorized on the example, so
+  its attachment decision stands independently.
+
+| Complete run | Calls | Prompt | Generated | Reasoning | Model s |
+|---|---:|---:|---:|---:|---:|
+| First, seed 437 | 17 | 77,638 | 28,971 | 25,214 | 7,436.273 |
+| Reversed, seed 1437 | 17 | 77,646 | 25,722 | 22,435 | 6,711.191 |
+
+Both primary workloads used the same 75,528 prompt tokens, with
+identical vectors on every pair. All final and reasoning digests changed.
+The two material regressions establish variability under the reversal;
+case order and seed changed together. The extra eight prompt tokens came
+from the writer input. Seventeen natural stops, zero retries, no server
+or token accounting discrepancies, $0 API. Session 6,748.704 s including
+25.819 s startup; peak RSS 58.0108 GiB, device 23,840 MiB, process / host
+swap 0.1076 / 0.2238 GiB. Both hosts matched 120 files (`dac9d896…`),
+study `720cc1c0…`, grades `14d7082b…`, scores `c18ed056…` and all ten
+edition 07 files (`execution.json` SHA-256 `b4036aa8…`). Earlier individual
+reports are unchanged.
+
+The three preselected roles now cover both failures and one valid
+control. They passed 1/3 at effort 50 (11,637 prompt, 4,079 generated,
+3,254 reasoning, 1,090.397 model seconds). Both hosts passed 265 tests,
+matched all 750 offline renders and reproduced the three-call plan
+`15eddcf6…`. `q8-1214-effort-c8888ca` started at 20:01:32 with a fresh
+server. Test the original prediction below and require a supported
+amplitude correction as well as no spurious shadow action. No expansion
+or production use is authorized by a diagnostic.
+
 ## 20 December · reversed shadows and prospective effort test
 
 The reversed run `q8-1214-direct-repeat-9448321` already blocks expansion.
