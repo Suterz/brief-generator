@@ -1,6 +1,187 @@
 # DeepSeek 1214 · direct structured reviews
 
-## 20 December · temperature 0.7, shadow controls at 20:34–20:40 UTC
+## 20 December · next proposed comparison, no inference scheduled
+
+**Planning checkpoint.** B-direct/1 passed 4/4 complete reviews and 2/4
+on reversal. The two interventions passed 2/3 each. No reviewer qualified.
+Keep the original research reference. Stop sampler changes. Both errors
+are in the primary decisions. The shadow reviewer explicitly recognized
+the unknown angle yet required proof of equal angles to illustrate a
+conditional. The acoustic reviewer applied a rule about appreciable
+energy in the upper harmonics without establishing their strength.
+
+**Proposal:** present the scenario alongside the assumptions before the
+result. Test whether this helps the reviewer distinguish what is given
+from what is inferred and localize the correction. On copies, exchanging
+`complete_brief.example.scenario` and `limits` moved exactly two lines.
+The offline prediction held: 18 of 91 distinct messages contain examples.
+Across seven stages, 132 primary prompts changed token order while keeping
+each token's count; 243 requests stayed byte-identical. Minimum reserve
+1,168 tokens. Every message reversed to its original bytes, including
+all evidence, scope, arithmetic and attribution. All 16 reversal controls
+reproduced their original request bytes. Changes to assumptions, result,
+quote, mapping or another field order each failed the offline check.
+
+`reports-1214/baselines/example_order.py` and `1214-example-order.json`
+(`36ecbecd…`, file `c07eb3e3…`). Pinned upstream tokenizer. Local
+7.823 s / 110,368 KiB, workstation 2.148 s / 115,452 KiB. Both planning
+checks cost zero GPU calls and $0 API. They are separate from qualification
+and use `e22423e` for offline reading. The active builder still requires
+the exact archived order.
+
+**Rationale and limits.** [Chen et al., ICML 2024](https://proceedings.mlr.press/v235/chen24i.html)
+found that premise order affected performance on deductive and math tasks.
+[Atanasova et al., TACL 2022](https://aclanthology.org/2022.tacl-1.43/)
+found that detecting insufficient evidence depended on which information
+was omitted. Both motivate preserving valid counterparts. Neither tested
+this model or task. The same original order passed at seed 437, and the
+acoustic assumptions already precede the result. Ordinary response
+variation remains a plausible explanation. The earlier 1017 order test
+changed the **output schema**; the proposed comparison keeps it fixed.
+
+**Proposed test only.** For each arm use a fresh server, 1214 Q8_0,
+effort 50, temperature 1.0, seed 1437, identical settings, templates,
+roles, schema, rubric, caps and complete data. One prompt per role with
+no labels, hints, supplied alternatives, prior answers, writer or retry.
+Bind both the original message and the exact presented bytes. Recheck
+the live template and token sequence before generation.
+
+1. Test the reordered view on `fresh/dev-07.recorded_facts`,
+   `fresh/dev-03.recorded_facts`, `history/brief-07.applications`,
+   `history/brief-03.applications`, in this order. These calls passed
+   4/4 in the first run (1,289.153 s) and 2/4 in the reversal (18,917
+   prompt, 4,672 generated, 3,649 reasoning, 1,304.293 s).
+   The four request hashes, keyed by dotted call label, give digests
+   `c3d23b8c…` for the archive and `3b9cc03c…` for the proposed view.
+2. Predict 4/4: both valid cases unchanged, supported amplitude repair,
+   no spurious shadow action. The factual role may leave the inference
+   to applications without endorsing it. Independently require sound
+   evidence, sufficient drafts, faithful records and full accounting.
+   Stop on any failure. If all pass, use one fresh original-order control
+   with the same four calls. Only consider the change for qualification
+   if that control executes correctly and repeats a prior scientific
+   error. A clean or invalid control leaves the benefit unestablished.
+   Report each paired difference. A single comparison cannot establish
+   causation. No search over further permutations.
+3. Neither arm earns qualification credit. Any selected change needs a
+   separate freeze and fresh applications → first → repeat → 20 → 40 →
+   historical 35 → core 10, with independent grading before each step.
+   Keep the topic 15 disagreement visible. Both holdouts, model removal,
+   integration, three-ticket repairs, 30 saved briefs and narration
+   remain outside this test.
+
+## 20 December · planning evidence from the saved answers
+
+Filtering could remove the extra shadow target. It could never supply the
+missing acoustic correction. This comparison counts exact sets of initial
+locations, including the named source for each citation. It applies each
+filter separately to copies and retains all citation additions. A location
+match gives no correction or qualification credit.
+
+| Verified primary records | All targets | Require two roles per material target | Require applications for worked material targets | Best possible by removing targets |
+|---|---:|---:|---:|---:|
+| 1214 first | 4/4 | 3/4 | 4/4 | 4/4 |
+| 1214 reversed | 2/4 | 3/4 | 3/4 | 3/4 |
+| 1017 delimiter | 19/19 | 18/19 | 19/19 | 19/19 |
+| 1017 JSON | 17/17 | 17/17 | 17/17 | 17/17 |
+
+The last column uses the grading inventory to compute a ceiling. In the
+reversal, all four roles returned empty findings on **both** acoustic
+briefs. On the first complete run only applications raised the correct
+objection at `example/result[1]`.
+The 1017 delimiter control shows the same loss under a two-role requirement.
+The extra shadow edit came only from recorded facts. Silently deleting it
+would violate fidelity. Keep factual review of source reports inside worked
+sections, including the corrugation figure in topic 02.
+
+For pendulums as for shadows, only `example/result[0]` differs between
+the two full packets. The same illustration sentence is valid after a
+conditional result. The incomplete 1017 delimiter pendulum case and the
+three incomplete 1017 JSON cases remain excluded here and failed in their
+original scores. The control recomputed 132 archived primary records and
+verified 44 direct and diagnostic calls, including both writers. No
+answers were combined across trials or regraded. `baselines/direct_target_coverage.py`
+and `1214-direct-target-coverage.json` (`d37ab30b…`, file `2debd8b6…`).
+Local 0.436 s / 43,012 KiB, workstation 0.276 s / 43,852 KiB. Six modified
+receipt files, a duplicated raw ID, a substituted packet and a wrong
+citation addition all failed their checks on disposable copies.
+
+**Feasibility prediction.** In the actual rendered examples the order is
+`assumptions, limits, origin, result, scenario, steps`. Test offline whether
+swapping just `scenario` and `limits` places the givens before the outcome
+and the scope note after it with exactly the same token counts and content.
+Expect 132 reordered and 243 byte-identical primary prompts. Restore every
+original message byte for byte. Keep the original reviewer, study pins and
+grading code untouched. This check cannot establish an accuracy gain.
+
+## 20 December · planning checkpoint after the temperature test
+
+**No qualified reviewer.** `q8-1214-temperature-a2fd969`, 20:34:04–20:44:21
+UTC: **2/3** with complete accounting. Reject 0.7. Both interventions
+tested whether one setting would reliably distinguish an open premise
+from the claim it affects. Each recovered a different error. Neither
+resolved the joint problem on the same three roles. The results do not
+identify a common internal cause. Stop changing sampler and effort
+settings. No combining runs, per-case settings, extra writer or retries.
+
+| Seed 1437, same three primary roles | Flawed shadows | Valid shadows | Flawed acoustics | Passed | Generated | Reasoning | Model s |
+|---|---|---|---|---:|---:|---:|---:|
+| Original 50 / 1.0 | Extra limits edit | Accept | False accept | 1/3 | 4,079 | 3,254 | 1,090.397 |
+| Effort 75 / 1.0 | Extra limits edit | Accept | Sufficient repair | 2/3 | 7,307 | 6,240 | 1,801.734 |
+| Effort 50 / 0.7 | Sufficient repair | Accept | False accept | 2/3 | 1,812 | 1,116 | 581.729 |
+
+At **20:40:06.818–20:44:12.858 UTC** the acoustic application
+(`343c86a6…`) moved from a list of frequencies directly to audible
+brightness. The hypothetical fixes duration, loudness and four frequencies.
+It permits three arbitrarily weak nonzero upper components. `d1-2-5`
+relates brightness to high-frequency energy; `d1-3-1` says the quality
+*can* differ. Neither fixes the relative energy. The A4 comparison and
+instrument transfer (`d1-4-1`) stand. The raw final clears the result
+with no objection or draft at `example/result[1]`. The faithful empty
+record leaves the learner with the overclaim. This cost 570 reasoning
+tokens and 246.040 s. The earlier effort run's recovery did not recur
+here. There is no new regression against the actual reversal control.
+
+Each run used 11,637 prompt tokens. The three temperature preflights
+matched the reversal byte for byte. Only request temperature changed.
+Model time fell 508.668 s (46.6%) and reasoning fell 2,138 tokens
+(65.7%). Three natural stops, zero retries, no completion-count or
+server discrepancies. Startup 25.606 s, session 616.577 s. Peak RSS
+56.8382 GiB, VRAM 23,624 MiB, process / host swap 0 / 0.0918 GiB. Both
+hosts matched 35 raw files (`24caad8c…`), study `178c52b2…`, independent
+grades `c68f7c51…`, scores `ec9b6a51…` and all 12 edition 09 files
+(`execution.json` SHA-256 `3b20a899…`). Worker exited 0, server stopped
+and GPU lock released.
+
+Through edition 09, the direct reviewer and diagnostics used 44 calls,
+197,643 prompt, 71,477 generated, 61,609 reasoning tokens, 18,508.625
+model seconds and 18,689.405 session seconds. Totals across the 60 calls
+on 1214 are 28,031.385 model seconds and 90,927 reasoning tokens. With the
+eight postboot 1017 calls the campaign totals 68 verified executions,
+301,907 prompt, 149,686 generated, 127,244 reasoning, 37,841.604 model
+seconds, 38,230.723 session seconds and $0 API. The first session-time
+sum assumed A/B had `measurements`; its original format uses `sessions`.
+Using the common `execution.json` session entries resolved the mismatch.
+The published aggregate reproduced across 68 distinct response files.
+
+The complete first pass remains 4/4 and the reversal 2/4. The frozen
+`9448321` progression check refused matched 20. Neither diagnostic has
+a `clean` flag. All 269 tests passed on both hosts at `e22423e`.
+Its default configuration differs from the archived selection `dbc9a771…`
+only in the implementation hash (`b10dbf54…` versus `0ea3de98…`). Keep
+`9448321` for the original audits. The rubric remains `2504a702…` and the
+defaults remain 50 / 1.0. Both holdouts stay sealed and all weights stay
+installed. The prepared counterexamples remain deferred. C's extraction
+extension stays closed.
+
+**Read-only planning check, prediction:** filtering the submitted
+targets can remove the extra limits action, but cannot recover the
+missed acoustic correction. Requiring two roles at each material
+location would also lose the correct first acoustic finding. Compare
+with the earlier 1017 panels, including the pendulum pair. Preserve the
+grades and every submitted action, and count incomplete cases separately.
+
+### Earlier observation · shadow controls at 20:34–20:40 UTC
 
 Two factual roles passed, up from one in the reversal. The first
 answer (`1acd6623…`) used `s1[215:287]` at `example/result[0]` alone.
@@ -20,8 +201,8 @@ with the time still unknown. All 12 files matched (`f43e70e0…`).
 | Effort 75 | 1/2 | 4,414 | 1,748 | 1,098 | 480.329 |
 | Temperature 0.7, effort 50 | 2/2 | 4,414 | 1,059 | 546 | 335.689 |
 
-The acoustic review and full audit still determine whether to try the
-new setting in qualification. Keep the live diagnostic at `a2fd969`.
+At this point the acoustic review and full audit were outstanding.
+The diagnostic stayed at `a2fd969`.
 An offline test with an explicitly selected temperature found that the
 separate qualification runner would still send 1.0. Test transferring
 the setting to every role, writer and replay. On 38 archived inputs,
