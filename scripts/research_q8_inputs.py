@@ -10,7 +10,7 @@ from scripts.fetch_deepseek_1214 import METADATA
 from scripts.research_capacity import development_cases
 from scripts.research_holistic import frozen_cases, messages_for
 from scripts.research_local_task_transfer import CONTEXT, final_text
-from scripts.research_q8_capture import body, check_render, expected_text
+from scripts.research_q8_capture import body, check_render, expected_text, requested_effort
 from scripts.research_q8_crossover import ARCHIVES, CASES, REPO
 from scripts.research_q8_json_gate import task_plan as integrated
 from scripts.research_q8_json_roles import parse_role, result_targets
@@ -194,6 +194,7 @@ def offline_render(tokenizer, request):
     text = expected_text(request, False)
     ids = tokenizer.encode(text, add_special_tokens=False).ids
     ready = {"prompt": text, "rendered_sha256": digest(text), "token_ids": ids, "rendered_tokens": len(ids),
+             "rendered_reasoning_effort": requested_effort(request, False),
              "effective_context": CONTEXT, "completion_limit": request["max_tokens"],
              "reserved_headroom": CONTEXT - request["max_tokens"] - len(ids)}
     check_render(ready, request, False)

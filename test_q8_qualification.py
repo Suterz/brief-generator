@@ -12,6 +12,7 @@ from unittest.mock import patch
 from briefgen.contracts import digest, read, save
 from briefgen.runtime import process_identity
 from scripts import research_q8_qualification as q, research_q8_reports as reports
+from scripts import research_q8_targeted as targeted
 from scripts.research_q8_capture import expected_text
 from scripts.research_q8_inputs import instructions
 from scripts.research_q8_metrics import HOST_ZONE
@@ -178,6 +179,77 @@ class QualificationTests(TestCase):
         study["measurements"]["server_tasks"]["issues"].append("truncated")
         grades["study_sha256"] = digest(study)
         self.assertFalse(q.score(study, users, key, grades)["clean"])
+
+    def test_targeted_control_changes_one_token_and_cannot_qualify_a_review(self):
+        case, role = "sample/brief", "recorded_facts"
+        label = "sample.brief.recorded_facts"
+        users = {case: fixture()[0]}
+        key = {case: {"expected": "material_correction", "subject": "scale"}}
+        job = q.direct.jobs_for(users)[0][case + "." + role]
+        ids = [0, 128799, 2, 3, 4, 5, 6, 7, 2402, 128803, 12, 128804, 128821]
+        tokenizer = SimpleNamespace(encode=lambda text, **kw: SimpleNamespace(ids=ids))
+        original = targeted.body(job["input"], schema=job["schema"], seed=1437)
+        before = {"prompt": expected_text(original, False), "rendered_reasoning_effort": 50,
+                  "token_ids": ids[:8] + [1328] + ids[9:]}
+        for change in ({"token_ids": ids}, {"prompt": before["prompt"] + " "}, {"rendered_reasoning_effort": 75}):
+            with self.assertRaisesRegex(ValueError, "unmatched"):
+                targeted.matched(job, {**before, **change}, tokenizer)
+        request, expected = targeted.matched(job, before, tokenizer)
+        controls = {label: (job, request, expected)}
+        old = {"session": self.selection["comparison"]["sessions"][0], "raw_ids": ["prior-id"],
+               "records": {case: {"calls": {role: {"response_sha256": "original"}}}}}
+        settings = {"reference": "prior", "reference_scores_sha256": digest({}), "order": [label],
+                    "effort": 75, "temperature": 1.0, "seed": 1437,
+                    "pins": {label: {"request": digest(request), "tokens": digest(ids), "before": "original"}}}
+        for method in ("session", "read_session", "check_mapping"):
+            self.enterContext(patch.object(targeted, method, getattr(q, method)))
+        self.enterContext(patch.object(targeted, "ROLES", {case: role}))
+        self.enterContext(patch.object(targeted, "server_tasks", return_value={"issues": []}))
+        cmd = ["scripts.research_q8_targeted"]
+        save(self.worker / "launch.json", {"revision": "unit", "cmd": cmd, "pid": self.pid, "identity": self.identity})
+        save(self.worker / "started.json", {"cmd": cmd, "epoch": time.time()})
+        (self.worker / "worker.pid").write_text(str(self.pid))
+        (self.worker / "run.log").write_text("fixture\n")
+        finding = {"location": LOC, "source": "s1", "source_quote": READING, "reason": self.basis,
+                   "replacement": READING}
+        text = json.dumps({"basis": self.basis, "unresolved": [], "findings": [finding]})
+        response = {"id": "new", "choices": [{"finish_reason": "stop", "message": {
+            "content": text, "reasoning_content": "PRIVATE TRACE"}}],
+            "usage": {"prompt_tokens": len(ids), "completion_tokens": 81, "completion_tokens_details": {
+                "reasoning_tokens": 31}}}
+        with patch("scripts.research_q8_capture.api", side_effect=[
+                {"prompt": expected_text(request, False)}, {"tokens": ids}]), \
+                patch("scripts.diagnose_reasoning.completion", return_value=response) as submit:
+            targeted.execute(self.root, self.panel, settings, controls, self.root)
+        submit.assert_called_once_with("fixture", {**original, "reasoning_effort": "high"}, 4200)
+        (self.panel / "model.log").write_text("server\n")
+        save(self.worker / "ended.json", {"epoch": time.time(), "code": 0})
+        (self.worker / "exit-code").write_text("0\n")
+        study = targeted.inspect(self.worker, settings, controls, old, self.root, tokenizer)
+        self.assertNotIn("PRIVATE TRACE", json.dumps(study))
+        record = study["records"][case]
+        draft = {"role": role, "location": LOC, "text": READING}
+        grade = {**GROUNDED, "record_sha256": digest(record), "basis": self.basis, "science": "correct",
+                 "faithful": True, "educational": True, "auxiliary_errors": [],
+                 "drafts": [{"draft_sha256": digest(draft), "quality": "sufficient", "basis": self.basis}]}
+        grades = {"grader": "unit", "study_sha256": digest(study), "reviews": {case: grade}}
+        scores = targeted.score(study, grades, users, key)
+        self.assertEqual(scores["passed"], 1)
+        self.assertTrue(scores["accounting"])
+        self.assertNotIn("clean", scores)
+        earlier = {"prior": (old, {"reviews": {case: {"roles": {role: {"science": "incorrect"}}}}}, {})}
+        result, lines, delta = reports.targeted(study, grades, scores, earlier)
+        self.assertIn("diagnostic only", result)
+        self.assertIn(READING, "\n".join(lines))
+        self.assertEqual(delta[label]["science"], ["incorrect", "correct"])
+        self.assertFalse(targeted.score(study, grades, users, {case: {"expected": "accept"}})["passed"])
+        grade["drafts"][0]["quality"] = "insufficient"
+        self.assertFalse(targeted.score(study, grades, users, key)["passed"])
+        grade["drafts"] = []
+        with self.assertRaisesRegex(ValueError, "draft"):
+            targeted.score(study, grades, users, key)
+        with self.assertRaisesRegex(ValueError, "repeats"):
+            targeted.inspect(self.worker, settings, controls, {**old, "raw_ids": ["new"]}, self.root, tokenizer)
 
     def test_report_replays_direct_role_order_without_reordering_competing_drafts(self):
         study, grades, users, key, _ = self.run_case(q.direct.ARM, competing=True)

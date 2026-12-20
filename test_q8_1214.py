@@ -117,6 +117,43 @@ class CaptureTests(TestCase):
                        {"usage": {**row["usage"], "prompt_tokens_details": {"cached_tokens": 3}}}):
             self.assertFalse(native.assess({**row, **change}, ready, False, "ok")["scorable"])
 
+    def test_effort_override_changes_only_the_native_directive(self):
+        options = {"schema": self.schema, "seed": 1437}
+        base = native.body(self.messages, **options)
+        high = native.body(self.messages, **options, effort=75)
+        self.assertEqual(high, {**base, "reasoning_effort": "high"})
+        self.assertEqual(native.expected_text(high, False), native.expected_text(base, False).replace(
+            "Reasoning Effort: 50", "Reasoning Effort: 75", 1))
+        with patch.object(native, "api", side_effect=self.template):
+            call = SimpleNamespace(endpoint="local")
+            ready = native.rendered(call, high, False)
+            native.check_render(ready, high, False)
+            self.assertEqual(ready["rendered_reasoning_effort"], 75)
+            with self.assertRaisesRegex(ValueError, "prompt"):
+                native.check_render(ready, base, False)
+            with self.assertRaisesRegex(ValueError, "prompt"):
+                native.check_render({**ready, "rendered_reasoning_effort": 50}, high, False)
+        for change in ({"effort": 100}, {"effort": 75, "extraction": True}):
+            with self.assertRaisesRegex(ValueError, "effort"):
+                native.body(self.messages, schema=self.schema, **change)
+        for change in ({"reasoning_effort": "none"}, {"chat_template_kwargs": {"reasoning_effort": "low"}}):
+            with self.assertRaisesRegex(ValueError, "controls"):
+                native.expected_text({**high, **change}, False)
+
+    def test_ignored_effort_is_preserved_as_preflight_failure_without_inference(self):
+        def dropped_override(call, path, data):
+            return self.template(call, path, {k: v for k, v in data.items() if k != "reasoning_effort"})
+
+        with TemporaryDirectory() as tmp, patch.object(native, "api", side_effect=dropped_override), \
+                patch.object(native, "transact_request") as submit, patch("builtins.print"):
+            call = SimpleNamespace(endpoint="local", out=Path(tmp))
+            status = native.capture(call, "effort", self.messages, effort=75)
+            self.assertEqual(status["status"], "preflight_failure")
+            self.assertFalse(status["scorable"])
+            self.assertEqual(read(call.out / "effort.request-wire.json")["reasoning_effort"], "high")
+            self.assertEqual(read(call.out / "effort.preflight.json")["rendered_reasoning_effort"], 50)
+            submit.assert_not_called()
+
     def test_preflight_refuses_wrong_token_boundaries_or_changed_premises(self):
         request = native.body(self.messages)
         call = SimpleNamespace(endpoint="local")

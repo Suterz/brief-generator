@@ -1,6 +1,7 @@
 """Research-only execution checks for the pinned text-only 1214 stack."""
 from pathlib import Path
 import json
+import re
 
 from briefgen.contracts import canonical, digest, read, save
 from briefgen.runtime import sha
@@ -13,7 +14,8 @@ from scripts.research_q8_final_contracts import COMPLETION, REASONING
 
 LAUNCHER = "3648df016b52b2971fcb8ff1b74843802b8e3016195d3296ea65687b7844b8ea"
 LIBRARIES = "5d157752202c405a2f10bbd46b3b98b5de03f809d14ab35a47d7f6b9bfddabf4"
-EFFORT = "Reasoning Effort: 50 (range 1-100, the higher the value, the more thorough the reasoning)\n\n"
+PREFIX = "<｜begin▁of▁sentence｜><｜System｜>"
+EFFORT = "Reasoning Effort: {} (range 1-100, the higher the value, the more thorough the reasoning)\n\n"
 FORMAT = "\n\n## Response Format:\n\nYou MUST strictly adhere to the following schema to reply:\n"
 DISABLE = {"reasoning_effort": "none", "chat_template_kwargs": {"enable_thinking": False}}
 EXTRACTION_LIMIT = 8192
@@ -51,7 +53,9 @@ def check_loaded(root, call, live, props):
             "template_sha256": sha(directory / "embedded.jinja")}
 
 
-def body(messages, *, schema=None, extraction=False, seed=437):
+def body(messages, *, schema=None, extraction=False, seed=437, effort=50):
+    if effort not in (50, 75) or (extraction and effort != 50):
+        raise ValueError("unexpected native reasoning effort")
     if extraction and (schema is None or seed != 437):
         raise ValueError("extraction requires its own fixed seed and schema")
     request = {"messages": messages, "cache_prompt": False, "seed": seed,
@@ -60,7 +64,21 @@ def body(messages, *, schema=None, extraction=False, seed=437):
         request["response_format"] = schema_response_format(schema)
     if extraction:
         request.update(DISABLE)
+    elif effort == 75:
+        # Override the pinned server's low default for this request only.
+        request["reasoning_effort"] = "high"
     return request
+
+
+def requested_effort(request, extraction):
+    if extraction and all(request.get(k) == v for k, v in DISABLE.items()):
+        return None
+    if not extraction and "chat_template_kwargs" not in request:
+        if "reasoning_effort" not in request:
+            return 50
+        if request["reasoning_effort"] == "high":
+            return 75
+    raise ValueError("unexpected reasoning controls")
 
 
 def expected_text(request, extraction):
@@ -68,7 +86,8 @@ def expected_text(request, extraction):
     system, *users = request["messages"]
     if system["role"] != "system" or not users or any(row["role"] != "user" for row in users):
         raise ValueError("unsupported research message roles")
-    prompt = "<｜begin▁of▁sentence｜><｜System｜>" + ("" if extraction else EFFORT) + system["content"]
+    effort = requested_effort(request, extraction)
+    prompt = PREFIX + ("" if extraction else EFFORT.format(effort)) + system["content"]
     if "response_format" in request:
         schema = request["response_format"]["json_schema"]["schema"]
         prompt += FORMAT + json.dumps(schema, sort_keys=True, ensure_ascii=False)
@@ -78,16 +97,18 @@ def expected_text(request, extraction):
 
 def rendered(call, request, extraction):
     prompt = api(call.endpoint, "/apply-template", request)["prompt"]
+    marker = re.match(r"Reasoning Effort: (\d+) \(range 1-100", prompt.removeprefix(PREFIX))
     ids = api(call.endpoint, "/tokenize", {"content": prompt, "add_special": True,
                                          "parse_special": True})["tokens"]
     return {"rendered_sha256": digest(prompt), "rendered_tokens": len(ids), "prompt": prompt,
-            "token_ids": ids, "rendered_reasoning_effort": None if extraction else 50,
+            "token_ids": ids, "rendered_reasoning_effort": int(marker[1]) if marker else None,
             "effective_context": CONTEXT, "completion_limit": request["max_tokens"],
             "reserved_headroom": CONTEXT - len(ids) - request["max_tokens"]}
 
 
 def check_render(ready, request, extraction, expected=None):
     if (ready["prompt"] != expected_text(request, extraction)
+            or ready["rendered_reasoning_effort"] != requested_effort(request, extraction)
             or ready["rendered_sha256"] != digest(ready["prompt"])):
         raise ValueError("live render differs from native 1214 prompt")
     ids = ready["token_ids"]
@@ -140,9 +161,9 @@ def assess(record, ready, extraction, final):
                                        None if extraction else REASONING)}
 
 
-def capture(call, label, messages, *, schema=None, seed=437, extraction=False, expected=None):
+def capture(call, label, messages, *, schema=None, seed=437, extraction=False, expected=None, effort=50):
     """A new on-disk record per call; no fallback, answer reuse or server-side prompt cache."""
-    data = body(messages, schema=schema, seed=seed, extraction=extraction)
+    data = body(messages, schema=schema, seed=seed, extraction=extraction, effort=effort)
     out = call.out
     if (out / f"{label}.json").exists():
         raise ValueError(f"attempted to reuse {label}")

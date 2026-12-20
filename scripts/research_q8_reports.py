@@ -17,6 +17,7 @@ from scripts.research_q8_protocol import DIRECT_STAGES, STAGES
 from scripts.research_q8_qualification import score
 from scripts.research_q8_scoring import submitted_drafts
 from scripts.research_q8_selection import metadata
+from scripts.research_q8_targeted import score as score_targeted
 from scripts.research_q8_telemetry import server_tasks, startup
 
 
@@ -61,7 +62,9 @@ def load(folder, name):
         raise ValueError("unexpected run identity")
     key = "extraction-grades" if "phase" in study else "grades"
     grades = read(path / f"{key}.json")
-    if "config" in study:
+    if "diagnostic" in study:
+        scores = score_targeted(study, grades, *cohort(folder.parent, "four"))
+    elif "config" in study:
         cfg = study["config"]
         direct = cfg.get("arm") == DIRECT
         suite, seed, reverse = (DIRECT_STAGES if direct else STAGES)[cfg["stage"]]
@@ -392,6 +395,38 @@ def decoding(study):
     return {k: calls[k]["completion_counts"] for k in study["order"] if "completion_counts" in calls[k]}
 
 
+def targeted(study, grades, scores, earlier):
+    cfg = study["diagnostic"]
+    prior, before, previous = earlier[cfg["reference"]]
+    if digest(previous) != cfg["reference_scores_sha256"]:
+        raise ValueError("targeted diagnostic reference changed")
+    rows, drafts, delta = [], [], {}
+    for label in study["order"]:
+        case, role = label.replace(".", "/", 1).rsplit(".", 1)
+        old = prior["records"][case]["calls"][role]
+        new = study["records"][case]["calls"][role]
+        pins = cfg["pins"][label]
+        if (old["response_sha256"] != pins["before"] or new["request_sha256"] != pins["request"]
+                or (new["execution"] and new["token_ids_sha256"] != pins["tokens"])):
+            raise ValueError("targeted input or original response changed")
+        grade, outcome = grades["reviews"][case], scores["outcomes"][case]
+        science = [before["reviews"][case]["roles"][role]["science"], grade["science"]]
+        delta[label] = {"science": science, "scientific_regression": science[0] == "correct" and science[1] != "correct",
+                        "responses": [old["response_sha256"], new["response_sha256"]]}
+        rows.append((label, " → ".join(science), outcome["record"], outcome["grounded"], outcome["faithful"],
+                     outcome["educational"], outcome["targets"], outcome["passed"], grade["basis"]))
+        drafts.extend((label, d["location"], d["quality"], d["text"], d["basis"]) for d in outcome["drafts"])
+    result = f"{scores['passed']}/{len(rows)} targeted roles passed; diagnostic only"
+    text = [f"Reference `{cfg['reference']}`. Native effort {cfg['effort']}, temperature {cfg['temperature']}, "
+            f"seed {cfg['seed']}. Each call uses the full original packet and role. No writer or qualification credit. "
+            f"Complete accounting: {cell(scores['accounting'])}.",
+            table(("Role", "Science before → after", "Verified", "Supported", "Faithful", "Educational", "Targets",
+                   "Passed", "Independent assessment"), rows)]
+    if drafts:
+        text.extend(["## Submitted proposals", table(("Role", "Target", "Grade", "Text", "Basis"), drafts)])
+    return result, text, delta
+
+
 def report(name, loaded, earlier, archive):
     study, grades, scores = loaded
     legacy = name == "archives"
@@ -411,7 +446,11 @@ def report(name, loaded, earlier, archive):
     else:
         metrics, requests = study["measurements"], study["measurements"]["requests"]
         groups = metrics["stages"]
-        if "phase" in study:
+        if "diagnostic" in study:
+            title = "1214 · Targeted primary reviews"
+            result, text, delta = targeted(study, grades, scores, earlier)
+            grades_summary = {k: scores[k] for k in ("passed", "accounting")}
+        elif "phase" in study:
             title = "1214 · C · " + study["phase"]
             result, text, delta = transcription(study, scores)
             links, sections = extraction_references(archive, study)

@@ -1,5 +1,69 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 20 December · reversed shadows and prospective effort test
+
+The reversed run `q8-1214-direct-repeat-9448321` already blocks expansion.
+At 18:08:10–18:14:09 UTC `fresh.dev-07.recorded_facts` correctly located
+the overreach at `example/result[0]` but also demanded an edit at
+`example/limits[0]`. The submitted source witness `s1[215:287]` prohibits
+using the ratio across different angles. It gives no grounds to require
+proof of equal angles before illustrating the **conditional** calculation.
+The first proposed edit also made physical height depend on how the
+photographs were made. Both proposals survived recording exactly.
+
+The application reviewer independently supplied a sufficient correction.
+Substituting it at the result alone leaves “This case illustrates the
+stated comparison” accurate. The accepted twin differs only at the result.
+Seven of eight primary shadow reviews are sound; all eight executions and
+records verified. No inference changed during this inspection. Preserve
+`reports-1214/baselines/q8-1214-direct-repeat-9448321-shadows.json`
+(`a6d01501…`). The full run, including any consolidation, needs a separate
+grade and frozen replay.
+
+| Shadow primary reviews | Prompt | Generated | Reasoning | Model s |
+|---|---:|---:|---:|---:|
+| First, 437 | 17,748 | 6,627 | 4,896 | 1,760.929 |
+| Reversed, 1437 | 17,748 | 5,604 | 3,993 | 1,567.696 |
+
+The rendered input vectors match, but the seed and case order changed.
+This is material variability across the runs. It does not isolate its
+cause. The error predates the writer, and the same witness genuinely
+contradicts the result. A writer cannot decide whether an extra location
+should have been targeted. Excluding worked sections from factual checking
+would also exclude reported source claims such as the quoted corrugation
+figure and claims about retained excerpts in the acoustic transfer.
+
+**Prediction, intervention 1:** higher native effort lets the model
+distinguish what can be inferred from what must be observed. The competing
+explanation is persistent overreach between roles. After full independent
+grading, test only effort 50 → 75 on the failed factual review, its
+valid twin and the flawed acoustic application. Preserve seed 1437, order
+within this subset, temperature 1, every packet, role, schema, default
+sampler, cap and server option. Use one fresh session and no retries.
+Require three supported, faithful, educationally sufficient reviews,
+verified accounting and every submitted proposal sufficient. A scoped
+factual clearance may leave the worked inference to applications. It
+cannot endorse the erroneous inference. Require the amplitude correction
+on the other topic. This diagnostic can never advance qualification.
+If successful, freeze the new candidate and start again with applications.
+Otherwise assess the original failure and any new regression separately.
+Keep temperature 0.7 as a separate possible comparison against the
+original 50/1.0 profile. Stop for planning after two unsuccessful
+interventions on the same problem.
+
+`scripts.research_q8_targeted` requires the graded failure, reconstructs
+the original requests, and verifies that only token 8 changes (zero-based,
+1328 → 2402). The default request bytes are unchanged. A mismatched
+directive stops before inference. Offline, all 375 matched pairs preserved
+their lengths and at least 1,168 spare tokens. The first Jinja check passed
+the outer API response-format envelope; Tandem passes the inner schema
+(`server-common.cpp:1392–1394,1444`). With that correction all 750 native
+renders matched. Receipt `reports-1214/baselines/1214-effort-71709cd5.json`
+(`30bd0983…`), 19.630 s local, 112,508 KiB maximum RSS, no model calls.
+265 tests passed locally; comparison `ca6dc1fe…` and all nine edition 06
+files reproduced. Use `9448321` and `f39aac1` for the original reversal
+and edition 07 respectively. Keep the targeted run in a separate checkout.
+
 ## 20 December · first complete reviews passed, 15:59–18:04 UTC
 
 `q8-1214-direct-first-e70a4a0` scored **4/4** on the first attempt. Both
