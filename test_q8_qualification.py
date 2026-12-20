@@ -181,25 +181,62 @@ class QualificationTests(TestCase):
         self.assertFalse(q.score(study, users, key, grades)["clean"])
 
     def test_targeted_control_changes_one_token_and_cannot_qualify_a_review(self):
+        self.check_targeted("effort")
+
+    def test_temperature_preserves_all_tokens_and_cannot_qualify_a_review(self):
+        self.check_targeted("temperature")
+
+    def test_temperature_requires_the_graded_effort_failure_on_the_same_reference(self):
+        reference = {"clean": False}
+        config = {"reference_scores_sha256": digest(reference)}
+        folder = self.archive / "reports-1214" / targeted.EFFORT_RUN
+        folder.mkdir(parents=True)
+        case = "fresh/dev-07"
+        save(folder / "study.json", {"run": targeted.EFFORT_RUN, "diagnostic": config})
+        save(folder / "grades.json", {"reviews": {case: {"unnecessary": True}}})
+        result = {"accounting": True, "outcomes": {case: {"locations": ["example/limits[0]"]}}}
+        save(folder / "scores.json", result)
+        self.enterContext(patch.object(targeted, "EFFORT_PLAN", digest(config)))
+        self.enterContext(patch.object(targeted, "cohort", return_value=({}, {})))
+        replay = self.enterContext(patch.object(targeted, "score", return_value=result))
+        self.assertEqual(targeted.effort_result(self.archive, reference), digest(result))
+        with self.assertRaisesRegex(ValueError, "effort failure"):
+            targeted.effort_result(self.archive, {"clean": True})
+        for fault in ({"accounting": False}, {"outcomes": {case: {"locations": ["example/result[0]"]}}}):
+            replay.return_value = {**result, **fault}
+            with self.assertRaisesRegex(ValueError, "effort failure"):
+                targeted.effort_result(self.archive, reference)
+            save(folder / "scores.json", replay.return_value)
+            with self.assertRaisesRegex(ValueError, "effort failure"):
+                targeted.effort_result(self.archive, reference)
+
+    def check_targeted(self, change):
         case, role = "sample/brief", "recorded_facts"
         label = "sample.brief.recorded_facts"
         users = {case: fixture()[0]}
         key = {case: {"expected": "material_correction", "subject": "scale"}}
         job = q.direct.jobs_for(users)[0][case + "." + role]
-        ids = [0, 128799, 2, 3, 4, 5, 6, 7, 2402, 128803, 12, 128804, 128821]
+        high = change == "effort"
+        ids = [0, 128799, 2, 3, 4, 5, 6, 7, 2402 if high else 1328, 128803, 12, 128804, 128821]
         tokenizer = SimpleNamespace(encode=lambda text, **kw: SimpleNamespace(ids=ids))
         original = targeted.body(job["input"], schema=job["schema"], seed=1437)
         before = {"prompt": expected_text(original, False), "rendered_reasoning_effort": 50,
                   "token_ids": ids[:8] + [1328] + ids[9:]}
-        for change in ({"token_ids": ids}, {"prompt": before["prompt"] + " "}, {"rendered_reasoning_effort": 75}):
+        for fault in ({"token_ids": ids[:-1]}, {"token_ids": ids[:8] + [2402] + ids[9:]},
+                      {"prompt": before["prompt"] + " "}, {"rendered_reasoning_effort": 75}):
             with self.assertRaisesRegex(ValueError, "unmatched"):
-                targeted.matched(job, {**before, **change}, tokenizer)
-        request, expected = targeted.matched(job, before, tokenizer)
+                targeted.matched(job, {**before, **fault}, tokenizer, change=change)
+        with self.assertRaises(ValueError):
+            targeted.matched(job, before, tokenizer, change="both")
+        request, expected = targeted.matched(job, before, tokenizer, change=change)
+        wire = {**original, **({"reasoning_effort": "high"} if high else {"temperature": 0.7})}
+        self.assertEqual(request, wire)
+        self.assertEqual(expected, {"token_ids": ids, "rendered_reasoning_effort": 75 if high else 50})
         controls = {label: (job, request, expected)}
         old = {"session": self.selection["comparison"]["sessions"][0], "raw_ids": ["prior-id"],
                "records": {case: {"calls": {role: {"response_sha256": "original"}}}}}
         settings = {"reference": "prior", "reference_scores_sha256": digest({}), "order": [label],
-                    "effort": 75, "temperature": 1.0, "seed": 1437,
+                    "effort": 75 if high else 50, "temperature": wire["temperature"], "seed": 1437,
                     "pins": {label: {"request": digest(request), "tokens": digest(ids), "before": "original"}}}
         for method in ("session", "read_session", "check_mapping"):
             self.enterContext(patch.object(targeted, method, getattr(q, method)))
@@ -221,7 +258,7 @@ class QualificationTests(TestCase):
                 {"prompt": expected_text(request, False)}, {"tokens": ids}]), \
                 patch("scripts.diagnose_reasoning.completion", return_value=response) as submit:
             targeted.execute(self.root, self.panel, settings, controls, self.root)
-        submit.assert_called_once_with("fixture", {**original, "reasoning_effort": "high"}, 4200)
+        submit.assert_called_once_with("fixture", wire, 4200)
         (self.panel / "model.log").write_text("server\n")
         save(self.worker / "ended.json", {"epoch": time.time(), "code": 0})
         (self.worker / "exit-code").write_text("0\n")
@@ -242,6 +279,17 @@ class QualificationTests(TestCase):
         self.assertIn("diagnostic only", result)
         self.assertIn(READING, "\n".join(lines))
         self.assertEqual(delta[label]["science"], ["incorrect", "correct"])
+        if not high:
+            prior = targeted.EFFORT_RUN
+            old["measurements"] = study["measurements"]
+            earlier[prior] = (study, {}, {"passed": 0})
+            config = {**settings, "prior_intervention": prior, "prior_scores_sha256": digest(earlier[prior][2])}
+            trial = {**study, "diagnostic": config}
+            _, text, _ = reports.targeted(trial, grades, scores, earlier)
+            self.assertIn("Temperature 0.7", "\n".join(text))
+            earlier[prior][2]["passed"] = 1
+            with self.assertRaisesRegex(ValueError, "prior intervention"):
+                reports.targeted(trial, grades, scores, earlier)
         self.assertFalse(targeted.score(study, grades, users, {case: {"expected": "accept"}})["passed"])
         grade["drafts"][0]["quality"] = "insufficient"
         self.assertFalse(targeted.score(study, grades, users, key)["passed"])
@@ -250,6 +298,14 @@ class QualificationTests(TestCase):
             targeted.score(study, grades, users, key)
         with self.assertRaisesRegex(ValueError, "repeats"):
             targeted.inspect(self.worker, settings, controls, {**old, "raw_ids": ["new"]}, self.root, tokenizer)
+        if not high:
+            folder = self.archive / "reports-1214" / targeted.EFFORT_RUN
+            folder.mkdir(parents=True)
+            save(folder / "study.json", {"session": old["session"], "records": study["records"]})
+            settings["prior_intervention"] = targeted.EFFORT_RUN
+            save(self.panel / "study.json", settings)
+            with self.assertRaisesRegex(ValueError, "repeats"):
+                targeted.inspect(self.worker, settings, controls, old, self.root, tokenizer)
 
     def test_report_replays_direct_role_order_without_reordering_competing_drafts(self):
         study, grades, users, key, _ = self.run_case(q.direct.ARM, competing=True)

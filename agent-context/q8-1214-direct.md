@@ -1,5 +1,58 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 20 December · first effort result and prediction for temperature
+
+The first effort-75 answer (`95917060…`, 20:01:59–20:07:56 UTC)
+again demands an edit at `example/limits[0]`. The new quote, `s1[0:128]`,
+gives the conditions for applying the ratio. It says nothing against
+illustrating the conditional inference. The extra wording is now a
+reasonable optional clarification, but the reviewer still makes it
+mandatory. The first draft again makes the post's height depend on the
+photographs. Reasoning rose from 868 to 881 tokens, call time changed
+from 359.380 to 357.476 s. The role failed independently with a faithful
+record. See `baselines/q8-1214-effort-c8888ca-first-failure.json`
+(`91195eb6…`). A transfer filter omitted the base JSON receipt in an
+early read. Recovered the original file; all six hashes matched. No
+repeated generation. Finish grading the other two calls before launch.
+
+The valid shadow review (`2dd28e9b…`) accepts the explicitly conditional
+calculation without requiring a shared time. These two roles passed 1/2
+at both efforts. At 75 they used 1,098 reasoning tokens and 480.329 s,
+up from 1,022 and 467.832 s.
+
+**Prediction, intervention 2:** reducing temperature may preserve the
+distinction the same reviewer drew successfully at seed 437. A competing
+explanation is that it treats a limitation on the calculation as a reason
+to reject the illustration regardless of sampling. On four identical
+seed-437 application requests, none changed targets. On the 16 identical
+primary prompts with changed seed and order, two target sets changed,
+including a false acceptance. Restrict the claim to observed variability
+across those runs. The original three roles took 1,080.216 s at seed 437
+and 1,090.397 s at 1437. The failed trio used 103 more reasoning tokens.
+
+Compare **temperature 1.0 → 0.7** directly against the reversed run.
+Use effort 50 in both, seed 1437, identical full prompt tokens, templates,
+schemas, roles, server options, caps and remaining sampler settings.
+Keep the same three calls in the same subset order. One new server, no
+retries. Require the same 3/3, including the necessary conditional
+acoustic correction, an unchanged valid shadow case, no spurious target,
+sufficient proposals and complete accounting. A pass requires a new
+candidate and qualification from applications. A second failure on the
+same problem ends these interventions and returns to planning.
+
+`research_q8_targeted` in this revision requires the independently
+graded effort failure. Keep `c8888ca` for the earlier trial. The initial
+two temperature tests failed on unsupported request arguments. The
+updated sampler path refuses combined effort and temperature changes.
+All 268 tests pass locally, including execution and raw replay for each
+setting. All seven previously scored reports reproduced. Across 375
+planned calls, changing only the temperature field preserved every
+prompt and input vector (`7c68c5fc…`). The original B replays, native
+effort checks and minimum headroom of 1,168 tokens held. Receipt
+`baselines/1214-temperature-beff0740.json` (`0d54c0fa…`). Offline checks
+took 25.849 s for the tokenizer controls and 1.150 s for the request
+comparison; maximum RSS 130,472 KiB, no inference or API spend.
+
 ## 20 December · reversed complete reviews, 18:07–20:00 UTC
 
 `q8-1214-direct-repeat-9448321` scored **2/4**, down from 4/4. The

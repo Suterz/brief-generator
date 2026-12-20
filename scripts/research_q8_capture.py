@@ -53,13 +53,15 @@ def check_loaded(root, call, live, props):
             "template_sha256": sha(directory / "embedded.jinja")}
 
 
-def body(messages, *, schema=None, extraction=False, seed=437, effort=50):
+def body(messages, *, schema=None, extraction=False, seed=437, effort=50, temperature=1.0):
     if effort not in (50, 75) or (extraction and effort != 50):
         raise ValueError("unexpected native reasoning effort")
+    if temperature != 1.0 and (temperature != 0.7 or effort != 50 or extraction):
+        raise ValueError("temperature intervention requires the original thinking profile")
     if extraction and (schema is None or seed != 437):
         raise ValueError("extraction requires its own fixed seed and schema")
     request = {"messages": messages, "cache_prompt": False, "seed": seed,
-               "temperature": 0 if extraction else 1.0, "max_tokens": EXTRACTION_LIMIT if extraction else COMPLETION}
+               "temperature": 0 if extraction else temperature, "max_tokens": EXTRACTION_LIMIT if extraction else COMPLETION}
     if schema is not None:
         request["response_format"] = schema_response_format(schema)
     if extraction:
@@ -161,9 +163,10 @@ def assess(record, ready, extraction, final):
                                        None if extraction else REASONING)}
 
 
-def capture(call, label, messages, *, schema=None, seed=437, extraction=False, expected=None, effort=50):
+def capture(call, label, messages, *, schema=None, seed=437, extraction=False, expected=None, effort=50,
+            temperature=1.0):
     """A new on-disk record per call; no fallback, answer reuse or server-side prompt cache."""
-    data = body(messages, schema=schema, seed=seed, extraction=extraction, effort=effort)
+    data = body(messages, schema=schema, seed=seed, extraction=extraction, effort=effort, temperature=temperature)
     out = call.out
     if (out / f"{label}.json").exists():
         raise ValueError(f"attempted to reuse {label}")

@@ -26,22 +26,48 @@ from scripts.research_task_architecture import joined
 REFERENCE = "q8-1214-direct-repeat-9448321"
 CONFIG = "c4761355bd4ac7bdaa38c419f4ce9a4af36950dc3cfee993266f5d820d4253e2"
 ROLES = {"fresh/dev-07": "recorded_facts", "fresh/dev-03": "recorded_facts", "history/brief-07": "applications"}
-EFFORT = 75
+EFFORT_RUN = "q8-1214-effort-c8888ca"
+EFFORT_PLAN = "15eddcf6062e76cc308516c2d3cf379d94c72994370bfbd9b3187f9a644c66f5"
 
 
-def matched(job, before, tokenizer):
-    """Verify the entire input vector before generation. The native directive changes one token."""
+def matched(job, before, tokenizer, *, change):
+    """Compare either intervention directly with the seed-1437, effort-50 control."""
     options = {"schema": job["schema"], "seed": 1437}
     original = body(job["input"], **options)
-    request = body(job["input"], **options, effort=EFFORT)
+    if before["rendered_reasoning_effort"] != 50 or before["prompt"] != expected_text(original, False):
+        raise ValueError("unmatched original prompt")
+    if change == "effort":
+        request = body(job["input"], **options, effort=75)
+        wanted = {**original, "reasoning_effort": "high"}
+        prompt = before["prompt"].replace("Reasoning Effort: 50", "Reasoning Effort: 75", 1)
+        ids = before["token_ids"]
+        if ids[8:9] != [1328]:
+            raise ValueError("unmatched native effort control")
+        tokens, effort = ids[:8] + [2402] + ids[9:], 75
+    elif change == "temperature":
+        request = body(job["input"], **options, temperature=0.7)
+        wanted = {**original, "temperature": 0.7}
+        prompt, tokens, effort = before["prompt"], before["token_ids"], 50
+    else:
+        raise ValueError("expected one controlled intervention")
     text = expected_text(request, False)
     ids = tokenizer.encode(text, add_special_tokens=False).ids
-    if (request != {**original, "reasoning_effort": "high"} or before["rendered_reasoning_effort"] != 50
-            or before["prompt"] != expected_text(original, False)
-            or text != before["prompt"].replace("Reasoning Effort: 50", "Reasoning Effort: 75", 1)
-            or ids[8:9] != [2402] or before["token_ids"] != ids[:8] + [1328] + ids[9:]):
-        raise ValueError("unmatched native effort control")
-    return request, {"token_ids": ids, "rendered_reasoning_effort": EFFORT}
+    if request != wanted or text != prompt or ids != tokens:
+        raise ValueError(f"unmatched {change} control")
+    return request, {"token_ids": ids, "rendered_reasoning_effort": effort}
+
+
+def effort_result(archive, reference_scores):
+    """Require the recorded first intervention to have failed on the original shadow objection."""
+    folder = archive / "reports-1214" / EFFORT_RUN
+    study, grades, scores = (read(folder / f"{name}.json") for name in ("study", "grades", "scores"))
+    if (study["run"] != EFFORT_RUN or digest(study["diagnostic"]) != EFFORT_PLAN
+            or study["diagnostic"]["reference_scores_sha256"] != digest(reference_scores)
+            or score(study, grades, *cohort(archive, "four")) != scores or not scores["accounting"]
+            or not grades["reviews"]["fresh/dev-07"]["unnecessary"]
+            or "example/limits[0]" not in scores["outcomes"]["fresh/dev-07"]["locations"]):
+        raise ValueError("need the independently graded effort failure against the same control")
+    return digest(scores)
 
 
 def prepare(archive, tokenizer):
@@ -65,13 +91,14 @@ def prepare(archive, tokenizer):
         if (not prior["execution"] or prior["contract"] != "pass"
                 or any(old["records"][case]["calls"][role][k] != v for k, v in prior.items())):
             raise ValueError(f"{label}: unmatched original call")
-        request, expected = matched(job, read(panel / f"{label}.preflight.json"), tokenizer)
+        request, expected = matched(job, read(panel / f"{label}.preflight.json"), tokenizer, change="temperature")
         controls[label] = (job, request, expected)
         pins[label] = {"before": prior["response_sha256"], "request": digest(request),
                        "tokens": digest(expected["token_ids"])}
     settings = {"reference": REFERENCE, "reference_scores_sha256": digest(scores), "arm": cfg["arm"],
+                "prior_intervention": EFFORT_RUN, "prior_scores_sha256": effort_result(archive, scores),
                 "implementation": cfg["implementation"], "rubric": cfg["rubric"], "order": list(controls),
-                "seed": cfg["seed"], "effort": EFFORT, "temperature": 1.0, "retries": 0, "pins": pins}
+                "seed": cfg["seed"], "effort": 50, "temperature": 0.7, "retries": 0, "pins": pins}
     return settings, controls, old
 
 
@@ -81,7 +108,8 @@ def tasks(folder, controls, *, call=None, model=None, tokenizer=None):
         role = label.rsplit(".", 1)[1]
         if call is not None:
             status = capture(call, label, job["input"], schema=job["schema"], seed=request["seed"],
-                             effort=EFFORT, expected=expected)
+                             effort=expected["rendered_reasoning_effort"], temperature=request["temperature"],
+                             expected=expected)
         else:
             audits[label] = audit_call(folder, label, request, model, tokenizer=tokenizer, expected=expected)
             status = read(folder / f"{label}.verification.json")
@@ -123,7 +151,12 @@ def inspect(worker, settings, controls, old, directory, tokenizer):
     metrics["server_tasks"] = server_tasks(folder / "model.log", metrics["requests"],
                                             metrics["session_sha256"]["model.log"])
     current = session_identity(folder)
-    fresh([old["session"]], set(old["raw_ids"]), current, audits.values())
+    sessions, ids = [old["session"]], set(old["raw_ids"])
+    if settings.get("prior_intervention") == EFFORT_RUN:
+        previous = read(worker.parent / "reports-1214" / EFFORT_RUN / "study.json")
+        sessions.append(previous["session"])
+        ids.update(c["raw_id"] for rec in previous["records"].values() for c in rec["calls"].values())
+    fresh(sessions, ids, current, audits.values())
     launch, start, stop = (read(worker / f"{f}.json") for f in ("launch", "started", "ended"))
     timed = [r for r in metrics["requests"].values() if r["started"] is not None]
     if (current["model_sha256"] != old["session"]["model_sha256"] or launch["revision"] != metrics["revision"]

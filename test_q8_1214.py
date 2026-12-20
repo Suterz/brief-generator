@@ -154,6 +154,18 @@ class CaptureTests(TestCase):
             self.assertEqual(read(call.out / "effort.preflight.json")["rendered_reasoning_effort"], 50)
             submit.assert_not_called()
 
+    def test_temperature_control_is_independent_of_effort_and_extraction(self):
+        options = {"schema": self.schema, "seed": 1437}
+        control = native.body(self.messages, **options)
+        trial = native.body(self.messages, **options, temperature=0.7)
+        self.assertEqual(control["temperature"], 1.0)
+        self.assertEqual(trial, {**control, "temperature": 0.7})
+        self.assertEqual(native.expected_text(control, False), native.expected_text(trial, False))
+        for change in ({"temperature": 0.7, "effort": 75}, {"temperature": 0.7, "extraction": True},
+                       {"temperature": 0}, {"temperature": 0.75}):
+            with self.assertRaisesRegex(ValueError, "temperature"):
+                native.body(self.messages, schema=self.schema, **change)
+
     def test_preflight_refuses_wrong_token_boundaries_or_changed_premises(self):
         request = native.body(self.messages)
         call = SimpleNamespace(endpoint="local")

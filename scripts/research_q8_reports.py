@@ -424,6 +424,17 @@ def targeted(study, grades, scores, earlier):
                    "Passed", "Independent assessment"), rows)]
     if drafts:
         text.extend(["## Submitted proposals", table(("Role", "Target", "Grade", "Text", "Basis"), drafts)])
+    if "prior_intervention" in cfg:
+        name = cfg["prior_intervention"]
+        trial, _, result_before = earlier[name]
+        if (digest(result_before) != cfg["prior_scores_sha256"] or trial["order"] != study["order"]
+                or trial["diagnostic"]["reference_scores_sha256"] != cfg["reference_scores_sha256"]):
+            raise ValueError("prior intervention differs from the recorded comparison")
+        text.extend(["## Separate interventions against the same control",
+                     f"[Effort 75]({name}.md) kept temperature 1.0. The temperature test restored effort 50. "
+                     "Each column counts only these three roles from its own session.",
+                     costs({label: summarize([run["measurements"]["requests"][k] for k in study["order"]])
+                            for label, run in (("Original", prior), ("Effort 75", trial), ("Temperature 0.7", study))})])
     return result, text, delta
 
 
@@ -448,6 +459,8 @@ def report(name, loaded, earlier, archive):
         groups = metrics["stages"]
         if "diagnostic" in study:
             title = "1214 · Targeted primary reviews"
+            if "prior_intervention" in study["diagnostic"]:
+                title += " · temperature 0.7"
             result, text, delta = targeted(study, grades, scores, earlier)
             grades_summary = {k: scores[k] for k in ("passed", "accounting")}
         elif "phase" in study:
