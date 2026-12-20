@@ -1,5 +1,45 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 20 December · applications passed, 15:24–15:58 UTC
+
+`q8-1214-direct-applications-e70a4a0`, B-direct/1, scored **4/4**.
+With the original B profile and unchanged full user messages, direct
+reporting kept four correct decisions and produced four faithful records
+(original B: two verified) and two sufficient drafts (original B: one).
+No scientific regression or unnecessary edit. The two grading protocols
+have different grounding requirements; preserve the original strict score.
+
+At 15:30:02 the flawed acoustic review began. It left all four frequencies
+present and varied the relative strength. Its replacement explicitly
+conditions brightness and covers the nearly sinusoidal alternative. The
+original B draft assumed appreciable strength for brightness. On shadows
+the direct reviewer kept the valid conditional and corrected only the
+overreach to differing angles. Both originals were used verbatim. No
+extraction, objection check, writer or retry. No evidence yet that the
+improvement generalizes or that shorter output always costs less.
+
+| Four applications | Prompt | Generated | Reasoning | Call s |
+|---|---:|---:|---:|---:|
+| Original B | 21,833 | 8,227 | 5,828 | 2,146.867 |
+| B-direct/1 | 19,085 | 7,665 | 6,604 | 1,977.697 |
+
+Acoustics cost 265.127 s more; shadows saved 434.297 s. Overall 169.170 s
+less (7.9%). Startup 25.545 s, session 2,011.996 s. Peak RSS 57.3063 GiB,
+VRAM 23,676 MiB, process / host swap 0 / 0.0439 GiB, API $0. Four natural
+stops. Token counts, prompt vectors and server timings reconciled. Both
+hosts matched all 42 raw files (`e243ce95…`), study `a1602e35…`, grades
+`a96a3015…`, scores `475319ad…` and the eight files in `reports-1214/edition-05/`
+(execution file SHA-256 `9300f96d…`).
+
+Advance to `q8-1214-direct-first-e70a4a0`. Keep the candidate `dbc9a771…`
+and use a fresh server. All four application requests match exactly.
+Prediction: the other three responsibilities preserve the two valid
+cases and do not interfere with either correction. Require 4/4 complete
+reviews before seed reversal. Estimate roughly 2–4 h of model time:
+1.97 h if the application cost ratio to archived 1017 B transfers to
+every role; 4.07 h if the other roles keep their old costs. Neither
+scenario includes an extra writer.
+
 ## 20 December 2026 · before inference
 
 The PC lost power after the offline checks and before publication. The
