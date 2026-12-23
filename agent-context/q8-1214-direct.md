@@ -1,5 +1,116 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 23 December · 3/4 ordered applications, return to planning
+
+**Stop.** `q8-1214-ordered-applications-273bd90` lost the acoustic
+correction on the fresh seed-437 applications stage. The earlier
+materiality change missed the same error. Neither intervention
+resolved it reproducibly. The 4/4 ordering diagnostic earned no
+qualification credit. Keep original B-direct/1 as the research
+reference. Neither presentation is qualified.
+
+| Applications, seed 437 | Original → ordered | Reasoning tokens | Model s |
+|---|---|---:|---:|
+| Valid acoustics | Accept → accept | 603 → 480 | 292.003 → 257.880 |
+| Flawed acoustics | Correct → false acceptance | 5,058 → 1,142 | 1,297.490 → 373.854 |
+| Valid shadows | Accept → accept | 597 → 185 | 195.795 → 116.502 |
+| Flawed shadows | Correct → correct | 346 → 382 | 192.409 → 222.041 |
+| **Strict** | **4/4 → 3/4** | **6,604 → 2,189** | **1,977.697 → 970.277** |
+
+First failure 17:36:38.028–17:42:51.882 UTC, `history/brief-07.applications`.
+The raw final (`25bacdee860ffff4fa0fa72cf60902fd0a544adee5567b04b3fb9255528d8b15`)
+says the added components “make the second tone richer and brighter.”
+The three upper components may be arbitrarily weak relative to 440 Hz
+while all frequencies, duration and loudness are preserved. `d1-2-5`
+explains the effect of upper energy and `d1-3-1` allows a difference.
+Neither establishes sufficient strength in this case. The valid twin
+explicitly supplies it. The A4 claim and `d1-4-1` instrument transfer
+stand. Correct `example/result[1]` by conditioning the contrast on
+appreciable relative energy or leaving it open. The actual final had
+no finding, draft or unresolved question. Its faithful record leaves
+no target for a writer.
+
+The sole submitted shadow edit (`b2c41e07…`) correctly applies the
+threefold ratio on level ground at equal sunlight angle, explains the
+uncertainty of the untimed second photograph and preserves the general
+illustration sentence. This sufficient draft left the separate writer
+test unnecessary. The earlier extra shadow edit came from recorded
+facts, which this applications stage did not exercise. Three decisions
+were correct, supported and educationally sufficient. Both valid cases
+were accepted. Four faithful records, zero unnecessary edits, auxiliary
+errors or incomplete calls.
+
+`reports-1214/baselines/ordered_differences.py` verified both sets of
+four raw requests and token vectors on both hosts. At seed 437 only
+the adjacent order changes. The 7,223-token acoustic preflight matched
+the successful diagnostic exactly. In that comparison only the
+request seed differed (1437 → 437); session and position also changed
+(third → second). The data show variation across required conditions
+and cannot establish causality. First-stage comparison across freezes:
+`1214-ordered-applications-differences-273bd90.json` (`b00d1d2a…`,
+file `07dc1ccc…`). The edition index shows only within-candidate repeats.
+
+* 17:31:48–17:48:39 UTC. Four uncached natural stops, matching model
+  and nine-shard mapping, four launches and releases, zero truncations,
+  retries, token discrepancies or server issues. 19,085 prompt, 3,116
+  generated; startup 29.563 s, session 1,010.690 s. Peak RSS 56.8910
+  GiB, VRAM 23,694 MiB, process / host swap 0.1412 / 0.3352 GiB;
+  startup process swap 0.1583 GiB. Minimum available RAM 10.0727 GiB.
+* Both hosts passed 275 tests and matched the freeze `629372d2…`
+  (workstation 3.575 s, 128,368 KiB peak), study `9f4fc2d3…`, grades
+  `eca92e7a…`, scores `4899effd…` and 67 files (`edbd35b4…`), including
+  42 worker files and 16 edition files. `execution.json` file SHA-256
+  `811c7bb0343291159f11641414cdd2b08a73a9a29b2bd6ef933919a79a9b52b7`.
+  All 13 previous individual pages unchanged. The frozen progression
+  check reproduced the score and refused the next stage. The worker
+  exited 0, GPU lease released, no queued job.
+* `reports-1214/2026-12-23-checkpoint.md` and `edition-13/index.md`.
+  Diagnostics 12/12 plus four fresh applications: 75,992 prompt,
+  12,661 generated, 8,790 reasoning, 3,897.299 model seconds,
+  4,046.917 session seconds. Edition 13 totals: 84 verified calls
+  including eight postboot 1017, 377,899 prompt, 162,347 generated,
+  136,034 reasoning, 41,738.903 model seconds, 42,277.640 session
+  seconds, $0 API. Times sum unrounded calls.
+
+**Planning evidence.** Across nine direct studies, independent science
+was correct on 50/58 primary reviews. All eight explanations and all
+eight bindings passed this axis. Applications 19/24: all five errors
+are false acceptances on flawed acoustics. Facts 15/18: every failure
+adds the shadow limits edit. Both consolidation writers supplied
+sufficient result corrections. These are repeated controls, with
+different workloads and settings. Keep the original per-run grades.
+
+Rereading the nine flawed acoustic application finals ruled out simple
+omission of the subtopic: all nine address brightness and the instrument
+transfer. Four give an admissible weak-component contrast and sufficient
+edit. Five discuss brightness yet approve the claim. All seven valid
+counterparts use the explicit amplitude premise. Extra location counts
+or filtering could never supply these missing objections. Earlier 1017
+[forward prediction](q8-four-case-transfer.md) also treated presence as
+enough for a perceptible contrast.
+
+For planning only: both acoustic results call the second tone
+“harmonic-rich.” Does that label invite an assumption of appreciable
+strength, or does the model treat component presence as sufficient even
+with neutral wording? A later approved diagnostic could change just
+that descriptor on unscored copies of the two acoustic examples,
+retaining both originals. Recovery only under neutral wording would
+support sensitivity to the label. Repetition would weaken it. An
+unstable control would be inconclusive. No descriptor substitution or
+supplied counterexample was tested. No further inference is scheduled.
+
+[Atanasova et al.](https://aclanthology.org/2022.tacl-1.43/) measured
+differences in sensitivity to omitted modifiers.
+[Joren et al., §3](https://arxiv.org/html/2411.06037v3) distinguish
+context relevance from sufficiency; for our task a conditional repair
+is available even when the exact sound remains open.
+[Zheng et al., Table 4](https://arxiv.org/html/2306.05685v4) found
+that independent references reduced incorrect approvals on paired math
+answers. That result cannot validate a generated reference here.
+These sources concern experimental design only. Keep both holdouts
+sealed, weights and receipts intact, production and downstream work
+behind the approval checkpoint.
+
 ## 23 December · freeze ordering for fresh qualification
 
 Prediction: presenting the scenario directly before its result keeps
