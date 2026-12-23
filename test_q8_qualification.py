@@ -13,8 +13,9 @@ from briefgen.contracts import digest, read, save
 from briefgen.runtime import process_identity
 from scripts import research_q8_qualification as q, research_q8_reports as reports
 from scripts import research_q8_targeted as targeted
+from scripts.research_holistic import messages_for
 from scripts.research_q8_capture import expected_text
-from scripts.research_q8_inputs import instructions
+from scripts.research_q8_inputs import check_packet, instructions
 from scripts.research_q8_metrics import HOST_ZONE
 from scripts.research_q8_plain_audit import FIDELITY
 from scripts.research_q8_plain_screen import publish
@@ -69,8 +70,17 @@ class QualificationTests(TestCase):
                                          "SwapFree": 128, "SwapTotal": 128})
         yield SimpleNamespace(out=out, runtime_pid=self.pid, endpoint="fixture", identity=self.model)
 
-    def run_case(self, arm, *, competing=False, temperature=None):
+    def run_case(self, arm, *, competing=False, temperature=None, ordered=False):
         users = {"probe": fixture()[0]}
+        if ordered:
+            packet = check_packet(users["probe"])
+            packet["complete_brief"]["example"] = {
+                "assumptions": "Assume a calibrated scale.", "limits": "This illustrates a measurement.",
+                "origin": ["s1"], "result": READING, "scenario": "The scale was checked.", "steps": ["step-1"]}
+            for field in ("assumptions", "limits", "scenario", "result"):
+                packet["citation_map"][f"example/{field}[0]"] = packet["citation_map"][LOC]
+            users["probe"] = messages_for(packet)[1]
+            self.enterContext(patch.dict("scripts.research_q8_scoring.COUNTS", {"unit": (0, 1, 0, 4)}))
         key = {"probe": {"expected": "material_correction", "subject": "scale"}}
         direct = arm == q.direct.ARM
         jobs, roles = q.direct.jobs_for(users) if direct else instructions(arm, users)
@@ -79,6 +89,13 @@ class QualificationTests(TestCase):
                   "earlier": [], "write_single": not direct, "citation_rereview": False}
         if temperature is not None:
             config["temperature"] = temperature
+        if ordered:
+            config.update(presentation="adjacent", jobs_sha256=digest(jobs),
+                          presented_messages_sha256=digest({"probe": q.direct.adjacent(users["probe"])}))
+            self.enterContext(patch.dict(q.direct.JOBS, unit=digest(jobs)))
+            jobs = q.direct.adjacent_jobs(jobs)
+            self.enterContext(patch.dict(q.direct.ADJACENT_JOBS, unit=digest(jobs)))
+            config["presented_jobs_sha256"] = digest(jobs)
         batch = config, users, key, jobs
         q.workload.return_value = batch
         cmd = ["scripts.research_q8_qualification", "--stage", config["stage"]]
@@ -92,7 +109,7 @@ class QualificationTests(TestCase):
             finding = {"location": LOC, "source": "s1", "source_quote": READING, "reason": self.basis,
                        "replacement": READING}
             replies = [json.dumps({"basis": self.basis, "unresolved": [], "findings": [finding] if n == 0 else []})
-                       for n in range(3)]
+                       for n in range(len(jobs))]
             if competing:
                 second = {"location": LOC, "source": "s1", "reason": self.basis, "replacement": "The scale read 50."}
                 replies[1] = json.dumps({"basis": self.basis, "unresolved": [], "findings": [second]})
@@ -119,6 +136,10 @@ class QualificationTests(TestCase):
             return fds, [], []
 
         def tokenize(text, **kw):
+            if ordered and text == "PRIVATE TRACE":
+                return SimpleNamespace(ids=[1] * 51)
+            if ordered and text.startswith("</think>```json"):
+                return SimpleNamespace(ids=[2] * 39)
             return SimpleNamespace(ids=[0, 128799, 31, 128803, 47, 128804, 128822 if text.endswith("</think>") else 128821])
 
         def api(_, path, data):
@@ -182,6 +203,85 @@ class QualificationTests(TestCase):
         study["measurements"]["server_tasks"]["issues"].append("truncated")
         grades["study_sha256"] = digest(study)
         self.assertFalse(q.score(study, users, key, grades)["clean"])
+
+    def test_ordered_capture_replay_and_scoring_bind_both_messages_and_keep_the_writer_unchanged(self):
+        study, grades, users, key, tok = self.run_case(q.direct.ARM, competing=True, ordered=True)
+        original = users["probe"]
+        presented = q.direct.adjacent(original)
+        record = study["records"]["probe"]
+        self.assertEqual(record["user_sha256"], digest(original))
+        self.assertEqual(record["presented_sha256"], digest(presented))
+        self.assertNotEqual(presented, original)
+        self.assertEqual(len(study["order"]), 5)
+        for label in study["order"]:
+            wire = read(self.panel / f"{label}.request-wire.json")
+            self.assertEqual(wire["messages"][1], original if label.endswith("repair-01") else presented)
+        self.assertTrue(q.score(study, users, key, grades)["clean"])
+        for row, field in ((record, "presented_sha256"), (record, "user_sha256"),
+                           (record["calls"]["applications"], "request_sha256"),
+                           (study["config"], "presented_messages_sha256"),
+                           (study["config"], "presented_jobs_sha256"), (study["config"], "jobs_sha256")):
+            old = row[field]
+            row[field] = digest("other")
+            grades["reviews"]["probe"]["record_sha256"] = digest(record)
+            grades["study_sha256"] = digest(study)
+            with self.assertRaises(ValueError):
+                q.score(study, users, key, grades)
+            row[field] = old
+        record["calls"]["applications"]["completion_counts"]["difference"] = 1
+        grades["reviews"]["probe"]["record_sha256"] = digest(record)
+        grades["study_sha256"] = digest(study)
+        self.assertFalse(q.score(study, users, key, grades)["clean"])
+        path = self.panel / "probe.applications.request-wire.json"
+        wire = read(path)
+        wire["messages"][1] = original
+        save(path, wire)
+        with self.assertRaisesRegex(ValueError, "different wire body"):
+            q.audit(self.archive, self.name, tok, grading=True)
+
+    def test_ordered_attempts_cannot_retry_skip_or_relabel_a_stage(self):
+        name = "q8-1214-ordered-applications-first"
+        current = self.archive / name
+        current.mkdir()
+        q.first_ordered_attempt(self.archive, current, "applications", [])
+        with self.assertRaises(ValueError):
+            q.first_ordered_attempt(self.archive, current, "first", [])
+        with self.assertRaises(ValueError):
+            q.first_ordered_attempt(self.archive, current, "applications", [name])
+        other = self.archive / "q8-1214-ordered-applications-again"
+        other.mkdir()
+        with self.assertRaises(ValueError):
+            q.first_ordered_attempt(self.archive, other, "applications", [])
+        with self.assertRaises(ValueError):
+            q.first_ordered_attempt(self.archive, current, "applications", [])
+
+    @patch.object(q, "direct_candidate", return_value={"arm": q.direct.ARM, "write_single": False})
+    def test_ordered_selection_requires_frozen_graded_evidence_and_excludes_prior_ids(self, _):
+        root = self.archive / "reports-1214"
+        name = "q8-1214-direct-applications-e70a4a0"
+        folder = root / name
+        folder.mkdir(parents=True)
+        (root / "edition-12").mkdir()
+        session = {"boot": "prior", "pid": 1, "start": 3, "end": 7}
+        call = {"response_sha256": "reply", "raw_id": "excluded"}
+        study = {"session": session, "records": {"probe": {"calls": {"applications": call}}}}
+        scores = {"study_sha256": digest(study), "grading_sha256": digest({"reader": "independent"})}
+        edition = {"order": [name], "runs": {name: {"scores_sha256": digest(scores)}}}
+        save(root / "edition-12/execution.json", edition)
+        with self.assertRaisesRegex(ValueError, "unchanged control"):
+            q.ordered_candidate(self.archive, {})
+        self.enterContext(patch.object(q, "ORDER_EVIDENCE", digest(edition)))
+        save(folder / "scores.json", scores)
+        save(folder / "study.json", study)
+        save(folder / "grades.json", {"reader": "independent"})
+        selection = q.ordered_candidate(self.archive, {})
+        self.assertEqual(selection["excluded_ids"], ["excluded"])
+        self.assertEqual(selection["excluded_sessions"], [session])
+        self.assertEqual(selection["presentation"], "adjacent")
+        self.assertFalse(selection["write_single"])
+        save(folder / "grades.json", {"reader": "changed"})
+        with self.assertRaisesRegex(ValueError, "earlier direct evidence"):
+            q.ordered_candidate(self.archive, {})
 
     def test_selected_temperature_applies_to_all_direct_roles_and_writer_on_capture_and_replay(self):
         study, grades, _, _, tok = self.run_case(q.direct.ARM, competing=True, temperature=0.7)

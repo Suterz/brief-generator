@@ -19,6 +19,10 @@ from scripts.research_q8_selection import comparison, fresh, metadata, session_i
 from scripts.research_q8_telemetry import server_tasks
 
 
+# Verified edition through the 3/4 materiality, 4/4 adjacent and 2/4 original-order trials.
+ORDER_EVIDENCE = "92b2845323e049f1b15188d62119e31c652995028eac21d39c37ca0f24847a7b"
+
+
 def checked_name(run):
     if Path(run).name != run or not run.startswith("q8-1214-"):
         raise ValueError("expected one named research run")
@@ -33,11 +37,41 @@ def direct_candidate(baseline):
             "rubric": sha(direct.RUBRIC), "write_single": False}
 
 
+def ordered_candidate(archive, baseline):
+    """Freeze the selected order. Earlier direct sessions exclude reuse and earn no stage credit."""
+    candidate = direct_candidate(baseline)
+    reports = archive / "reports-1214"
+    evidence = read(reports / "edition-12/execution.json")
+    if digest(evidence) != ORDER_EVIDENCE:
+        raise ValueError("expected the graded ordering experiment and unchanged control")
+    sessions, ids = [], set()
+    first = evidence["order"].index("q8-1214-direct-applications-e70a4a0")
+    for name in evidence["order"][first:]:
+        directory = reports / name
+        study, grades, scores = (read(directory / f"{key}.json") for key in ("study", "grades", "scores"))
+        if (digest(scores) != evidence["runs"][name]["scores_sha256"]
+                or digest(study) != scores["study_sha256"] or digest(grades) != scores["grading_sha256"]):
+            raise ValueError(f"{name}: earlier direct evidence changed")
+        calls = [call for row in study["records"].values() for call in row["calls"].values()]
+        ids.update(fresh(sessions, ids, study["session"], calls))
+        sessions.append(study["session"])
+    return {**candidate, "presentation": "adjacent", "evidence_sha256": ORDER_EVIDENCE,
+            "excluded_sessions": sessions, "excluded_ids": sorted(ids)}
+
+
+def first_ordered_attempt(archive, worker, stage, previous):
+    prefix = "q8-1214-ordered-"
+    if (not worker.name.startswith(prefix + stage + "-") or worker.name in previous
+            or {p.name for p in archive.glob(prefix + "*")} != {*previous, worker.name}):
+        raise ValueError("retain every ordered qualification attempt; no retries or omitted runs")
+
+
 def workload(archive, selection, stage, earlier, *, originals=None):
     stages = list(DIRECT_STAGES if selection.get("arm") == direct.ARM else STAGES)
     if stage not in stages or [item["stage"] for item in earlier] != stages[:stages.index(stage)]:
         raise ValueError("incomplete or out-of-order qualification history")
-    config, users, key, jobs = plan(archive, stage, selection["arm"], originals=originals)
+    config, users, key, jobs = plan(archive, stage, selection["arm"], originals=originals,
+                                    presentation=selection.get("presentation"))
     if config["implementation"] != selection["implementation"]:
         raise ValueError("reviewer implementation changed: need new selection and earlier regression runs")
     config.update(selection_sha256=digest(selection), write_single=selection["write_single"], earlier=earlier)
@@ -107,6 +141,8 @@ def records(folder, users, config, results, transactions, metrics):
                 raise ValueError("primary roles missing from case record")
             record = {"case": case, "user_sha256": digest(original), "roles": roles,
                       "result": outcome, "calls": calls, "costs": summarize(costs)}
+            if config.get("presentation") == "adjacent":
+                record["presented_sha256"] = digest(direct.adjacent(original))
             if config["arm"] == "C":
                 record["inventory"] = {role: inventories[prefix][base + role] for role in roles}
             record["unused_drafts"] = unused_drafts(record)
@@ -200,8 +236,9 @@ def inspect(archive, run, selection, batch, tokenizer, studies):
             or any(m["started"] < current["start"] or m["ended"] > current["end"] for m in times)):
         raise ValueError("detached worker, runtime and generation identities or intervals differ")
     previous = selection["comparison"]
-    sessions = [*previous["sessions"], *(s["session"] for s in studies.values())]
-    identifiers = set(previous["raw_ids"])
+    sessions = [*previous["sessions"], *selection.get("excluded_sessions", ()),
+                *(s["session"] for s in studies.values())]
+    identifiers = set(previous["raw_ids"]).union(selection.get("excluded_ids", ()))
     for study in studies.values():
         identifiers.update(study["raw_ids"])
     ids = fresh(sessions, identifiers, current, transactions.calls.values())
@@ -226,6 +263,9 @@ def score(study, users, key, grades):
                   and totals["timed_calls"] == totals["calls"] == totals["execution_verified"] == totals["attempts"])
     if study["config"].get("arm") == direct.ARM:
         accounting = accounting and not metrics["server_tasks"]["issues"]
+        if "presentation" in study["config"]:
+            accounting = accounting and all(call.get("completion_counts", {}).get("difference") == 0
+                                            for row in study["records"].values() for call in row["calls"].values())
     result.update(accounting=bool(accounting), clean=result["clean"] and bool(accounting))
     return result
 
@@ -235,7 +275,8 @@ def previous_stages(archive, selection, tokenizer, previous):
     if selection.get("arm") == direct.ARM:
         stages = DIRECT_STAGES
         baseline = comparison(archive, tokenizer, selection["comparison"]["runs"])
-        if selection != direct_candidate(baseline):
+        expected = ordered_candidate(archive, baseline) if "presentation" in selection else direct_candidate(baseline)
+        if selection != expected:
             raise ValueError("direct reviewer, writer policy or grading protocol changed")
     else:
         stages = STAGES
@@ -287,6 +328,7 @@ def main():
     candidate = cli.add_mutually_exclusive_group()
     candidate.add_argument("--selection", type=Path)
     candidate.add_argument("--direct", action="store_true", help="start or continue the prospective direct protocol")
+    candidate.add_argument("--ordered", action="store_true", help="qualify the selected scenario-before-result order")
     cli.add_argument("--previous", nargs="*", default=[], help="all previously passed run names, in order")
     cli.add_argument("--out", type=Path)
     cli.add_argument("--run")
@@ -295,18 +337,24 @@ def main():
     args = cli.parse_args()
     os.umask(0o077)
     if args.root:
-        if not args.stage or not (args.selection or args.direct) or not args.out or args.run or args.grade or args.tokenizer:
-            cli.error("execution requires --stage, --selection or --direct, and a fresh --out")
+        if (not args.stage or not (args.selection or args.direct or args.ordered)
+                or not args.out or args.run or args.grade or args.tokenizer):
+            cli.error("execution requires --stage, a candidate, and a fresh --out")
         archive = args.root / "reviewer-v8"
         if (args.out.exists() or args.out.name != "panel" or args.out.parent.parent.resolve() != archive.resolve()
                 or checked_name(args.out.parent.name) in args.previous):
             cli.error("use a fresh qualification worker directory")
-        selection = (direct_candidate(read(archive / "reports-1214/comparison-1214-01.json"))
-                     if args.direct else read(args.selection))
+        if args.selection:
+            selection = read(args.selection)
+        else:
+            baseline = read(archive / "reports-1214/comparison-1214-01.json")
+            selection = ordered_candidate(archive, baseline) if args.ordered else direct_candidate(baseline)
+        if "presentation" in selection:
+            first_ordered_attempt(archive, args.out.parent, args.stage, args.previous)
         prior, _ = previous_stages(archive, selection, station_tokenizer(archive), args.previous)
         batch = workload(archive, selection, args.stage, prior, originals=args.root)
         execute(args.root, args.out, selection, batch)
-    elif not args.run or args.out or args.stage or args.selection or args.direct or args.previous:
+    elif not args.run or args.out or args.stage or args.selection or args.direct or args.ordered or args.previous:
         cli.error("offline replay requires --archive and --run")
     else:
         tokenizer = upstream(args.tokenizer) if args.tokenizer else station_tokenizer(args.archive)

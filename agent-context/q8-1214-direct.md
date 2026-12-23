@@ -1,5 +1,49 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 23 December · freeze ordering for fresh qualification
+
+Prediction: presenting the scenario directly before its result keeps
+the distinction between stated conditions and consequences across both
+defective examples and their valid counterparts. Require 4/4 fresh
+application judgments, including both sufficient corrections, then
+test all roles in both orders. Each independent stage must be clean
+before the next. No role filters, supplied counterexamples, sampler
+changes, retries or credit from earlier answers.
+
+`scripts.research_q8_qualification --ordered` pins the independently
+graded comparison through edition 12. It excludes the previous eight
+direct sessions and 56 IDs, starts with no stage history and refuses
+an omitted attempt. `--direct` retains the original presentation. The
+new plan authenticates the original B and direct workloads first.
+Only primary reviews, including those of isolated citation copies,
+receive the presentation change. The existing writer still receives
+the original message and competing proposals for one verified target.
+Original and presented messages and jobs have distinct hash fields.
+
+* Implementation `7c652109…`, candidate `c03242bb…`, application plan
+  `ba509f49…`. Direct rubric `2504a702…`. Same model, sampler, schema,
+  roles, targets and frozen teaching criteria. The first four requests
+  use seed 437 and 19,085 prompt tokens.
+* `baselines/ordered_qualification.py` → `1214-ordered-qualification-7c652109.json`
+  (`629372d2…`, file `e09704ec…`). All 375 planned primaries match the
+  prospective renders established before the comparison. Only 132
+  change from the original order: 36 application calls and 32 each
+  for the other three roles. Minimum headroom 1,168. The 120 development
+  requests are byte-identical to the originals. Local 12.488 s,
+  131,808 KiB peak; zero inference. Original B projections 12/12 retained.
+* A new competing-draft fixture initially failed at the direct score of
+  the saved study. Live replay passed. Sorted task keys rebuilt the
+  options in the wrong order, failing `targets` and `repair_ok`. Moving
+  the existing role traversal from publication into the common scorer
+  restored the recorded sequence without changing arrays, any assessment
+  or the original studies. 275 local tests passed. The publisher rejected
+  a scratch output outside its report root; an isolated archive with the
+  correct structure reproduced all 15 edition 12 files byte for byte.
+* The original frozen qualification replay still blocks the reversal.
+  Neither the diagnostic nor the earlier application result can supply
+  the new first stage. Changes to the original, system, order, schema,
+  limits and evidence were each refused before the first call.
+
 ## 23 December · control repeated both errors; select scenario before result
 
 `q8-1214-control-6af2549` · **2/4**, the same two failures as the

@@ -5,6 +5,7 @@ import json
 
 from briefgen.contracts import canonical, digest
 from scripts import research_q8_direct as direct
+from scripts.research_q8_capture import body
 from scripts.research_q8_comparison import SCIENCE, grounded
 from scripts.research_q8_inputs import COUNTS, check_packet
 from scripts.research_q8_plain import claims
@@ -286,16 +287,58 @@ def score_record(user, ref, record, grade, *, direct_review=False):
     return row
 
 
+def in_role_order(record):
+    """Canonical JSON sorts keys. Reconstruct the recorded traversal without reordering any arrays."""
+    roles, result = record["roles"], record["result"]
+    checked = result["checked"]
+    tasks = checked["tasks"]
+    if len(roles) != len(tasks) or set(roles) != tasks.keys():
+        raise ValueError("checked tasks differ from the recorded roles")
+    ordered = {**checked, "tasks": {role: tasks[role] for role in roles}}
+    return {**record, "result": {**result, "checked": ordered}}
+
+
+def check_ordered(config, users, records):
+    """Rebuild the presented primaries from the original briefs, independently of the live job map."""
+    screen = config["stage"] == "applications"
+    suite = "applications" if screen else config["suite"]
+    views = {case: direct.adjacent(user) for case, user in users.items()}
+    jobs, roles = direct.jobs_for(views, applications_only=screen)
+    if (config["arm"] != direct.ARM or config["presentation"] != "adjacent"
+            or config["jobs_sha256"] != direct.JOBS[suite] or roles != config["roles"]
+            or digest(views) != config["presented_messages_sha256"]
+            or not digest(jobs) == config["presented_jobs_sha256"] == direct.ADJACENT_JOBS[suite]):
+        raise ValueError("changed ordered workload")
+    for name, record in records.items():
+        case = name.removeprefix("citation-")
+        view = views[case]
+        subset = jobs
+        if name.startswith("citation-"):
+            view = direct.adjacent(records[case]["result"]["citation_copy"])
+            subset, _ = direct.jobs_for({case: view})
+        if record["case"] != case or record["presented_sha256"] != digest(view):
+            raise ValueError("changed presented packet")
+        for role in roles[case]:
+            job = subset[f"{case}.{role}"]
+            request = body(job["input"], schema=job["schema"], seed=config["seed"])
+            if record["calls"][role]["request_sha256"] != digest(request):
+                raise ValueError("changed ordered primary request")
+
+
 def evaluate(study, users, key, grades):
     """A rereview is a separate, fresh acceptance obligation and never alters the original outcome."""
     config = study["config"]
     records = study["records"]
+    direct_review = config.get("arm") == direct.ARM
+    if direct_review:
+        records = {name: in_role_order(row) for name, row in records.items()}
     if (grades["study_sha256"] != digest(study) or not grades["grader"].strip()
             or grades["reviews"].keys() != records.keys() or digest(users) != config["messages_sha256"]
             or digest(key) != config["key_sha256"] or users.keys() != key.keys()):
         raise ValueError("independent grades require the exact study, briefs and frozen key")
     n_accept, n_material, n_citation, primary = COUNTS[config["suite"]]
-    direct_review = config.get("arm") == direct.ARM
+    if "presentation" in config:
+        check_ordered(config, users, records)
     if direct_review:
         if config["stage"] == "applications":
             if config["suite"] != "four" or any(records[k]["roles"] != ["applications"] for k in users):

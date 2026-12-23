@@ -34,7 +34,7 @@ def implementation():
     return digest({str(p.relative_to(REPO)): sha(p) for p in paths + [RUBRIC, MANIFEST]})
 
 
-def plan(archive, stage, arm, *, originals=None):
+def plan(archive, stage, arm, *, originals=None, presentation=None):
     suite, seed, reverse = (DIRECT_STAGES if arm == direct.ARM else STAGES)[stage]
     users, key = cohort(archive, suite, originals=originals)
     if arm == direct.ARM:
@@ -50,6 +50,15 @@ def plan(archive, stage, arm, *, originals=None):
              "roles": assigned, "rubric": sha(direct.RUBRIC if arm == direct.ARM else RUBRIC),
              "implementation": implementation(),
              "retries": 0, "citation_rereview": stage in {"historical", "core"}}
+    if presentation is not None:
+        if arm != direct.ARM or presentation != "adjacent":
+            raise ValueError("unselected request presentation")
+        jobs = direct.adjacent_jobs(jobs)
+        presented = digest(jobs)
+        if presented != direct.ADJACENT_JOBS["applications" if stage == "applications" else suite]:
+            raise ValueError("ordered primary workload changed")
+        study.update(presentation=presentation, presented_jobs_sha256=presented,
+                     presented_messages_sha256=digest({k: direct.adjacent(u) for k, u in users.items()}))
     return study, users, key, jobs
 
 
@@ -124,16 +133,17 @@ class Transactions:
         return isolated_bundle(source, original, amended, ref["bundle_sha256"])
 
 
-def review(users, jobs, assigned, arm, write_single, transactions, *, prefix="", screen=False):
+def review(users, jobs, assigned, arm, write_single, transactions, *, prefix="", screen=False, ordered=False):
     """No grading key, prior answers or case IDs in the messages. No retries on incomplete executions."""
     answers, science = {}, {}
     for case, user in users.items():
         answers[case] = {}
+        presented = direct.adjacent(user) if ordered else user
         for role in assigned[case]:
             job = jobs[f"{case}.{role}"]
             label = prefix + case.replace("/", ".") + "." + role
-            if job["input"][1:] != [user]:
-                raise ValueError("expected the complete original message for exactly one brief")
+            if job["input"][1:] != [presented]:
+                raise ValueError("expected the exact presentation of one complete brief")
             status, final = transactions.invoke(label, job["input"], job.get("schema"))
             if arm == "C":
                 science[label] = {**job, "role": role, "case": case, "seed": transactions.seed}
@@ -187,8 +197,12 @@ def review(users, jobs, assigned, arm, write_single, transactions, *, prefix="",
 def workflow(study, users, key, jobs, transactions, *, originals=None):
     """The independent key is used only to authenticate a historical bundle after the model's decision."""
     arm, single = study["arm"], study["write_single"]
+    ordered = "presentation" in study
+    if ordered and (arm != direct.ARM or study["presentation"] != "adjacent"
+                    or digest(users) != study["messages_sha256"] or digest(jobs) != study["presented_jobs_sha256"]):
+        raise ValueError("changed originals or ordered primary jobs")
     results = review(users, jobs, study["roles"], arm, single, transactions,
-                     screen=study.get("stage") == "applications")
+                     screen=study.get("stage") == "applications", ordered=ordered)
     revised = {}
     for case, result in results.items():
         if result["disposition"] != "citation_repair":
@@ -204,7 +218,9 @@ def workflow(study, users, key, jobs, transactions, *, originals=None):
             revised[case] = copy
     if revised:
         fresh, roles = direct.jobs_for(revised) if arm == direct.ARM else instructions(arm, revised)
-        rerun = review(revised, fresh, roles, arm, single, transactions, prefix="citation-")
+        if ordered:
+            fresh = direct.adjacent_jobs(fresh)
+        rerun = review(revised, fresh, roles, arm, single, transactions, prefix="citation-", ordered=ordered)
         for case, row in rerun.items():
             results[case]["rereview"] = row
     return results

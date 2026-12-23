@@ -75,16 +75,6 @@ def load(folder, name):
             users = dict(reversed(users.items()))
         if (cfg["suite"], cfg["seed"]) != (suite, seed):
             raise ValueError("unexpected study settings")
-        if direct:
-            # Canonical JSON sorts object keys. Direct reviews group competing proposals in
-            # the recorded role order. Restore that traversal, leaving all arrays untouched.
-            for record in study["records"].values():
-                roles = record["roles"]
-                checked = record["result"]["checked"]
-                tasks = checked["tasks"]
-                if len(roles) != len(tasks) or set(roles) != tasks.keys():
-                    raise ValueError("checked tasks differ from the recorded roles")
-                checked["tasks"] = {role: tasks[role] for role in roles}
         scores = score(study, users, refs, grades)
     elif "phase" in study:
         scores = plain.evaluate(study, grades)
@@ -316,6 +306,10 @@ def complete(study, grades, scores, earlier):
                                            "targets", "repair_ok", "strict", "basis")))
                    for case, r in ((c, rows[c]) for c in cfg["case_order"])])]
     if cfg["arm"] == DIRECT:
+        if cfg.get("presentation") == "adjacent":
+            text.insert(1, "Primary reviews see the example scenario immediately before its result. "
+                        "All other fields, instructions, schemas and writer inputs retain their original order. "
+                        "The study records separate hashes for the original and presented packets.")
         text.append("The direct protocol grades the evidence needed for the decision and teaching text. "
                     "Incidental inaccuracies are recorded separately. Earlier A/B/C scores use the original rubric.")
         notes = [(case, error) for case, g in grades["reviews"].items() for error in g["auxiliary_errors"]]
@@ -508,6 +502,8 @@ def report(name, loaded, earlier, archive):
                                    for k in ("faithful", "validated", "mapped", "transcribed")})
         else:
             title = "1214 · " + STAGE_NAME[study["config"]["stage"]]
+            if study["config"].get("presentation") == "adjacent":
+                title += " · " + TRIAL["adjacent"]
             if "temperature" in study["config"]:
                 title += f" · temperature {study['config']['temperature']}"
             result, text, delta = complete(study, grades, scores, earlier)

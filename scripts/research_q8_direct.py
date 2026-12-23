@@ -31,6 +31,15 @@ JOBS = {
     "historical": "0a6dd5973a0110165c5f4d25626f749aecbdc670d8c7237c821177a7c9e860ca",
     "core": "7394ed7abb5f7b42a99492121f23ecb6390d74267d8a206e56d0c3ed0d76b0b4",
 }
+# Primary jobs independently checked against the 375 pre-diagnostic request renders.
+ADJACENT_JOBS = {
+    "applications": "ad541292b60f3b63f663389d748f05eb3792a3a16f8f2cf1d78efd2015130932",
+    "four": "16e4cd9b89297febb1f8957ba8050fd50bf0b1f4077de0fd7aebde2476efb89b",
+    "twenty": "47518fa6e7daee6819c0d1310828b183c412c161a905239d7816f552d6af35be",
+    "development": JOBS["development"],
+    "historical": "c58d03e2660413602efa6cb27092f1927306558c1a6f6c4f4ed0c1698ea9c4ee",
+    "core": "4bf91b4525fb379d6eaf98f77f6059a3e0cc37a2c6cdabb7e6c0764845188b6b",
+}
 DETAIL = {
     "applications": (
         "Evaluate every worked result and transfer application at its stated scope. A prediction needs "
@@ -180,6 +189,10 @@ def present(job, role, trial):
     elif trial != "control":
         raise ValueError("unknown direct review trial")
     return {**job, "input": [system, user]}
+
+
+def adjacent_jobs(jobs):
+    return {key: present(job, key.rsplit(".", 1)[1], "adjacent") for key, job in jobs.items()}
 
 
 def finding(item, role, packet):
