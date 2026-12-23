@@ -1,5 +1,56 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 23 December · control repeated both errors; select scenario before result
+
+`q8-1214-control-6af2549` · **2/4**, the same two failures as the
+reversal. The valid shadow and acoustic controls passed. All four
+original request bodies, preflights and token sequences matched.
+All four completion IDs were fresh. Only the first final and reasoning
+digest repeated exactly. The selected roles occupied slots 1, 5, 11,
+15 in the reversal and 1–4 in each new run.
+
+* First failure, 17:08:02–17:14:02 UTC (`cb6a0c66…`). The shadow
+  reviewer reused `s1[215:287]` to object both to the result and to an
+  accurate illustration sentence. It also made three meters of physical
+  height conditional on the way two photos were taken. Grade the first
+  draft insufficient and the second unnecessary. This is a standalone
+  factual proposal in the unchanged control. The full reversal had
+  competing proposals for the necessary result, with a sufficient
+  writer correction. No new failing sole correction in a selected run.
+* 17:16:03–17:19:33 UTC (`696fb9d9…`). The final explicitly predicted
+  the brighter sound without the needed amplitude premise. It submitted
+  no correction. The unchanged input yielded 340 reasoning tokens,
+  versus 2,232 in the reversal. No inference about required reasoning
+  length follows. The record faithfully preserved the miss.
+
+Four natural stops, no retries, no review or server accounting errors.
+18,917 prompt, 2,695 generated, 1,703 reasoning. Model 871.393 s,
+startup 25.596 s, session 906.622 s. Peak RSS 57.1378 GiB, VRAM 23,754
+MiB, process / host swap 0 / 0.1039 GiB. Minimum available RAM 9.8473
+GiB. Both hosts matched 65 files (`58701b82…`) including 41 worker
+and 15 edition 12 files. Study `5b4d7604…`, grades `1bce08ac…`,
+scores `08b943da…`, execution file `669fdad7…`.
+
+**Decision.** The ordered view passed 4/4 on a fresh server and the
+unchanged control repeated both original errors. The ordered run took
+256.278 s longer than this control (+29.41%). The comparison meets the
+selection rule; one such run cannot establish robustness or a causal
+effect. Freeze only the two-line exchange on primary requests. Keep
+the writer on the original full message, `write_single=False`, and
+retain the original packet and presented hashes separately. Restart
+at applications without carrying any credit. Check all 375 prospective
+requests against the pre-inference renders and replay the earlier scores.
+Failure of the same scientific distinction in qualification returns to
+planning. A necessary target with an insufficient sole draft has its
+own pre-agreed writer test.
+
+12/12 calls used; further targeted trials refused. 56,907 prompt,
+9,545 generated, 6,601 reasoning, 2,927.021 model seconds, 3,036.227
+session seconds, $0 API. `baselines/paired_diagnostics.py` matched 20
+selected calls including eight earlier calls on both hosts. Output
+`1214-paired-diagnostics-6af2549.json` (`0cec7f0d…`, file `637c1250…`).
+Edition 12 campaign: 80 verified calls, 40,768.626 model seconds.
+
 ## 23 December · scenario before result passed the four diagnostic roles
 
 `q8-1214-adjacent-6af2549` · **4/4**, versus 2/4 in the matched
