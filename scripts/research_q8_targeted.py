@@ -7,7 +7,7 @@ import time
 
 from briefgen.contracts import canonical, digest, read, save
 from briefgen.runtime import process_identity, sha
-from scripts import research_q8_direct as direct
+from scripts import research_q8_direct as direct, research_q8_wording as wording
 from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_q8_audit import audit_call, check_sequence, read_session, upstream
 from scripts.research_q8_capture import body, capture, check_render, expected_text
@@ -79,6 +79,8 @@ def effort_result(archive, reference_scores):
 
 
 def panel_inputs(archive, tokenizer, trial, earlier):
+    if trial in wording.TRIALS:
+        return wording.panel_inputs(archive, tokenizer, trial, earlier)
     cfg, _, _, jobs = plan(archive, "repeat", direct.ARM)
     panel = archive / REFERENCE / "panel"
     folder = archive / "reports-1214" / REFERENCE
@@ -149,9 +151,10 @@ def prepare(archive, tokenizer, *, trial=None, previous=()):
     """Replay each earlier comparison from raw receipts, including independent grades."""
     if trial is None and not previous:
         return panel_inputs(archive, tokenizer, None, ())  # Original temperature diagnostic.
-    if trial not in ORDERED or len(previous) > 2 or len(set(previous)) != len(previous):
+    experiment = wording.TRIALS if trial in wording.TRIALS else ORDERED
+    if trial not in experiment or len(previous) >= len(experiment) or len(set(previous)) != len(previous):
         raise ValueError("invalid diagnostic sequence or budget")
-    earlier, expected = [], "materiality"
+    earlier, expected, results = [], next(iter(experiment)), {}
     for name in previous:
         if not expected or not checked_name(name).startswith(f"q8-1214-{expected}-"):
             raise ValueError("unexpected diagnostic predecessor")
@@ -163,7 +166,8 @@ def prepare(archive, tokenizer, *, trial=None, previous=()):
         if canonical(study) != canonical(read(folder / "study.json")) or scores != read(folder / "scores.json"):
             raise ValueError("previous diagnostic evidence or grades changed")
         earlier.append({"trial": expected, "run": name, "scores_sha256": digest(scores)})
-        expected = next_trial(expected, scores)
+        results[expected] = scores
+        expected = wording.next_trial(results) if trial in wording.TRIALS else next_trial(expected, scores)
     if trial != expected:
         raise ValueError("diagnostic not authorized by the independently graded sequence")
     return panel_inputs(archive, tokenizer, trial, earlier)
@@ -174,7 +178,8 @@ def from_config(archive, tokenizer, cfg):
 
 
 def first_attempt(archive, worker, trial, previous):
-    existing = {p.name for t in ORDERED for p in archive.glob(f"q8-1214-{t}-*")}
+    experiment = wording.TRIALS if trial in wording.TRIALS else ORDERED
+    existing = {p.name for t in experiment for p in archive.glob(f"q8-1214-{t}-*")}
     if (not worker.name.startswith(f"q8-1214-{trial}-") or worker.name in previous
             or existing != {*previous, worker.name}):
         raise ValueError("retain existing diagnostic attempts; no retries or omitted runs")
@@ -231,10 +236,17 @@ def inspect(worker, settings, controls, old, directory, tokenizer):
     current = session_identity(folder)
     sessions, ids = [old["session"]], set(old["raw_ids"])
     prior = [row["run"] for row in settings.get("earlier", [])]
-    if settings.get("prior_intervention") == EFFORT_RUN or "trial" in settings:
-        prior.append(EFFORT_RUN)
-    if "trial" in settings:
-        prior.append("q8-1214-temperature-a2fd969")
+    if settings.get("trial") in wording.TRIALS:
+        selection = read(worker.parent / wording.LATEST / "panel/selection.json")
+        sessions.extend(selection["comparison"]["sessions"] + selection["excluded_sessions"])
+        ids.update(selection["comparison"]["raw_ids"] + selection["excluded_ids"])
+        if settings["reference"] != wording.LATEST:
+            prior.append(wording.LATEST)
+    else:
+        if settings.get("prior_intervention") == EFFORT_RUN or "trial" in settings:
+            prior.append(EFFORT_RUN)
+        if "trial" in settings:
+            prior.append("q8-1214-temperature-a2fd969")
     for name in prior:
         previous = read(worker.parent / "reports-1214" / name / "study.json")
         sessions.append(previous["session"])
@@ -244,6 +256,8 @@ def inspect(worker, settings, controls, old, directory, tokenizer):
     timed = [r for r in metrics["requests"].values() if r["started"] is not None]
     if (current["model_sha256"] != old["session"]["model_sha256"] or launch["revision"] != metrics["revision"]
             or start["cmd"] != launch["cmd"] or "scripts.research_q8_targeted" not in start["cmd"]
+            or ("trial" in settings and ("--trial" not in start["cmd"]
+                                        or start["cmd"][start["cmd"].index("--trial") + 1] != settings["trial"]))
             or launch["pid"] != int((worker / "worker.pid").read_text()) or stop["code"] != 0
             or end["pid"] != current["pid"] or end["process"][0] != current["boot"]
             or launch["identity"][0] != current["boot"]
@@ -251,7 +265,7 @@ def inspect(worker, settings, controls, old, directory, tokenizer):
             or any(r["started"] < current["start"] or r["ended"] > current["end"] for r in timed)):
         raise ValueError("targeted worker or server identity changed")
     records = {}
-    for case, role in (FOUR if "trial" in settings else ROLES).items():
+    for case, role in assigned(settings).items():
         label = case.replace("/", ".") + "." + role
         row = joined({role: actual[label]})
         records[case] = {"roles": [role], "calls": {role: audits[label]},
@@ -266,20 +280,31 @@ def inspect(worker, settings, controls, old, directory, tokenizer):
                                                      "run.log", "exit-code")}}
 
 
+def assigned(cfg):
+    if cfg.get("trial") in wording.TRIALS:
+        return wording.roles(cfg["trial"])
+    return FOUR if "trial" in cfg else ROLES
+
+
 def score(study, grades, users, key):
     """Standalone role assessments. A factual review can leave a worked inference to its assigned owner."""
     records = study["records"]
     cfg = study["diagnostic"]
-    roles = FOUR if "trial" in cfg else ROLES
+    roles = assigned(cfg)
+    paired = cfg.get("trial") in wording.TRIALS
+    if paired:
+        originals = users
+        users = wording.pair(originals, cfg["trial"])
     if (digest(study) != grades["study_sha256"] or not grades["grader"].strip()
             or grades["reviews"].keys() != records.keys() or records.keys() != roles.keys()):
         raise ValueError("missing targeted grades or changed study")
     if "trial" in cfg:
         labels = [c.replace("/", ".") + "." + r for c, r in roles.items()]
         wire = [(k, cfg["pins"][k]["request"]) for k in labels]
-        if (labels != study["order"] or cfg["order"] != labels or digest(wire) != ORDERED[cfg["trial"]]
+        expected = (wording.TRIALS if paired else ORDERED)[cfg["trial"]]
+        if (labels != study["order"] or cfg["order"] != labels or digest(wire) != expected
                 or cfg["ordered_sha256"] != digest(wire)):
-            raise ValueError("unexpected four-role request inventory")
+            raise ValueError("unexpected diagnostic request inventory")
     outcomes = {}
     for case, role in roles.items():
         record, grade = records[case], grades["reviews"][case]
@@ -288,7 +313,10 @@ def score(study, grades, users, key):
         task = row["tasks"][role]
         if "trial" in cfg:
             pin = cfg["pins"][case.replace("/", ".") + "." + role]
-            view = direct.adjacent(users[case]) if cfg["trial"] == "adjacent" else users[case]
+            adjacent = cfg["trial"] == "adjacent" or (paired and cfg["trial"].endswith("-437"))
+            view = direct.adjacent(users[case]) if adjacent else users[case]
+            if paired and pin["archived"] != digest(originals[case]):
+                raise ValueError("changed archived message")
             if (pin["original"] != digest(users[case]) or pin["presented"] != digest(view)
                     or record["presented_sha256"] != digest(view) or call["request_sha256"] != pin["request"]
                     or (call["execution"] and call["token_ids_sha256"] != pin["tokens"])):
@@ -310,6 +338,8 @@ def score(study, grades, users, key):
                   "grounded": grounded(grade), "educational": grade["educational"], "targets": targets,
                   "sufficient": len(drafts) == len(locations) and all(d["quality"] == "sufficient" for d in drafts)}
         outcomes[case] = {**checks, "passed": all(checks.values()), "drafts": drafts, "locations": locations}
+        if paired:
+            outcomes[case]["actual"] = row["disposition"]
     metrics = study["measurements"]
     totals = metrics["summary"]
     accounting = (metrics["api_usd"] == 0 and not metrics["server_tasks"]["issues"]
@@ -330,7 +360,7 @@ def main():
     source.add_argument("--root", type=Path)
     source.add_argument("--archive", type=Path)
     cli.add_argument("--out", type=Path)
-    cli.add_argument("--trial", choices=tuple(ORDERED))
+    cli.add_argument("--trial", choices=(*ORDERED, *wording.TRIALS))
     cli.add_argument("--previous", type=checked_name, nargs="*", default=[])
     cli.add_argument("--run", type=checked_name)
     cli.add_argument("--tokenizer", type=Path)

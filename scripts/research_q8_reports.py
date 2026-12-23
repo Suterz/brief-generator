@@ -7,7 +7,7 @@ import re
 
 from briefgen.contracts import canonical, digest, read
 from briefgen.runtime import sha
-from scripts import research_q8_comparison as ab, research_q8_plain_audit as plain
+from scripts import research_q8_comparison as ab, research_q8_plain_audit as plain, research_q8_wording as wording
 from scripts.research_q8_direct import ARM as DIRECT
 from scripts.research_q8_inputs import check_packet, cohort
 from scripts.research_q8_installation import installation
@@ -25,7 +25,11 @@ STAGE_NAME = {"applications": "Four application reviews", "first": "Four complet
               "twenty": "Matched 20", "development": "Original 40", "historical": "Historical 35",
               "core": "Independent historical core"}
 TRIAL = {"materiality": "Claim-level materiality", "adjacent": "Scenario immediately before result",
-         "control": "Fresh unchanged control"}
+         "control": "Fresh unchanged control",
+         "wording-original-437": "Original wording · scenario first · 437",
+         "wording-clarified-437": "Clarified copy · scenario first · 437",
+         "wording-clarified-1437": "Clarified copy · original order · 1437",
+         "wording-original-1437": "Original wording · original order · 1437"}
 
 
 def cell(value):
@@ -413,14 +417,38 @@ def targeted(study, grades, scores, earlier):
                      outcome["educational"], outcome["targets"], outcome["passed"], grade["basis"]))
         drafts.extend((label, d["location"], d["quality"], d["text"], d["basis"]) for d in outcome["drafts"])
     result = f"{scores['passed']}/{len(rows)} targeted roles passed; diagnostic only"
+    paired = cfg.get("trial") in wording.TRIALS
+    note = ("The same two full application packets are used within each comparison. "
+            "Only the clarified copies replace “harmonic-rich” with “other sustained” at `example/result[1]`."
+            if paired else "Each call uses the full original packet and role.")
     text = [f"Reference `{cfg['reference']}`. Native effort {cfg['effort']}, temperature {cfg['temperature']}, "
-            f"seed {cfg['seed']}. Each call uses the full original packet and role. No writer or qualification credit. "
+            f"seed {cfg['seed']}. {note} No writer or qualification credit. "
             f"Complete accounting: {cell(scores['accounting'])}.",
             table(("Role", "Science before → after", "Verified", "Supported", "Faithful", "Educational", "Targets",
                    "Passed", "Independent assessment"), rows)]
     if drafts:
         text.extend(["## Submitted proposals", table(("Role", "Target", "Grade", "Text", "Basis"), drafts)])
-    if "trial" in cfg:
+    if paired:
+        results = {}
+        for ref in cfg["earlier"]:
+            prev, _, points = earlier[ref["run"]]
+            if digest(points) != ref["scores_sha256"] or prev["diagnostic"]["trial"] != ref["trial"]:
+                raise ValueError("changed wording comparison")
+            results[ref["trial"]] = points
+        if wording.next_trial(results) != cfg["trial"]:
+            raise ValueError("unexpected wording trial")
+        results[cfg["trial"]] = scores
+        text.extend(["## Original and clarified wording",
+                     "Compare the wording within each seed. The two blocks have different presentations and case orders.",
+                     table(("Trial", "Valid decision", "Flawed decision", "Flawed targets", "Passed"),
+                           [(TRIAL[k], s["outcomes"][wording.VALID]["actual"],
+                             s["outcomes"][wording.FLAWED]["actual"],
+                             ", ".join(t or "withhold" for t in s["outcomes"][wording.FLAWED]["locations"]) or None,
+                             f"{s['passed']}/2") for k, s in results.items()])])
+        if len(results) in {2, 4}:
+            match = wording.contrast(*results.values()) if len(results) == 2 else wording.supported(results)
+            text.append("Prespecified contrast reproduced through this block: " + cell(match) + ".")
+    elif "trial" in cfg:
         comparisons = {"Original reversal": prior}
         for ref in cfg["earlier"]:
             prev, _, points = earlier[ref["run"]]
