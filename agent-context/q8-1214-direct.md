@@ -1,5 +1,76 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 23 December · materiality rejected, adjacent order started
+
+**3/4, up from 2/4 on the original four roles.** No new regression
+against the reversal. The more specific instruction coincided with
+one sufficient shadow correction. The model still accepted both
+acoustic examples. It explicitly tied brightness to stipulated
+amplitudes on the valid one (`cabbbe85…`) while overlooking the effect
+of their absence on the defective one. The latter lost the sufficient
+correction seen at seed 437. No deterministic check or writer can
+recover a missing objection. The one proposal supplied was sufficient;
+the necessary acoustic proposal was absent. In diagnostic scores
+`sufficient` checks only submitted drafts. Exact targets and independent
+science must also pass. No benefit can be attributed to the instruction
+from one comparison.
+
+`q8-1214-materiality-6af2549` · 16:29:54–16:45:57 UTC, four natural
+stops, zero retries, no writer, execution or accounting discrepancies.
+19,073 prompt, 2,962 generated, 1,995 reasoning. Model 927.957 s
+(−376.336 s, −28.85%); 4.335 generated tokens/s. Startup 27.465 s,
+session 963.572 s. Peak sampled RSS 57.1385 GiB, VRAM 23,752 MiB,
+process / host swap 0 / 0.0946 GiB. Minimum available RAM 9.9109 GiB.
+$0 API. Both hosts matched 63 files including 41 worker files and all
+13 files of edition 10. Study `5866e3ab…`, grades `ab3662dd…`, scores
+`2a24a4b6…`, execution file `3311aac2…`. The comparison refused both
+a repeated intervention and an early control. Use unrounded individual
+call times to reproduce totals; summing rounded run times can differ by
+one millisecond.
+
+**Second intervention.** Hypothesis: a preceding scenario may keep
+the authored result from supplying its own givens. Require 4/4 on the
+same four roles. Restore the original systems and swap `result` and
+`scenario` only. The 375-job offline check (`a37d8d7c…`) and all 272
+tests reproduced on both hosts. The four order changes move 77, 77,
+95 and 107 token positions, respectively. No count changes. New
+server `q8-1214-adjacent-6af2549` at 16:47:11 UTC with the original
+weights and settings, 73.156 s after the previous session closed.
+Its plan `f2d1f801…` is bound to the first intervention's graded miss.
+
+## 23 December · materiality, first failure at 16:36:07–16:42:01 UTC
+
+`q8-1214-materiality-6af2549` · `history/brief-07.applications`
+(`20416369…`) accepted the definite prediction at `example/result[1]`.
+It correctly says overtones **can** change quality, then treats that
+possibility as support for the definite audible contrast. No objection,
+withholding or draft appears. The faithful empty record leaves the
+learner with the unsupported claim. The trace considered arbitrarily
+weak upper components. The final still uses the general rule in `d1-2-5`
+without establishing the relative energy. `d1-3-1` permits a difference.
+For upper amplitudes ε times the 440 Hz component, the fraction of energy
+above the fundamental over whole periods is 3ε²/(1+3ε²). It approaches
+zero with all four components present and is unchanged by a common
+gain adjustment. Match duration and loudness; the quality can be nearly
+sinusoidal. No assumption equating loudness with energy is needed.
+Pitch and the `d1-4-1` transfer stand. 988 reasoning tokens, 353.400 s.
+First reading `baselines/q8-1214-materiality-6af2549-first-failure.json`
+(`9fc62950…`).
+
+The earlier shadow pair improved from 1/2 to 2/2. The draft (`f604b408…`)
+conditions the inference on equal angles and level ground, shows the
+factor of three, preserves the unknown second angle and leaves the
+illustration alone. Its witness is `s1[215:287]`. The valid illustration
+(`6b21ec1e…`) was accepted with the same calculation. The proposed edit
+uses two sentences at one source target. A scratch check against the old
+one-sentence citation map correctly rejected that modified packet.
+Comparing the section text separately confirmed only the result changed.
+Material draft assessment does not apply edits or reuse stale citation
+maps. No source packet was changed. `baselines/q8-1214-materiality-6af2549-shadow-pair.json`
+(`8e19235b…`): 4,492 prompt, 1,080 generated, 545 reasoning, 345.023 s
+versus 467.832 s in the reversal. Both hosts matched all 18 call files
+for these three early readings.
+
 ## 23 December · approved four-role comparison, before generation
 
 The reversal passed 2/4 on the selected roles. One specific prediction
