@@ -1,5 +1,40 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 23 December · scenario before result passed the four diagnostic roles
+
+`q8-1214-adjacent-6af2549` · **4/4**, versus 2/4 in the matched
+reversal. The original instructions and every token count were
+preserved. Both valid counterparts passed. Two sufficient drafts,
+no extra actions, no new regressions. The shadow review (`05bd4d04…`)
+quotes the positive rule at `s1[0:128]`. Its explanation also identifies
+the exclusion at `s1[215:287]` in that same authorized record. The
+draft applies the angle condition to the estimate, shows the arithmetic
+and leaves the general illustration intact. The acoustic review
+(`f549b627…`, 16:52:40–17:02:53 UTC) keeps all four frequencies and
+contrasts appreciable upper energy with very weak components. A4 and
+the instrument transfer stand. Repeating the pitch takeaway is optional
+wording cleanup. The valid review uses the explicit slow falloff.
+
+16:47:11–17:06:37 UTC. Four verified natural stops with exact completion
+counts. No retries, writers or paid calls. 18,917 prompt, 3,888 generated,
+2,903 reasoning. Model 1,127.671 s (−176.622 s, −13.54% versus the
+reversal subset); startup 29.860 s; session 1,166.033 s. Peak RSS
+57.0859 GiB, VRAM 23,712 MiB. Peak process / host swap 0.1412 / 0.3376
+GiB during the server session; the separate startup observer sampled
+0.1583 GiB process swap. Minimum available RAM 10.0026 GiB. Both hosts
+matched 64 files (`8ab4100e…`) including 41 worker files and 14 edition
+11 files. Study `7ece849b…`, grades `3ec881d8…`, scores `179556ce…`,
+execution file `becfade9…`. The previous 11 individual pages are unchanged.
+
+**Competing explanation:** the same requests can yield different answers
+across sessions. `q8-1214-control-6af2549` started at 17:07:36 UTC,
+59.153 s after the previous session. Its four original request bodies
+and token vectors match the reversal. Plan `7c83e84e…`, ordered requests
+`55111038…`. Select the order change for a fresh qualification only on
+a verified recurrence of the unnecessary shadow objection or the missed
+acoustic error. A clean or inconclusive control returns to planning.
+This consumes the last four diagnostic calls. No qualification credit.
+
 ## 23 December · materiality rejected, adjacent order started
 
 **3/4, up from 2/4 on the original four roles.** No new regression
