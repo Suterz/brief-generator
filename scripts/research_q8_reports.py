@@ -24,6 +24,8 @@ from scripts.research_q8_telemetry import server_tasks, startup
 STAGE_NAME = {"applications": "Four application reviews", "first": "Four complete reviews", "repeat": "Four in reverse order",
               "twenty": "Matched 20", "development": "Original 40", "historical": "Historical 35",
               "core": "Independent historical core"}
+TRIAL = {"materiality": "Claim-level materiality", "adjacent": "Scenario immediately before result",
+         "control": "Fresh unchanged control"}
 
 
 def cell(value):
@@ -424,6 +426,35 @@ def targeted(study, grades, scores, earlier):
                    "Passed", "Independent assessment"), rows)]
     if drafts:
         text.extend(["## Submitted proposals", table(("Role", "Target", "Grade", "Text", "Basis"), drafts)])
+    if "trial" in cfg:
+        comparisons = {"Original reversal": prior}
+        for ref in cfg["earlier"]:
+            prev, _, points = earlier[ref["run"]]
+            if (ref["scores_sha256"] != digest(points) or prev["order"] != study["order"]
+                    or prev["diagnostic"]["trial"] != ref["trial"]):
+                raise ValueError("changed four-role comparison")
+            comparisons[TRIAL[ref["trial"]]] = prev
+        comparisons[TRIAL[cfg["trial"]]] = study
+        locations = []
+        for label in study["order"]:
+            case, role = label.replace(".", "/", 1).rsplit(".", 1)
+            row = [label]
+            for run in comparisons.values():
+                task = run["records"][case]["result"]["initial"]["tasks"][role]
+                row.append(", ".join(f.get("location", "withhold") for f in task["findings"])
+                           or ("none" if task["verified"] else "incomplete"))
+            locations.append(row)
+        text.extend(["## Matched comparisons",
+                     "Each row uses the same four responsibilities. The original reversal included other calls. "
+                     "Every new session used seed 1437, effort 50 and temperature 1.0. "
+                     "Materiality changes one instruction. Ordering restores the original instruction and swaps "
+                     "only the adjacent scenario and result. A fresh control uses the original requests.",
+                     costs({label: summarize([run["measurements"]["requests"][k] for k in study["order"]])
+                            for label, run in comparisons.items()}),
+                     table(("Role", *comparisons), locations)])
+        auxiliary = [(case, note) for case, grade in grades["reviews"].items() for note in grade["auxiliary_errors"]]
+        if auxiliary:
+            text.extend(["## Auxiliary inaccuracies", table(("Case", "Assessment"), auxiliary)])
     if "prior_intervention" in cfg:
         name = cfg["prior_intervention"]
         trial, _, result_before = earlier[name]
@@ -461,6 +492,8 @@ def report(name, loaded, earlier, archive):
             title = "1214 · Targeted primary reviews"
             if "prior_intervention" in study["diagnostic"]:
                 title += " · temperature 0.7"
+            if "trial" in study["diagnostic"]:
+                title += " · " + TRIAL[study["diagnostic"]["trial"]]
             result, text, delta = targeted(study, grades, scores, earlier)
             grades_summary = {k: scores[k] for k in ("passed", "accounting")}
         elif "phase" in study:

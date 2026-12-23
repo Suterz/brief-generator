@@ -383,6 +383,63 @@ class QualificationTests(TestCase):
 
 
 class PromotionTests(TestCase):
+    def test_four_role_diagnostics_are_bounded_and_cannot_skip_a_predecessor(self):
+        name = "q8-1214-materiality-unit"
+        for trial, previous in [("control", []), ("adjacent", []), ("control", [name, name]),
+                                ("materiality", ["q8-1214-adjacent-unit"]),
+                                ("control", ["a", "b", "c"]), ("both", [])]:
+            with self.assertRaises(ValueError):
+                targeted.prepare(None, None, trial=trial, previous=previous)
+        good = {"accounting": True, "passed": 4, "outcomes": {c: {"execution": True} for c in targeted.FOUR}}
+        missed = {**good, "passed": 3}
+        self.assertEqual(targeted.next_trial("materiality", missed), "adjacent")
+        self.assertIsNone(targeted.next_trial("adjacent", missed))
+        for trial in ("materiality", "adjacent"):
+            self.assertEqual(targeted.next_trial(trial, good), "control")
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                targeted.next_trial(trial, {**good, "accounting": False})
+        for grades in (missed, good):
+            self.assertIsNone(targeted.next_trial("control", grades))
+        with TemporaryDirectory() as tmp:
+            archive = Path(tmp)
+            worker = archive / name
+            worker.mkdir()
+            targeted.first_attempt(archive, worker, "materiality", [])
+            retry = archive / "q8-1214-materiality-retry"
+            retry.mkdir()
+            with self.assertRaisesRegex(ValueError, "retries"):
+                targeted.first_attempt(archive, retry, "materiality", [])
+
+    def test_prior_diagnostic_requires_replayed_scores_and_raw_study(self):
+        name = "q8-1214-materiality-unit"
+        with TemporaryDirectory() as tmp, patch.object(targeted, "inspect", return_value={"raw": "answer"}), \
+                patch.object(targeted, "panel_inputs", return_value=({}, {}, {})), \
+                patch.object(targeted, "cohort", return_value=({}, {})), patch.object(targeted, "score") as replay:
+            archive = Path(tmp)
+            folder = archive / "reports-1214" / name
+            folder.mkdir(parents=True)
+            selection = archive / targeted.REFERENCE / "panel"
+            selection.mkdir(parents=True)
+            save(selection / "selection.json", {"comparison": {"runs": {"install": "q8-install-1214-unit"}}})
+            scores = {"passed": 3, "accounting": True, "outcomes": {c: {"execution": True} for c in targeted.FOUR}}
+            replay.return_value = scores
+            save(folder / "study.json", {"raw": "answer"})
+            save(folder / "scores.json", scores)
+            with self.assertRaises(FileNotFoundError):
+                targeted.prepare(archive, None, trial="adjacent", previous=[name])
+            save(folder / "grades.json", {"reviews": {}})
+            targeted.prepare(archive, None, trial="adjacent", previous=[name])
+            with self.assertRaisesRegex(ValueError, "not authorized"):
+                targeted.prepare(archive, None, trial="control", previous=[name])
+            replay.return_value = {**scores, "passed": 4}
+            with self.assertRaisesRegex(ValueError, "evidence or grades"):
+                targeted.prepare(archive, None, trial="control", previous=[name])
+            save(folder / "scores.json", replay.return_value)
+            targeted.prepare(archive, None, trial="control", previous=[name])
+            save(folder / "study.json", {"raw": "altered"})
+            with self.assertRaisesRegex(ValueError, "evidence or grades"):
+                targeted.prepare(archive, None, trial="control", previous=[name])
+
     def test_never_skip_order_or_admit_a_changed_policy(self):
         with self.assertRaisesRegex(ValueError, "out-of-order"):
             q.workload(None, {}, "twenty", [{"stage": "first"}])

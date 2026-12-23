@@ -16,6 +16,13 @@ from scripts.research_task_architecture import SCOPES
 
 ARM = "B-direct/1"
 RUBRIC = Path(__file__).resolve().parents[1] / "agent-context/q8-1214-direct-rubric.md"
+ORIGINAL = "Give one finding per affected claim, using its exact location ID."
+EXAMPLE_ORDER = ["assumptions", "limits", "origin", "result", "scenario", "steps"]
+MATERIALITY = (
+    "With the stated premises fixed, would this in-scope claim itself still materially mislead a learner "
+    "after errors elsewhere were corrected? Judge its specific assertion at its stated strength and under "
+    "its stated conditions. Give one finding per such claim, using its exact location ID."
+)
 JOBS = {
     "applications": "af0fbb8f86c6d71b802a4fbc0f10ffacee72ce5721d6df230018ee92eedccc2e",
     "four": "4db727a9aca86998a5eeb716770a24f24d30aff29bdedceb6263d85ea0d899f4",
@@ -133,6 +140,46 @@ def workload(suite, users, screen):
         if job["input"][1:] != original[label]["input"][1:] or Path(case).name in json.dumps(job):
             raise ValueError("changed packet or case identifier exposed")
     return jobs, assigned
+
+
+def adjacent(user):
+    """Exchange two adjacent lines of the original example. Keep all other bytes in place."""
+    packet = check_packet(user)
+    example = packet["complete_brief"]["example"]
+    if example is None:
+        return user
+    if list(example) != EXAMPLE_ORDER:
+        raise ValueError("unexpected example order")
+    lines = user["content"].splitlines(keepends=True)
+    i, = [j for j, line in enumerate(lines) if line.startswith('   "result": ')]
+    if not lines[i + 1].startswith('   "scenario": '):
+        raise ValueError("expected adjacent result and scenario")
+    lines[i], lines[i + 1] = lines[i + 1], lines[i]
+    view = {**user, "content": "".join(lines)}
+    if check_packet(view) != packet:
+        raise ValueError("example presentation changed the packet")
+    return view
+
+
+def present(job, role, trial):
+    """Apply one prospective change to an authenticated original job, without editing it."""
+    system, user = job["input"]
+    packet = check_packet(user)
+    example = packet["complete_brief"]["example"]
+    if example is not None and list(example) != EXAMPLE_ORDER:
+        raise ValueError("expected the original example order")
+    if (system != {"role": "system", "content": instruction(role)} or system["content"].count(ORIGINAL) != 1
+            or job["schema"] != schema_for(packet, role)):
+        raise ValueError("expected the original instruction and schema")
+    if trial == "materiality":
+        worked = any(packet["complete_brief"][k] is not None for k in ("example", "transfer"))
+        if worked and role in {"applications", "recorded_facts"}:
+            system = {**system, "content": system["content"].replace(ORIGINAL, MATERIALITY, 1)}
+    elif trial == "adjacent":
+        user = adjacent(user)
+    elif trial != "control":
+        raise ValueError("unknown direct review trial")
+    return {**job, "input": [system, user]}
 
 
 def finding(item, role, packet):

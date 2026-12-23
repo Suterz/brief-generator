@@ -5,6 +5,7 @@ from unittest import TestCase
 
 from briefgen.contracts import digest
 from scripts import research_q8_direct as d
+from scripts.research_holistic import messages_for
 from scripts.research_q8_inputs import check_packet
 from scripts.research_q8_json_roles import instruction
 from scripts.research_q8_protocol import workflow
@@ -47,6 +48,47 @@ class DirectTests(TestCase):
             self.assertEqual(set(job["schema"]["required"]), set(CLEAR))
         with self.assertRaises(ValueError):
             d.jobs_for({"control": self.user}, applications_only=True)
+
+    def test_presentations_are_exclusive_and_leave_plain_briefs_untouched(self):
+        for key, job in self.jobs.items():
+            for change in ("materiality", "adjacent", "control"):
+                self.assertEqual(d.present(job, key.rsplit(".", 1)[1], change), job)
+        packet = check_packet(self.user)
+        packet["complete_brief"]["example"] = {
+            "assumptions": "Assume a calibrated scale.", "limits": "This illustrates the reading.", "origin": ["s1"],
+            "result": "The scale reads 25.", "scenario": "A measurement was made.", "steps": ["step-1"]}
+        for k in ("assumptions", "limits", "result", "scenario"):
+            packet["citation_map"][f"example/{k}[0]"] = packet["citation_map"][LOC]
+        user = messages_for(packet)[1]
+        jobs, _ = d.jobs_for({"secret-case": user})
+        before = deepcopy(jobs)
+        for key, job in jobs.items():
+            role = key.rsplit(".", 1)[1]
+            self.assertEqual(d.present(job, role, "control"), job)
+            wording = d.present(job, role, "materiality")
+            self.assertEqual(wording["input"][1], user)
+            self.assertEqual(wording["schema"], job["schema"])
+            self.assertEqual(wording != job, role in ("recorded_facts", "applications"))
+            text = wording["input"][0]["content"]
+            self.assertEqual(text.replace(d.MATERIALITY, d.ORIGINAL), d.instruction(role))
+            if wording != job:
+                with self.assertRaises(ValueError):
+                    d.present(wording, role, "adjacent")
+            adjacent = d.present(job, role, "adjacent")
+            self.assertEqual(adjacent["schema"], job["schema"])
+            self.assertEqual(adjacent["input"][0], job["input"][0])
+            view = adjacent["input"][1]
+            self.assertEqual(check_packet(view), packet)
+            lines = view["content"].splitlines(keepends=True)
+            i, = [i for i, line in enumerate(lines) if line.startswith('   "scenario": ')]
+            self.assertTrue(lines[i + 1].startswith('   "result": '))
+            lines[i], lines[i + 1] = lines[i + 1], lines[i]
+            self.assertEqual("".join(lines), user["content"])
+            self.assertTrue(d.parse(adjacent, role, COMPLETE, json.dumps(CLEAR))["verified"])
+            for change in ("both", "adjacent", "materiality"):
+                with self.assertRaises(ValueError):
+                    d.present(adjacent, role, change)
+        self.assertEqual(jobs, before)
 
     def test_invalid_action_is_retained_and_blocks_resolution(self):
         for change in ({"source_quote": "A different observation."}, {"source": LOC}, {"source": "other"},

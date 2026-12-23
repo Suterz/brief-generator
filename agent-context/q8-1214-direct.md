@@ -1,5 +1,44 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 23 December · approved four-role comparison, before generation
+
+The reversal passed 2/4 on the selected roles. One specific prediction
+was excused because the broad lesson held. One accurate illustration
+was criticized alongside a faulty measurement inference. The first
+hypothesis is that a common decision about the materiality of each
+assertion will resolve both errors. `materiality` replaces one sentence
+only for recorded facts and applications when a worked example or
+transfer is present. Expect the needed acoustic correction, no extra
+shadow correction and both valid counterparts accepted. Grade every
+draft, including the condition on the shadow inference. The factual
+role may leave the inference to applications without endorsing it.
+
+Require 4/4 independently sound, supported, sufficient, faithful,
+complete responses. After a verified miss, restore every original
+instruction and test `adjacent` once: exchange only the adjacent result
+and scenario lines. Limits stay in place. This supersedes the earlier
+two-line proposal. It tests whether seeing the situation before the
+conclusion improves the distinction between givens and consequences.
+On a 4/4 intervention run only the unchanged `control`. Require a
+repeated original scientific failure in that fresh control to justify
+selection. Stop for planning on two failed interventions, an inconclusive
+control or unresolved execution integrity. One session per condition,
+maximum 12 diagnostic calls, no retries and no qualification credit.
+
+All four primary roles in reversal order, fixed seed 1437, temperature
+1.0, effort 50, original 1214 weights, schema and direct rubric. Ordered
+request digests: `ebac4783…`, `794100a0…`, `55111038…`, respectively.
+`reports-1214/baselines/paired_views.py` verified all 375 prospective
+primaries offline. Materiality changes 68 (+39 tokens each); adjacent
+changes 132 (same token multiplicities). Minimum headroom 1,168.
+The independent baseline replay reproduced all nine scores through
+edition 09. Both premature follow-up conditions were refused. All
+272 local tests passed. The original default candidate remains unchanged
+apart from its executable code fingerprint. Qualification requires a
+separate freeze and new applications → first → repeat → 20 → 40 → 35 →
+core 10. Production, reserved sets, weights and existing evidence stay
+protected.
+
 ## 20 December · next proposed comparison, no inference scheduled
 
 **Planning checkpoint.** B-direct/1 passed 4/4 complete reviews and 2/4
