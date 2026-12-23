@@ -1,5 +1,89 @@
 # Acoustic wording comparison · 23 December 2026
 
+## Result · 19:13 UTC · stop after the first comparison
+
+**Original 1/2, clarified 1/2.** Replacing “harmonic-rich” with “other
+sustained” did not recover the objection. Both reviews of 03 correctly
+used the explicit strengths. Both reviews of 07 left findings and
+unresolved empty. Four faithful records. No correction text, unnecessary
+edits or secondary errors. No writer target. The error can occur without
+the label; its contribution in other settings remains uncertain.
+
+| Trial at `a835f80`, valid then flawed | Reasoning tokens | Model s | Session s | Scores |
+|---|---:|---:|---:|---|
+| `q8-1214-wording-original-437-a835f80` | 480 + 1,142 | 633.004 | 671.297 | `077d5738…` |
+| `q8-1214-wording-clarified-437-a835f80` | 413 + 3,416 | 1,146.538 | 1,185.487 | `a7a86b39…` |
+
+* First failure 18:46:09–18:52:23 UTC (`b5a3c8f4…`). Both original
+  requests, input vectors, reasoning and finals matched the first two
+  ordered qualification calls exactly, with distinct transactions and
+  no cache hits. Prior direct applications on the original acoustic
+  wording: seven valid acceptances, four sufficient corrections in nine
+  flawed reviews across settings. Retain their separate grades.
+* Clarified failure 18:57:57–19:12:59 UTC (`488c95f5…`). Only positions
+  2040–2041 on 03 and 1995–1996 on 07 changed, zero-based. The valid
+  answer explicitly identifies the amplitude dependency. The flawed
+  answer says “No missing premise changes the taught result.” Its appeal
+  to the real-instrument disclaimer cannot supply the upper strengths in
+  the hypothetical. The trace considered imperceptibly weak components
+  and the broader lesson. The final still treated added upper energy
+  as establishing the audible contrast. The A4 and transfer readings
+  stand. Same outcome after 2,274 more reasoning tokens.
+* Both hosts passed 279 tests and reproduced the 375-request preflight
+  `0ca2a855…`, the original and clarified studies `7d9c3525…` and
+  `7f735525…`, and editions 14 and 15. `reports-1214/baselines/wording_results.py`
+  reproduced `1214-wording-results-a835f80.json` (`16e7d407…`, file
+  `3a9617c4…`). Original pages and grades unchanged. Matched 113 files
+  (`d7208fb3…`), including 58 worker files and both complete editions.
+  See `reports-1214/2026-12-23-wording.md` (`b22a9cfc…`),
+  `edition-15/index.md` and `edition-15/execution.json` (`36dcdec8…`).
+* Four uncached natural stops, 29,006 prompt, 6,237 generated including
+  5,451 reasoning, 1,779.542 model seconds, 1,856.784 session seconds,
+  zero retries, truncations, token differences, log issues or API cost.
+  Peak RSS 56.8633 GiB, VRAM 23,692 MiB, process / host swap 0.1411 /
+  0.3420 GiB; startup process swap 0.1583 GiB. Both workers exited 0.
+  Locks free, nine shard stamps unchanged. Edition 15: 88 verified calls
+  including eight postboot 1017, 406,905 prompt, 168,584 generated,
+  141,485 reasoning and 43,518.445 model seconds.
+
+The graded sequence refused both 1437 trials on both hosts. Four of
+eight potential calls used. Close the wording experiment. No adopted
+copy, resampling or fresh qualification. The 3/4 ordered application
+gate remains closed under its own implementation. Return to planning
+on how to judge a consequential prediction when the broad lesson still
+holds. The separate overcorrection of shadow limits remains unresolved.
+Keep both holdouts sealed and the downstream checkpoint in place.
+
+## Authoring guidance to consider at the integration checkpoint
+
+`briefgen/semantic.py` already uses `skills/synthesize/web.md` to ask
+for a setup, a prediction, the reasoning and its limits. One short
+check at that step could prevent a name from supplying a new premise:
+
+> Name the items in a comparison using only what the setup establishes.
+> Try reading the prediction with neutral names, keeping any explicit
+> conditions. If a decisive property disappears, give its source, state
+> it as an input to the hypothetical, or make the prediction conditional.
+> Where several outcomes remain possible, say what the missing input
+> can change. Keep definite results supported by the teaching model.
+
+For instance, an example that gives pigment masses alone should refer
+to “the blue mixture.” Calling it “the more concentrated mixture”
+already settles the question. With equal final volumes, 6 g gives a
+greater concentration than 4 g. With 200 mL and 100 mL respectively,
+the comparison reverses (0.03 vs 0.04 g/mL). An explicit equal-volume
+condition in the answer is sufficient for the conditional conclusion.
+
+Offline on the matched 20, substituting **only** the valid conclusion
+or result into each defective packet restored the entire valid packet
+for gallery lighting, bead counts, pigment, pendulums and shadows. All
+five use a decisive condition in the answer. Keep such conditions and
+ordinary simplifications at the level of the lesson. For new synthetic
+pairs, check that the setup permits an alternative on the defective
+side and that the valid condition excludes it. Keep names neutral on
+both sides before freezing the key. This suggestion has not been tested
+on generated briefs. No production instruction was changed.
+
 ## Prospective decision, before generation
 
 **Prediction.** If the label in the predicted result supplies the missing

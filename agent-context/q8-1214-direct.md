@@ -1,5 +1,14 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 23 December · acoustic wording comparison closed, 19:13 UTC
+
+[Matched original and clarified copies](q8-1214-wording.md) each scored
+1/2. Both valid examples passed. Both flawed predictions were accepted
+without a finding. The first comparison failed, so the second seed and
+benchmark revision did not proceed. Keep B-direct/1 as the research
+reference. No reviewer qualified. The previous gate and every original
+score stand.
+
 ## 23 December · 3/4 ordered applications, return to planning
 
 **Stop.** `q8-1214-ordered-applications-273bd90` lost the acoustic
