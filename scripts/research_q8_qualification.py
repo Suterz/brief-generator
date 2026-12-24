@@ -109,7 +109,7 @@ def science_order(seals, requests):
                 raise ValueError("extraction or follow-up preceded independent inventory submission")
 
 
-def records(folder, users, config, results, transactions, metrics):
+def records(folder, users, config, results, transactions, metrics, *, call_folders=None):
     """A record binds raw answers without hidden reasoning to the exact packet, costs and retained actions."""
     output, used = {}, set()
     inventories = {prefix: read(folder / f"{prefix}science-grades.json")["reviews"]
@@ -127,7 +127,8 @@ def records(folder, users, config, results, transactions, metrics):
             for label, check in transactions.calls.items():
                 if not label.startswith(base):
                     continue
-                raw = optional(folder / f"{label}.response.json")
+                source = folder if call_folders is None else call_folders[label]
+                raw = optional(source / f"{label}.response.json")
                 text = raw["choices"][0]["message"].get("content") if raw else None
                 calls[label.removeprefix(base)] = {**check, "final": text}
                 costs.append(metrics["requests"][label])

@@ -4,6 +4,7 @@ from pathlib import Path
 from briefgen.contracts import canonical, digest, read
 from briefgen.runtime import sha
 from scripts.diagnose_reasoning import ordered_request
+from scripts.research_benchmark_scope import check_active_request
 from scripts.fetch_deepseek_1214 import METADATA, MODEL, PIN as MODEL_PIN
 from scripts.research_q8_capture import LAUNCHER, LIBRARIES, assess, body, check_render, expected_text
 from scripts.research_q8_crossover import REFERENCE, SAMPLERS
@@ -114,6 +115,8 @@ def completion_counts(tokenizer, raw, *, schema, thinking):
 
 def audit_call(folder, label, request, model, *, tokenizer=None, legacy=False, expected=None):
     """Report execution, record syntax and answer identity independently. Do not expose a reasoning trace."""
+    check_active_request(request["messages"])
+
     def path(suffix):
         return folder / f"{label}.{suffix}"
     status = read(path("verification.json"))

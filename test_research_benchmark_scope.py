@@ -7,6 +7,7 @@ from briefgen.contracts import canonical, digest, read
 from briefgen import educational_quality as policy
 from scripts import research_benchmark_scope as scope
 from scripts.research_holistic import messages_for
+from scripts.research_q8_audit import audit_call
 from scripts.research_q8_capture import body
 from scripts.research_q8_comparison import score_one
 from scripts.research_q8_inputs import COUNTS, CORE, MANIFEST, check_policy
@@ -51,6 +52,8 @@ class ActiveResearchTests(TestCase):
         with patch.object(scope, "RETIRED_MESSAGES", {digest(dummy)}):
             with self.assertRaisesRegex(ValueError, "retired"):
                 body([dummy])
+            with self.assertRaisesRegex(ValueError, "retired"):
+                audit_call(None, "renamed", {"messages": [dummy]}, {})
 
     def test_changed_views_and_wrapped_archive_requests_cannot_bypass_exclusion(self):
         question = "Sample question?"

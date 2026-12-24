@@ -1,5 +1,30 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Offline execution checks
+
+Both hosts produced the same 65 supporting files and the same primary
+request identities, including every retained archival render and both
+seeded application blocks. The manifest additionally binds all executable
+files, the rubrics, the model inventory and the budget. The final manifest
+must match between hosts before the first live call.
+
+The worker writes a reservation before dispatch and a receipt after
+independent verification. It reconstructs the exact role and writer
+sequence, validates fresh sessions, IDs, slot logs, timing and memory,
+and checks each block before advancing. A test interruption after two
+answers resumed with the third. An ambiguous reservation stopped without
+redispatch. A changed raw response broke replay. In the synthetic exercise,
+a competing pair invoked one writer, and a malformed answer stayed
+incomplete while subsequent calls ran. These are engineering checks only.
+
+Charge model calls separately and conservatively bound total serving
+time including load and teardown. The safety monitor reserves 30 seconds
+for shutdown. It stops on an OOM event, under 2 GiB of available memory,
+more than 1 GiB of process swap or 2 GiB of additional host swap, under
+8 GiB of free disk, GPU temperature of 88 °C or more, or under 128 MiB
+of free VRAM. Retain raw resource samples, including startup. Missing or
+contradictory execution evidence stops further dispatch.
+
 ## Design and predictions before inference
 
 Measure first attempts under the [independent rubric](q8-1214-direct-rubric.md)
