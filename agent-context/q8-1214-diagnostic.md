@@ -1,5 +1,59 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Missing assumptions · 16 applications twice
+
+The reviewer identified every missing input, including all eight
+omissions without an explicit cue. It also made the same unnecessary
+intervention twice. **15/16 strict at 437 and 13/16 at 1437**. These
+are paired application reviews on four subjects, with 16 distinct
+packets. The only request difference between sessions was the seed.
+
+| Variant | Correct decisions | Strict | Observation |
+|---|---:|---:|---|
+| Implicit omission | 8/8 | 7/8 | One harmful sole edit |
+| Explicit omission | 8/8 | 8/8 | All repairs sufficient |
+| Sufficient premise given | 8/8 | 8/8 | All unchanged |
+| Conditional prediction | 6/8 | 5/8 | Two unnecessary edits, one faulty reason |
+
+* At 20:49:53 and 21:36:40 UTC both answers recognized that the
+  three-liter hypothetical in item 09 is valid, then demanded a more
+  general answer. The lesson already supplies the threshold rule and
+  comparison method. A one-liter pour falls outside the conditional.
+  Both replacements are accurate but unnecessary.
+* At 21:19:18 the second review of travel item 03 accepted the correct
+  conditional while calling equal distances necessary. Ada can travel
+  60 km at 60 km/h in less time than Lin travels 50 km at 40 km/h.
+  This repeats the reasoning error on gallery lighting and downloads.
+* At 21:21:06 the second review of alarm item 04 correctly diagnosed
+  the missing amount and gave the two-liter threshold. It then called
+  the twenty-liter tank containing eight liters an “8-liter tank”.
+  The usual capacity reading makes the required lossless pour and
+  ten-liter trigger impossible. The sole proposal reached the final
+  edit exactly. Count learner harm and an insufficient repair, with
+  the correct objection and faithful recording retained separately.
+
+The 16 dispositions and edit locations repeated. Scientific judgments
+agreed on 15, strict outcomes on 14, and locations together with optional
+source fields on 12. No submitted final repeated exactly. The 16 examples
+passed, as did 12 of 16 transfers. Format and subject vary together.
+There is no evidence here of general failure to notice missing inputs
+or of poorer detection without an explicit cue. The conditional alarm,
+necessity claims and preservation of scenario quantities merit attention
+in planning. Keep the authorized historical block unchanged.
+
+All 32 calls passed execution, schema, recording and slot-release checks.
+Totals: 68,386 prompt, 18,602 generated and 11,281 reasoning tokens;
+5,491.839 call seconds and 5,567.002 serving seconds. Peak RSS 57.2274 GiB,
+VRAM 23,598 MiB, process swap 0.1426 GiB and additional host swap
+0.1665 GiB. Through four blocks: 234 unique calls, 10.652 serving hours,
+24 conditional calls, no re-encoding differences and $0 paid spend.
+
+Both `reports-1214/diagnostic-v3/premises-*/report.md` publications
+reproduced locally, 23 files and 31 links each. Scores at 437
+`b4ce6bcddf6cac29d7f445ce7688afc3017f49ccfd4589c4182a4347c97db2c0`;
+at 1437 `a71ba8c0e985a9a88597f7f3efc5da1f78a7c1e04f9a5306a3bfe152ac14d7a5`.
+These results confer no qualification credit.
+
 ## Development 40 · independent first-attempt results
 
 **38/40 strict, 39/40 matching dispositions, 18/20 complete pairs.**
