@@ -1,5 +1,25 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Descriptive comparisons
+
+Repeated packets could conceal a first failure. On the frozen inventory,
+grouping by packet identity reconstructed 89 first observations from 91
+occurrences. Grouping those first observations by the learner's question
+gave 32 pairs and 25 additional positives. Only the two retained shadow
+objects are decoded from each authenticated historical control file.
+
+After grading, run `python3 -B -m analysis.diagnostic_outcomes --archive
+<receipts>` with the same module path as the accounting step. `--block`
+selects one completed block and `--write` publishes new files. The
+combined report compares repeats, retains both members of each pair,
+and contrasts implicit with explicit omissions and supplied premises
+with conditional results within each subject and seed. It separates
+raw proposals, validated locations, final edits and isolated reviews.
+Invented records verified that a passing repeat cannot replace a failed
+first reading, malformed evidence does not erase a draft, and an unchanged
+request can have a different scientific result. All ten offline analysis
+tests passed against the pinned modules. No change to the reviewer.
+
 ## Reconciliation
 
 After offline study replay, `python3 -B -m analysis.diagnostic_accounting

@@ -1,0 +1,98 @@
+"""Descriptive populations and grades from a fictional scale task only."""
+from copy import deepcopy
+from unittest import TestCase
+from unittest.mock import patch
+
+from analysis.diagnostic_grades import assemble
+from analysis.diagnostic_outcomes import contrasts, describe, distinct_first, repeat_set, select_originals
+from briefgen.contracts import digest
+from test_diagnostic_grades import example
+from test_q8_resolution import LOC
+
+
+def scored(**options):
+    study, users, key, notes = example(**options)
+    calls = study["records"]["sample"]["calls"]
+    for role, answer in calls.items():
+        answer.update(raw_id=role, request_sha256=digest(role), model_sha256="frozen", rendered_sha256=digest(role),
+                      token_ids_sha256=digest(role), final_sha256=digest(answer["final"]), reasoning_sha256="opaque")
+    study["order"] = list(calls)
+    if options.get("clear"):
+        notes["sample"]["roles"]["recorded_facts"].update(science="incorrect", evidence=False)
+        notes["sample"]["educational"] = False
+    counts = (0, 0, 1, 3) if options.get("citation") else (0, 1, 0, 3)
+    with patch.dict("scripts.research_q8_scoring.COUNTS", {"sample": counts}):
+        grades, scores = assemble(study, users, key, notes)
+    return study, users, key, grades, scores
+
+
+class OutcomesTests(TestCase):
+    def test_proposals_writers_citations_and_exclusions_have_separate_counts(self):
+        panel = describe("matched", scored(competing=True))
+        totals = panel["summary"]
+        self.assertEqual((totals["primary"], totals["writers"], totals["strict"]), (3, 1, 1))
+        self.assertEqual(totals["submitted"]["text"]["n"], 2)
+        self.assertEqual(totals["edits"]["writer"]["n"], 1)
+        self.assertTrue(panel["originals"][0]["required"][LOC]["usable"])
+        self.assertEqual(totals["issues"], {})
+        totals = describe("matched", scored(citation=True))["summary"]
+        self.assertEqual(totals["edits"]["attachment"]["n"], 2)
+        self.assertEqual(totals["by_expected"]["citation_repair"]["explicit"], 2)
+        bad = describe("matched", scored(bad_quote=True))["summary"]
+        self.assertEqual(bad["submitted"]["text"]["excluded"], 1)
+        self.assertEqual(bad["by_expected"]["material_correction"]["explicit"], 0)
+        self.assertIn("structural_failure", bad["issues"])
+        self.assertNotIn("execution_failure", bad["issues"])
+        miss = describe("matched", scored(clear=True))["summary"]
+        self.assertEqual(miss["science"], {"incorrect": 1, "correct": 2})
+        self.assertIn("false_material_acceptance", miss["issues"])
+        self.assertNotIn("recording_failure", miss["issues"])
+        self.assertEqual(miss["axes"]["faithful"], 1)
+
+    def test_first_attempt_grouping_cannot_favor_a_passing_repeat(self):
+        first = {"expected": "accept", "case_id": "one", "strict": False, "brief_sha256": "a", "question": "Q"}
+        second = {**first, "case_id": "two", "strict": True, "brief_sha256": "b", "expected": "material_correction"}
+        repeat = {**first, "case_id": "three", "strict": True}
+        single = {**first, "case_id": "four", "question": "R", "brief_sha256": "c"}
+        initial, repeats, pairs, singles = distinct_first([first, second, repeat, single])
+        self.assertEqual(initial, [first, second, single])
+        self.assertEqual(singles, [single])
+        self.assertEqual(repeats, [["one", "three"]])
+        self.assertFalse(pairs[0]["both"])
+        with self.assertRaisesRegex(ValueError, "inconsistent"):
+            distinct_first([first, second, {**repeat, "expected": "citation_repair"}])
+
+    def test_same_request_changed_decision_and_completion_reuse(self):
+        before = select_originals(scored())
+        after = select_originals(scored(clear=True))
+        with self.assertRaisesRegex(ValueError, "reused"):
+            repeat_set("repeat", before, after, same_request=True)
+        for call in after[0]["sample"]["calls"].values():
+            call["raw_id"] += "-second"
+        results = repeat_set("repeat", before, after, same_request=True)
+        self.assertEqual((results["same_science"], results["same_final"], results["same_targets"]), (2, 2, 2))
+        self.assertFalse(results["same_disposition"] or results["same_strict"])
+        with self.assertRaisesRegex(ValueError, "unmatched"):
+            repeat_set("seed", before, after, same_request=False)
+        for call in after[0]["sample"]["calls"].values():
+            call["request_sha256"] += "-seed"
+        self.assertEqual(repeat_set("seed", before, after, same_request=False)["calls"], 3)
+
+    def test_matched_contrasts_preserve_subject_and_seed(self):
+        rows = []
+        for block in ("premises-437", "premises-1437"):
+            for v in ("implicit", "explicit", "fixed", "conditional"):
+                passed = v != "implicit" or block == "premises-437"
+                rows.append({"block": block, "subject": "scale", "variant": v, "case_id": block + "/" + v,
+                             "roles": {"applications": {"science": "correct" if passed else "incorrect",
+                                                         "submitted": "clear"}},
+                             "matched": passed, "strict": passed and v != "conditional", "actual": "accept",
+                             "unnecessary": False, "repair_ok": passed, "proposals": []})
+        result = contrasts(rows)
+        self.assertEqual(result["passed"]["implicit_explicit_science"], {"explicit": 1, "both": 1})
+        self.assertEqual(result["passed"]["fixed_conditional_science"], {"both": 2})
+        self.assertEqual(result["passed"]["fixed_conditional_strict"], {"fixed": 2})
+        with self.assertRaisesRegex(ValueError, "missing variant"):
+            contrasts(rows[:-1])
+        with self.assertRaisesRegex(ValueError, "invalid"):
+            contrasts(rows + [deepcopy(rows[0])])
