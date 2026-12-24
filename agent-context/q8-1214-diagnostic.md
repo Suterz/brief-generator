@@ -1,5 +1,50 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Matched 18 · independent first-attempt results
+
+**13/18 strict.** Nine valid briefs passed. All six substantive defects
+received usable teaching corrections at their required locations; four
+passed strictly. The three citation cases ended incomplete. There were
+no false acceptances or harmful final edits. The 15 matching dispositions
+include two material cases that failed other requirements.
+
+* All three citation cases showed the same failure: the binding role
+  supplied all six necessary attachments with exact witnesses. Five
+  factual or explanation answers also requested text edits using those
+  currently unauthorized sources. Seven invalid drafts were retained.
+  No repair survived the combined validation. The controls with correct
+  citations passed. Check this pattern on development and historical.
+* In gallery lighting, the factual finding incorrectly required equal
+  illumination. Higher incident light on the more reflective white card
+  also suffices. The error was in the operative reason supplied to the
+  writer. The writer correctly left the actual comparison open.
+* On flawed shadows, recorded facts treated an unverified angle as a
+  failed condition, adding an unnecessary limits edit. The writer fixed
+  the result but had no authority over that separate target. Across the
+  eight identical shadow requests from the earlier full controls and
+  this run, seven role judgments and both dispositions agreed. Only one
+  of the two strict case results agreed. No final text was identical.
+
+The submitted judgments scored 51/58 scientifically, including 18/18
+bindings and 4/4 applications. All six writers supplied sufficient edits.
+The factual and educational content remained adequate in the three
+incomplete citation cases; their evidence defects remain unresolved.
+The independent readings identify ten auxiliary inaccuracies and the
+support that survives them. The pendulum writer omitted an extra claim
+about motion outside the supplied small-angle model.
+
+All 64 calls matched uncached execution, schema, slot release and token
+checks. There were 143,181 prompt tokens, 50,041 generated tokens, 36,108
+retokenized reasoning tokens, 13,674.448 model seconds and 13,717.724
+serving seconds. Peak RSS 57.910 GiB; VRAM 23,792 MiB; process swap
+0.1583 GiB; additional host swap 0.2350 GiB. No safety stop. Paid spend
+$0. Continue unchanged; no qualification credit.
+
+`reports-1214/diagnostic-v3/matched/report.md` links each reading and
+the complete execution ledger. Local replay reproduced 25 files with
+33 valid report links. Study `9ea1ff060944dda41ab0ca6e1782d05ab735057b44d05db6bec86dfe3058e07e`;
+scores `5b04f297b805a4c7563a2a1030a6bb210cf9cb95e20fb5683c106abb61bb2005`.
+
 ## Locating a lost citation repair
 
 The first two citation cases in the matched block expose two possible
