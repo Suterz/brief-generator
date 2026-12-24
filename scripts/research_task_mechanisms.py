@@ -1,4 +1,4 @@
-"""Isolate task framing and test closure of otherwise unverified roles."""
+"""Test closure of otherwise unverified roles."""
 import argparse
 import json
 import os
@@ -11,13 +11,6 @@ from scripts.research_openai_baseline import INSTRUCTION, reserve_and_run
 from scripts.research_openai_r1 import final_text, payload_for
 
 
-HOLISTIC_FIRST = (
-    "\n\nBefore restricting the output to this task, apply the complete-brief educational "
-    "policy to decide which proposed changes would actually have to block delivery. Then "
-    "output only the blocking findings belonging to your assigned role. Do not generate "
-    "a separate list of ways to make the assigned topic more precise. The overall lesson "
-    "may be sound even though a specific unsupported prediction still requires correction."
-)
 CLOSURE = (
     "Complete only the named review responsibilities on the full brief. Re-read their exact "
     "instructions independently. You are not given previous judgments. Preserve the policy and "
@@ -26,23 +19,6 @@ CLOSURE = (
     "Within each role keep its two CHECK lines followed by its original verdict lines. "
     "Include a short evidence-grounded comparison with a plausible alternate interpretation."
 )
-
-
-def framing(prior):
-    archived = read(prior / "requests.json")
-    key = read(prior / "grading-key.json")
-    jobs, grading = {}, {}
-    for case, row in key.items():
-        if row["topic"] != "01":
-            continue
-        label = f"{case}.premises"
-        payload = archived[label]
-        system, user = payload["input"]
-        jobs[label] = {**payload, "input": [{**system, "content": system["content"] + HOLISTIC_FIRST}, user]}
-        grading[case] = row
-    if len(jobs) != 2:
-        raise ValueError("expected both original acoustics premise requests")
-    return jobs, grading, {}
 
 
 def closure(prior):
@@ -121,29 +97,23 @@ def evaluate(prior, out, mode, jobs, roles):
             continue
         packet = json.loads(request["input"][1]["content"])
         text = final_text(read(out / f"{label}.response.json"))
-        case = label.removesuffix(".premises") if mode == "framing" else label
+        case = label
         result = results[case]
-        if mode == "framing":
-            try:
-                result["diagnostic"] = checked_findings(text, packet, "premises")
-            except ValueError as error:
-                result["diagnostic"] = {"verified": False, "protocol_error": str(error)}
+        scoped = {role: [] for role in roles[case]}
+        try:
+            for line in text.strip().splitlines():
+                role, fragment = line.split("|", 1)
+                scoped[role].append(fragment)
+            additions = {}
+            for role, lines in scoped.items():
+                verdict, checks = check_witnesses("\n".join(lines), packet)
+                additions[role] = {**checked_findings(verdict, packet, role, role_contract=True),
+                                   "evidence_checks": checks, "closure": True}
+        except (ValueError, KeyError) as error:
+            result["closure_protocol_error"] = str(error)
         else:
-            scoped = {role: [] for role in roles[case]}
-            try:
-                for line in text.strip().splitlines():
-                    role, fragment = line.split("|", 1)
-                    scoped[role].append(fragment)
-                additions = {}
-                for role, lines in scoped.items():
-                    verdict, checks = check_witnesses("\n".join(lines), packet)
-                    additions[role] = {**checked_findings(verdict, packet, role, role_contract=True),
-                                       "evidence_checks": checks, "closure": True}
-            except (ValueError, KeyError) as error:
-                result["closure_protocol_error"] = str(error)
-            else:
-                result["tasks"].update(additions)
-                result["disposition"] = decide(result["tasks"].values())
+            result["tasks"].update(additions)
+            result["disposition"] = decide(result["tasks"].values())
     save(out / "task-results.json", results)
 
 
@@ -151,10 +121,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("prior", "out", "ledger"):
         parser.add_argument(f"--{name}", type=Path, required=True)
-    parser.add_argument("--mode", choices=("framing", "closure", "holistic", "historical-holistic"), required=True)
+    parser.add_argument("--mode", choices=("closure", "holistic", "historical-holistic"), required=True)
     args = parser.parse_args()
     os.umask(0o077)
-    jobs, key, roles = {"framing": framing, "closure": closure, "holistic": holistic,
+    jobs, key, roles = {"closure": closure, "holistic": holistic,
                         "historical-holistic": historical_holistic}[args.mode](args.prior)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "requests.json", jobs)

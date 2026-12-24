@@ -31,7 +31,7 @@ def fixture(remaining):
         observations = []
         for role in roles:
             row = {"role": role, "kind": "clear"}
-            if (role == "applications" and case in TARGETS) or (role == "recorded_facts" and case == CASES[3]):
+            if role in {"applications", "recorded_facts"} and case in TARGETS:
                 row.update(kind="material", location=TARGETS[case],
                            replacements=[F_EDIT if role == "recorded_facts" else A_EDIT])
                 if role == "recorded_facts":
@@ -107,7 +107,7 @@ class IndependentTranscriptionTests(TestCase):
     def test_faithful_error_cannot_advance_and_correct_science_cannot_mask_reference_loss(self):
         study, grades = fixture(False)
         self.assertTrue(evaluate(study, grades)["screen_passed"])
-        label = "history.brief-07.applications"
+        label = "fresh.dev-07.applications"
         study["science"][label]["science"] = "incorrect"
         with self.assertRaisesRegex(ValueError, "exact study"):
             evaluate(study, grades)
@@ -115,7 +115,7 @@ class IndependentTranscriptionTests(TestCase):
         self.assertFalse(failed["screen_passed"])
         self.assertTrue(all(item["faithful"] for item in failed["extractions"].values()))
         study["science"][label]["science"] = "correct"
-        value = grades["reviews"]["history.brief-07.extract"]
+        value = grades["reviews"]["fresh.dev-07.extract"]
         value["references"] = False
         with self.assertRaisesRegex(ValueError, "contradictory"):
             evaluate(study, grades)
@@ -140,9 +140,9 @@ class IndependentTranscriptionTests(TestCase):
     def test_faithful_extraction_cannot_supply_grounding_for_a_correct_conclusion(self):
         for field, value in GROUNDED.items():
             study, grades = fixture(False)
-            study["science"]["history.brief-07.applications"][field] = not value
+            study["science"]["fresh.dev-07.applications"][field] = not value
             result = evaluate(study, {**grades, "study_sha256": digest(study)})
-            self.assertEqual((result["science_correct"], result["grounded"]), (4, 3))
+            self.assertEqual((result["science_correct"], result["grounded"]), (2, 1))
             self.assertTrue(all(r["faithful"] and r["validated"] for r in result["extractions"].values()))
             self.assertFalse(result["screen_passed"])
 

@@ -148,21 +148,21 @@ class ScopedReviewerTests(unittest.TestCase):
     def test_unanchored_scope_with_a_conflicting_case_is_uncertain(self):
         def call(name, skill, packet, schema, tokens):
             if name == "case-alternative":
-                return {"alternative": {"changed_variable": "relative amplitude",
-                                        "changed_input": "weak harmonics",
+                return {"alternative": {"changed_variable": "soil moisture",
+                                        "changed_input": "dry soil",
                                         "matching_case": "A.",
-                                        "case": "The tone sounds dull."}}
+                                        "case": "The seed does not germinate."}}
             if name == "case-effect":
                 return {"rule": "obeys", "reason": "The rule is unchanged."}
             if name in {"case-case-scope", "case-case-scope-contract"}:
                 return {"scope": "outside", "basis": "unstated", "anchors": [],
-                        "reason": "The amplitude is unspecified."}
+                        "reason": "Soil moisture is unspecified."}
             if name == "case-outcome":
-                return {"outcome": "conflicts", "reason": "Dull versus bright."}
+                return {"outcome": "conflicts", "reason": "No germination versus germination."}
             raise AssertionError(name)
 
         status, detail = alternatives(call, "case", lambda name: name,
-                                      {"text": "The harmonic-rich tone sounds brighter."}, {}, {})
+                                      {"text": "The seed germinates in warm soil."}, {}, {})
         self.assertEqual(status, "uncertain")
         self.assertEqual(detail["case_scope"]["scope"], "uncertain")
 
@@ -237,15 +237,15 @@ class ScopedReviewerTests(unittest.TestCase):
         self.assertGreater(checks[1][1], checks[0][1])
 
     def test_free_or_unstated_scope_cannot_be_declared_outside(self):
-        row = {"text": "The two tones are equally loud and the second contains harmonics."}
-        changed = {"changed_variable": "relative harmonic amplitudes",
-                   "changed_input": "relative harmonic amplitudes",
-                   "case": "The harmonics are extremely weak."}
+        row = {"text": "The two seeds are in equally warm soil."}
+        changed = {"changed_variable": "soil moisture",
+                   "changed_input": "soil moisture",
+                   "case": "The second seed is dry."}
         outputs = [
             {"scope": "outside", "basis": "free", "anchors": [],
-             "reason": "The setup leaves the relative amplitudes free."},
+             "reason": "The setup leaves soil moisture free."},
             {"scope": "outside", "basis": "unstated", "anchors": [],
-             "reason": "The target does not specify the relative amplitudes."},
+             "reason": "The target does not specify soil moisture."},
         ]
         for output in outputs:
             with self.subTest(output=output["basis"]):

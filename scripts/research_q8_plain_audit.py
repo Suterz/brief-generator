@@ -123,7 +123,7 @@ def inspect(archive, run, tokenizer, *, prior=None):
         text = final_text(folder, label) if status["scorable"] else ""
         results[label] = extraction_record(status, text, finals, check_packet(packets[case]), audit["response_sha256"])
     if (canonical(results) != canonical(captures) or len(calls) - len(jobs) != finished["extraction_calls"]
-            or study["budget"] != (18 if prior else 8) or len(calls) > study["budget"]):
+            or study["budget"] != (9 if prior else 4) or len(calls) > study["budget"]):
         raise ValueError("unexpected extraction results or diagnostic call count")
     check_sequence(metrics, calls)
     return {"run": run, "phase": phase, "prior": prior, "science_sha256": digest(seal),
@@ -135,6 +135,9 @@ def inspect(archive, run, tokenizer, *, prior=None):
 
 def evaluate(study, grades):
     extracts = study["extractions"]
+    if any(label.rsplit(".", 1)[0].replace(".", "/", 1) not in CASES
+           for field in ("extractions", "science", "previous_science") for label in study[field]):
+        raise ValueError("outside the active application controls")
     if (grades["study_sha256"] != digest(study) or grades["extraction_sha256"] != study["extraction_sha256"]
             or not grades["grader"].strip() or grades["reviews"].keys() != extracts.keys()):
         raise ValueError("independent fidelity grades must cover this exact study")
@@ -189,7 +192,7 @@ def evaluate(study, grades):
             "extractions": outcomes, "order_stable": stable, "execution": execution,
             "screen_passed": (execution and correct == supported == len(science) and complete and all(stable.values())
                               and (len(science), len(outcomes), len(stable)) ==
-                              ((4, 4, 0) if study["phase"] == "applications" else (12, 6, 2)))}
+                              ((2, 2, 0) if study["phase"] == "applications" else (6, 3, 1)))}
 
 
 def main():

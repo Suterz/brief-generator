@@ -6,7 +6,7 @@ from pathlib import Path
 
 from briefgen import semantic
 from briefgen.contracts import check_brief, digest, read, save, verify_snapshots
-from briefgen.educational_quality import evaluation_policy, expected_decision
+from briefgen.educational_quality import check_bundle, evaluation_policy, expected_decision
 from briefgen.reviewer_v8 import REVIEW_PROFILES, review_bundle, reviewer_fingerprint
 from briefgen.runtime import Calls
 
@@ -105,6 +105,7 @@ def main():
                 record_path = out / f"review-v8-{label}.json"
                 directory = args.root / relative
                 bundle = read(directory / "bundle.json")
+                check_bundle(bundle)
                 bundle_sha = digest(bundle)
                 if record_path.exists():
                     record = read(record_path)

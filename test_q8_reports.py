@@ -69,9 +69,9 @@ class ReportTests(TestCase):
             path = root / names[-1]
             study, grades = read(path / "study.json"), read(path / "grades.json")
             grades["reviews"]["B.fresh.dev-07.applications"]["evidence"] = False
-            label = "B.history.brief-07.applications"
+            label = "A.fresh.dev-07.applications"
             study["reviews"][label].update(
-                final='{"findings":[{"location":"example/result[1]","replacement":"Excluded suggestion."}]}',
+                final='{"findings":[{"location":"example/result[0]","replacement":"Excluded suggestion."}]}',
                 task={"verified": False, "findings": [], "protocol_error": "Invalid witness."})
             grades["reviews"][label]["repair"] = "insufficient"
             grades["study_sha256"] = digest(study)
@@ -81,7 +81,7 @@ class ReportTests(TestCase):
             out = root / "first"
             publish(archive, names, out)
             page = (out / (names[-1] + ".md")).read_text()
-            self.assertIn("B 2/4 strict, 1/2 sufficient drafts", page)
+            self.assertIn("B 1/2 strict, 1/1 sufficient drafts", page)
             self.assertIn("insufficient | no | no | Excluded suggestion.", page)
             self.assertIn("sufficient | yes | no | Use the condition.", page)
             self.assertIn("Invalid witness.", page)
@@ -99,7 +99,7 @@ class ReportTests(TestCase):
                 applications(root, run)
             log = archive / name / "panel/model.log"
             log.parent.mkdir(parents=True)
-            log.write_text("".join(LOG.replace("task 0", f"task {i}") for i in range(9)))
+            log.write_text("".join(LOG.replace("task 0", f"task {i}") for i in range(5)))
             path = root / name
             study = read(path / "study.json")
             study["sessions"][name]["session_sha256"] = {"model.log": sha(log)}
@@ -108,9 +108,9 @@ class ReportTests(TestCase):
             save(path / "grades.json", grades)
             save(path / "scores.json", ab.evaluate(study, grades))
             out = root / "first"
-            self.assertEqual(publish(archive, names, out)["calls"], 16)
-            self.assertIn("9 server launches for 8 client calls", (out / (name + ".md")).read_text())
-            self.assertIn(f"| {name} | 8 | 9 | 9 | 0 | 1 |", (out / "index.md").read_text())
+            self.assertEqual(publish(archive, names, out)["calls"], 8)
+            self.assertIn("5 server launches for 4 client calls", (out / (name + ".md")).read_text())
+            self.assertIn(f"| {name} | 4 | 5 | 5 | 0 | 1 |", (out / "index.md").read_text())
 
     def test_completion_counts_keep_order_and_distinguish_fresh_citation_calls(self):
         call = {"completion_counts": {"difference": 0}}
@@ -134,12 +134,12 @@ class ReportTests(TestCase):
                 applications(root, name, miss=name == names[-1])
             out = root / "first"
             costs = publish(archive, names, out)
-            self.assertEqual((costs["attempts"], costs["reasoning_tokens"], costs["call_seconds"]), (16, 320, 336))
+            self.assertEqual((costs["attempts"], costs["reasoning_tokens"], costs["call_seconds"]), (8, 160, 168))
             data = read(out / "execution.json")["runs"][names[-1]]
-            self.assertEqual(data["grades"]["B"]["verified"], 4)
-            self.assertEqual(data["grades"]["B"]["strict"], 3)
-            self.assertEqual(data["scientific_regressions"], ["B.history.brief-07.applications"])
-            self.assertIn("B.history.brief-07.applications", (out / "index.md").read_text())
+            self.assertEqual(data["grades"]["B"]["verified"], 2)
+            self.assertEqual(data["grades"]["B"]["strict"], 1)
+            self.assertEqual(data["scientific_regressions"], ["B.fresh.dev-07.applications"])
+            self.assertIn("B.fresh.dev-07.applications", (out / "index.md").read_text())
             self.assertIn("Scope &#124; premise", (out / "archives.md").read_text())
             with self.assertRaisesRegex(ValueError, "fresh edition"):
                 publish(archive, names, out)
@@ -158,16 +158,16 @@ class ReportTests(TestCase):
         next(iter(study["science"].values()))["science"] = "incorrect"
         grades["study_sha256"] = digest(study)
         result, text, _ = transcription(study, plain.evaluate(study, grades))
-        self.assertIn("11/12 correct scientific reviews; 6/6 faithful extractions; screen failed", result)
+        self.assertIn("5/6 correct scientific reviews; 3/3 faithful extractions; screen failed", result)
         self.assertIn("under reversal", text[-1])
 
     def test_comparison_intersects_checks_per_brief_and_counts_c_extraction_once(self):
         study, grades = fixture(False)
         study.update(run="q8-1214-c-applications-test",
-                     measurements={"summary": {"calls": 8, "reasoning_tokens": 50, "call_seconds": 84}})
+                     measurements={"summary": {"calls": 4, "reasoning_tokens": 50, "call_seconds": 84}})
         study["audits"].update({label: {"execution": True, "contract": "unconstrained"}
                                 for label in study["science"]})
-        study["science"]["history.brief-07.applications"]["evidence"] = False
+        study["science"]["fresh.dev-03.applications"]["evidence"] = False
         grades["reviews"]["fresh.dev-07.extract"].update(references=False, faithful=False)
         grades["study_sha256"] = digest(study)
         assessed = plain.evaluate(study, grades)
@@ -175,11 +175,11 @@ class ReportTests(TestCase):
             root, name = Path(tmp), "q8-1214-ab-example"
             applications(root, name, miss=True)
             comparison, lines = application_comparison(load(root, name), (study, grades, assessed))
-        self.assertEqual([v["passed_review"] for v in comparison.values()], [4, 3, 2])
-        self.assertEqual([v["sufficient_raw_proposals"] for v in comparison.values()], [2, 1, 2])
-        self.assertIn("| C | 2 | 2 | 8 | 50 | 84 |", "\n".join(lines))
-        self.assertIn("| history/brief-07 | pass | science, grounding, targets | grounding |", lines[-1])
-        self.assertIn("| fresh/dev-07 | pass | pass | fidelity |", lines[-1])
+        self.assertEqual([v["passed_review"] for v in comparison.values()], [2, 1, 0])
+        self.assertEqual([v["sufficient_raw_proposals"] for v in comparison.values()], [1, 0, 1])
+        self.assertIn("| C | 0 | 1 | 4 | 50 | 84 |", "\n".join(lines))
+        self.assertIn("| fresh/dev-03 | pass | pass | grounding |", lines[-1])
+        self.assertIn("| fresh/dev-07 | pass | science, grounding, targets | fidelity |", lines[-1])
 
     def test_link_counts_reject_cross_role_groups_and_do_not_count_invented_ids(self):
         lines = {"A01": f"See {RESULT} and s1.", "A02": "s1 and s2.", "A03": "See s10, s2-1."}

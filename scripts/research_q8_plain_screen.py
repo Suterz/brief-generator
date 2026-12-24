@@ -18,9 +18,9 @@ from scripts.research_q8_plain import KINDS, check_observations, extraction_job,
 from scripts.research_task_architecture import SCOPES, joined
 
 
-PLAIN_SHA = "d14607b42d870b8a27d56b0de824286fd16b4619023f3903db30c94f77d64c4c"
+PLAIN_SHA = "4cb01cb345153251d9e3f8888960f564b19b9f8058edf55b95860951c022d8ef"
 RUBRIC = REPO / "agent-context/q8-1214-rubric.md"
-REVERSE = (CASES[1], CASES[3])
+REVERSE = (CASES[1],)
 
 
 def jobs_for(archive, phase):
@@ -152,7 +152,7 @@ def prior_science(folder, archive):
     captures = read(folder / "extractions.json")
     if (read(folder / "science.json") != seal or finished["science_grades_sha256"] != digest(inventory)
             or finished["extraction_sha256"] != sha(folder / "extractions.json")
-            or finished["extraction_calls"] != 4 or fidelity["extraction_sha256"] != finished["extraction_sha256"]
+            or finished["extraction_calls"] != len(CASES) or fidelity["extraction_sha256"] != finished["extraction_sha256"]
             or not fidelity["grader"].strip() or fidelity["reviews"].keys() != captures.keys()
             or not all(item["science"] == "correct" and grounded(item) for item in inventory["reviews"].values())
             or not all(item["faithful"] is True and item["basis"].strip() for item in fidelity["reviews"].values())
@@ -163,7 +163,7 @@ def prior_science(folder, archive):
 
 
 def verified_prior(folder, archive):
-    """Before a further 18 requests, replay the first phase and its independent scoring on this host."""
+    """Before a further nine requests, replay the first phase and its independent scoring on this host."""
     from scripts.research_q8_plain_audit import inspect
     from scripts.research_q8_selection import graded, station_tokenizer
 
@@ -220,7 +220,7 @@ def run(root, out, phase, prior):
     with session(root, out, MODEL) as call:
         save(out / "study.json", {"phase": phase, "controls": PIN, "scientific_plan": PLAIN_SHA,
                                   "rubric": sha(RUBRIC), "order": list(jobs), "prior": str(prior) if prior else None,
-                                  "prior_records": digest(previous), "budget": 8 if applications else 18})
+                                  "prior_records": digest(previous), "budget": 4 if applications else 9})
         for label, job in jobs.items():
             capture(call, label, job["input"])
         seal = freeze(out, jobs)

@@ -1,4 +1,4 @@
-"""Bounded, stateless external reference experiment on four historical briefs."""
+"""Bounded, stateless external reference experiment on the retained historical pair."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from briefgen.contracts import canonical, digest, read, save
+from scripts.research_benchmark_scope import check_active_request
 from scripts.research_holistic import frozen_cases, messages_for
 
 
@@ -51,6 +52,8 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def request(endpoint, payload, key):
+    if isinstance(payload.get("input"), list):
+        check_active_request(payload["input"])
     request_data = Request("https://api.openai.com/v1/" + endpoint, data=canonical(payload),
                            headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     try:
@@ -64,6 +67,7 @@ def request(endpoint, payload, key):
 
 
 def payload_for(messages, limit):
+    check_active_request(messages)
     return {"model": MODEL, "input": messages, "reasoning": {"effort": "high"},
             "max_output_tokens": limit, "store": False, "service_tier": "default",
             "truncation": "disabled"}
@@ -81,11 +85,11 @@ def estimate(tokens, limit):
 
 def freeze(root, manifest, archive):
     whole = archive / "holistic-deepseek-ab531a4"
-    packets, key = frozen_cases(root, manifest, "01,02,05,16,28")
-    if packets != read(whole / "packets.json"):
+    packets, key = frozen_cases(root, manifest, "02,05,16,28")
+    prior = read(whole / "packets.json")
+    if packets != {name: prior[name] for name in packets}:
         raise ValueError("regenerated whole-brief packets differ from the archived study")
-    revisions = {"01": archive / "focused-history-transfer-3169200/screen",
-                 "28": archive / "focused-history-1205baa/screen"}
+    revisions = {"28": archive / "focused-history-1205baa/screen"}
     adjusted = archive / "focused-history-c7b6798/screen"
     panel = []
     for name, case in key.items():
@@ -113,8 +117,8 @@ def freeze(root, manifest, archive):
                 if packet[field] != original[field]:
                     raise ValueError("focused capture changed the frozen brief or citation scope")
             panel.append((case, "focused", task, local_messages, source))
-    if len(panel) != 30 or sum(row[1] == "holistic" for row in panel) != 4:
-        raise ValueError("R1 requires exactly four whole-brief and 26 focused requests")
+    if len(panel) != 14 or sum(row[1] == "holistic" for row in panel) != 2:
+        raise ValueError("R1 requires exactly two whole-brief and 12 focused requests")
     random.Random(6201).shuffle(panel)
     jobs, grading = {}, {}
     for i, (case, arm, task, messages, source) in enumerate(panel, 1):
@@ -164,7 +168,7 @@ def main():
         raise ValueError("R1 panel cannot fit the approved Standard tier budget")
     save(args.out / "reservation.json", {"reserved_microusd": reserve, "limit_microusd": BUDGET,
                                         "counted_input_tokens": incoming, "requested_calls": len(jobs)})
-    print(f"reserved ${reserve / 1e6:.2f} for 30 first attempts; no retries", flush=True)
+    print(f"reserved ${reserve / 1e6:.2f} for {len(jobs)} first attempts; no retries", flush=True)
 
     def capture(label):
         started = time.monotonic()

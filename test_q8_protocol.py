@@ -28,9 +28,9 @@ class WorkflowTests(TestCase):
         self.folder.mkdir()
 
     def test_stages_have_two_independent_controls_and_no_other_suites(self):
-        self.assertEqual(tuple(STAGES), ("first", "repeat", "twenty", "development", "historical", "core"))
-        self.assertEqual(STAGES["first"], ("four", 437, False))
-        self.assertEqual(STAGES["repeat"], ("four", 1437, True))
+        self.assertEqual(tuple(STAGES), ("first", "repeat", "matched", "development", "historical", "core"))
+        self.assertEqual(STAGES["first"], ("controls", 437, False))
+        self.assertEqual(STAGES["repeat"], ("controls", 1437, True))
         self.assertEqual(STAGES["core"], ("core", 1437, True))
 
     def test_missing_role_execution_cannot_be_replaced_by_an_adjudicator(self):

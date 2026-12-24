@@ -77,21 +77,6 @@ def application_text(text, packet, *, allow_transfer=False, conditional_contrast
     return "\n".join(remaining), proof
 
 
-def applications(call, prior, out, rows):
-    requests = read(prior / "history/requests.json")
-    out.mkdir()
-    call.out = out
-    for case in ("brief-03", "brief-07"):
-        role = "applications"
-        label = f"{case}.{role}"
-        messages = adjusted(requests[label]["input"], RESULT_PROOF)
-        packet = json.loads(messages[1]["content"])
-        status = receipt(call, label, messages)
-        text = final_text(out, label) if status["scorable"] else ""
-        rows[case]["tasks"][role] = parse_application(role, status, text, packet)
-    save(out / "task-results.json", {case: joined(row["tasks"]) for case, row in rows.items()})
-
-
 def explanation(call, prior, out, rows):
     out.mkdir()
     call.out = out
@@ -175,7 +160,7 @@ def main():
     else:
         if not args.prior or not args.normalized:
             parser.error("provide --fresh or both --prior and --normalized")
-        h, c = (read(args.normalized / f"{name}.json") for name in ("history", "compact"))
+        c = read(args.normalized / "compact.json")
         info = {"prior": str(args.prior), "normalized": str(args.normalized)}
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", info)
@@ -188,7 +173,6 @@ def main():
         if args.fresh:
             compact(call, args.out / "fresh", *fresh, adapter=adapt_fresh, parser=parse_fresh)
         else:
-            applications(call, args.prior, args.out / "applications", h)
             explanation(call, args.prior, args.out / "explanations", c)
 
 

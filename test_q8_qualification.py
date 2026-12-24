@@ -240,7 +240,7 @@ class QualificationTests(TestCase):
             q.audit(self.archive, self.name, tok, grading=True)
 
     def test_ordered_attempts_cannot_retry_skip_or_relabel_a_stage(self):
-        name = "q8-1214-ordered-applications-first"
+        name = "q8-1214-v3-ordered-applications-first"
         current = self.archive / name
         current.mkdir()
         q.first_ordered_attempt(self.archive, current, "applications", [])
@@ -248,40 +248,34 @@ class QualificationTests(TestCase):
             q.first_ordered_attempt(self.archive, current, "first", [])
         with self.assertRaises(ValueError):
             q.first_ordered_attempt(self.archive, current, "applications", [name])
-        other = self.archive / "q8-1214-ordered-applications-again"
+        other = self.archive / "q8-1214-v3-ordered-applications-again"
         other.mkdir()
         with self.assertRaises(ValueError):
             q.first_ordered_attempt(self.archive, other, "applications", [])
         with self.assertRaises(ValueError):
             q.first_ordered_attempt(self.archive, current, "applications", [])
 
-    @patch.object(q, "direct_candidate", return_value={"arm": q.direct.ARM, "write_single": False})
-    def test_ordered_selection_requires_frozen_graded_evidence_and_excludes_prior_ids(self, _):
+    def test_prior_execution_ids_excluded_without_importing_past_grades_or_progress(self):
         root = self.archive / "reports-1214"
         name = "q8-1214-direct-applications-e70a4a0"
         folder = root / name
         folder.mkdir(parents=True)
-        (root / "edition-12").mkdir()
+        (root / "edition-15").mkdir()
         session = {"boot": "prior", "pid": 1, "start": 3, "end": 7}
         call = {"response_sha256": "reply", "raw_id": "excluded"}
         study = {"session": session, "records": {"probe": {"calls": {"applications": call}}}}
-        scores = {"study_sha256": digest(study), "grading_sha256": digest({"reader": "independent"})}
-        edition = {"order": [name], "runs": {name: {"scores_sha256": digest(scores)}}}
-        save(root / "edition-12/execution.json", edition)
-        with self.assertRaisesRegex(ValueError, "unchanged control"):
-            q.ordered_candidate(self.archive, {})
-        self.enterContext(patch.object(q, "ORDER_EVIDENCE", digest(edition)))
-        save(folder / "scores.json", scores)
+        save(root / "edition-15/execution.json", {"order": ["earlier"] * 5 + [name]})
+        save(root / "comparison-1214-01.json", {"sessions": [], "raw_ids": [], "runs": {"install": "install"}})
         save(folder / "study.json", study)
-        save(folder / "grades.json", {"reader": "independent"})
-        selection = q.ordered_candidate(self.archive, {})
-        self.assertEqual(selection["excluded_ids"], ["excluded"])
-        self.assertEqual(selection["excluded_sessions"], [session])
+        expected = {"sessions": [session], "raw_ids": ["excluded"], "runs": {"install": "install"}}
+        self.enterContext(patch.object(q, "NONREUSE", digest(expected)))
+        selection = q.ordered_candidate(self.archive, q.reference(self.archive))
+        self.assertEqual(selection["comparison"], expected)
         self.assertEqual(selection["presentation"], "adjacent")
         self.assertFalse(selection["write_single"])
-        save(folder / "grades.json", {"reader": "changed"})
-        with self.assertRaisesRegex(ValueError, "earlier direct evidence"):
-            q.ordered_candidate(self.archive, {})
+        save(folder / "study.json", {**study, "records": {}})
+        with self.assertRaisesRegex(ValueError, "execution identities"):
+            q.reference(self.archive)
 
     def test_selected_temperature_applies_to_all_direct_roles_and_writer_on_capture_and_replay(self):
         study, grades, _, _, tok = self.run_case(q.direct.ARM, competing=True, temperature=0.7)
@@ -483,15 +477,15 @@ class QualificationTests(TestCase):
 
 
 class PromotionTests(TestCase):
-    def test_four_role_diagnostics_are_bounded_and_cannot_skip_a_predecessor(self):
+    def test_targeted_diagnostics_are_bounded_and_cannot_skip_a_predecessor(self):
         name = "q8-1214-materiality-unit"
         for trial, previous in [("control", []), ("adjacent", []), ("control", [name, name]),
                                 ("materiality", ["q8-1214-adjacent-unit"]),
                                 ("control", ["a", "b", "c"]), ("both", [])]:
             with self.assertRaises(ValueError):
                 targeted.prepare(None, None, trial=trial, previous=previous)
-        good = {"accounting": True, "passed": 4, "outcomes": {c: {"execution": True} for c in targeted.FOUR}}
-        missed = {**good, "passed": 3}
+        good = {"accounting": True, "passed": 2, "outcomes": {c: {"execution": True} for c in targeted.ROLES}}
+        missed = {**good, "passed": 1}
         self.assertEqual(targeted.next_trial("materiality", missed), "adjacent")
         self.assertIsNone(targeted.next_trial("adjacent", missed))
         for trial in ("materiality", "adjacent"):
@@ -521,7 +515,7 @@ class PromotionTests(TestCase):
             selection = archive / targeted.REFERENCE / "panel"
             selection.mkdir(parents=True)
             save(selection / "selection.json", {"comparison": {"runs": {"install": "q8-install-1214-unit"}}})
-            scores = {"passed": 3, "accounting": True, "outcomes": {c: {"execution": True} for c in targeted.FOUR}}
+            scores = {"passed": 1, "accounting": True, "outcomes": {c: {"execution": True} for c in targeted.ROLES}}
             replay.return_value = scores
             save(folder / "study.json", {"raw": "answer"})
             save(folder / "scores.json", scores)
@@ -531,7 +525,7 @@ class PromotionTests(TestCase):
             targeted.prepare(archive, None, trial="adjacent", previous=[name])
             with self.assertRaisesRegex(ValueError, "not authorized"):
                 targeted.prepare(archive, None, trial="control", previous=[name])
-            replay.return_value = {**scores, "passed": 4}
+            replay.return_value = {**scores, "passed": 2}
             with self.assertRaisesRegex(ValueError, "evidence or grades"):
                 targeted.prepare(archive, None, trial="control", previous=[name])
             save(folder / "scores.json", replay.return_value)
@@ -542,7 +536,7 @@ class PromotionTests(TestCase):
 
     def test_never_skip_order_or_admit_a_changed_policy(self):
         with self.assertRaisesRegex(ValueError, "out-of-order"):
-            q.workload(None, {}, "twenty", [{"stage": "first"}])
+            q.workload(None, {}, "matched", [{"stage": "first"}])
         with patch.object(q, "plan", return_value=({"implementation": "changed"}, {}, {}, {})):
             with self.assertRaisesRegex(ValueError, "implementation changed"):
                 q.workload(None, {"arm": "C", "implementation": "selected"}, "first", [])
@@ -572,14 +566,14 @@ class PromotionTests(TestCase):
                   "final_sha256": "same", "reasoning_sha256": "different"}
 
         def row(n, run):
-            roles = ["facts", "explanation", "bindings"] + (["applications"] if n < 2 else [])
+            roles = ["facts", "explanation", "bindings"]
             return {"user_sha256": str(n), "roles": roles, "calls": {r: {
                 **fields, "response_sha256": f"{run}:{n}:{r}", "raw_id": f"{run}:{n}:{r}"} for r in roles}}
 
-        base = {f"old-{n}": row(n, "old") for n in range(4)}
-        fresh = {f"new-{n}": row(n, "new") for n in reversed(range(4))}
-        args = {"stage": "historical"}, fresh, {}, {"twenty": {"run": "old", "records": base}}
-        self.assertEqual(len(q.repeat_comparison(*args)), 14)
+        base = {f"old-{n}": row(n, "old") for n in range(2)}
+        fresh = {f"new-{n}": row(n, "new") for n in reversed(range(2))}
+        args = {"stage": "historical"}, fresh, {}, {"matched": {"run": "old", "records": base}}
+        self.assertEqual(len(q.repeat_comparison(*args)), 6)
         call = fresh["new-1"]["calls"]["facts"]
         call["token_ids_sha256"] = "changed"
         with self.assertRaisesRegex(ValueError, "tokenization"):

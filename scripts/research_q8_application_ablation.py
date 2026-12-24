@@ -1,4 +1,4 @@
-"""Compare one prompt or schema order change on the four approved application packets."""
+"""Compare one prompt or schema order change on the active application packets."""
 import argparse
 import json
 from pathlib import Path
@@ -12,18 +12,16 @@ from scripts.research_q8_application_decisions import (
 )
 from scripts.research_q8_final_contracts import COMPLETION, REASONING
 from scripts.research_q8_json_roles import DETERMINANT_SCREEN
-from scripts.research_q8_runtime_repeat import ARMS
 
 
+ARMS = {"auto": ("auto", "auto"), "fixed": ("0.2", "0")}
 GUARD = ("Do not assume a label fixes an input's strength or value. "
          "A simple description of the conclusion is not an input condition.")
 
 
-def prepare(prior, arm, *, acoustics_only=False):
+def prepare(prior, arm):
     jobs = {}
     for panel, labels in DETERMINANT_SCREEN.items():
-        if acoustics_only and panel != "history":
-            continue
         for label in labels:
             source = prior / panel
             request = read(source / f"{label}.input.json")["request"]
@@ -64,11 +62,8 @@ def main():
         cli.add_argument(f"--{name}", type=Path, required=True)
     cli.add_argument("--arm", choices=("original", "guard", "proof-first", "observations", "forward"), required=True)
     cli.add_argument("--sharing", choices=tuple(ARMS), required=True)
-    cli.add_argument("--acoustics-only", action="store_true")
     args = cli.parse_args()
-    if args.acoustics_only and args.arm != "observations":
-        cli.error("--acoustics-only is for the targeted observations retest")
-    jobs = prepare(args.prior, args.arm, acoustics_only=args.acoustics_only)
+    jobs = prepare(args.prior, args.arm)
     parser = {"observations": parse_application_evidence, "forward": parse_forward_predictions}.get(args.arm)
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "study.json", {"arm": args.arm, "sharing": args.sharing, "prior": str(args.prior),

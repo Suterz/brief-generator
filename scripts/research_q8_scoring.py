@@ -4,6 +4,7 @@ from copy import deepcopy
 import json
 
 from briefgen.contracts import canonical, digest
+from briefgen.educational_quality import RETIRED_MESSAGES, active_ref
 from scripts import research_q8_direct as direct
 from scripts.research_q8_capture import body
 from scripts.research_q8_comparison import SCIENCE, grounded
@@ -14,7 +15,6 @@ from scripts.research_q8_resolution import validated_targets
 
 
 MATERIAL = {
-    "01": ("example/result[1]",),
     "02": ("steps/2[0]", "steps/2[1]"),
     "05": ("facts/f4", "steps/2[0]", "conclusion[2]"),
     "16": ("conclusion[0]",),
@@ -29,6 +29,8 @@ SIMPLE = ("facts/f2", "conclusion[0]")
 
 def required(ref):
     """The key specifies the decision. Expand only the independently established affected locations."""
+    if not active_ref(ref):
+        raise ValueError("retired historical benchmark cannot be scored")
     if ref["expected"] == "accept":
         return {}
     if ref["expected"] == "citation_repair":
@@ -224,6 +226,9 @@ def evidence_disagreement(packet, result):
 
 def score_record(user, ref, record, grade, *, direct_review=False):
     """Grade the raw primary answers, resolution, execution, extraction and repairs on separate axes."""
+    if digest(user) in RETIRED_MESSAGES or not active_ref(ref):
+        raise ValueError("retired historical benchmark cannot be scored")
+    check_packet(user)
     roles, calls, result = record["roles"], record["calls"], record["result"]
     if (record["user_sha256"] != digest(user) or grade["record_sha256"] != digest(record)
             or not grade["basis"].strip() or set(grade["roles"]) != set(roles)):
@@ -341,9 +346,9 @@ def evaluate(study, users, key, grades):
         check_ordered(config, users, records)
     if direct_review:
         if config["stage"] == "applications":
-            if config["suite"] != "four" or any(records[k]["roles"] != ["applications"] for k in users):
+            if config["suite"] != "controls" or any(records[k]["roles"] != ["applications"] for k in users):
                 raise ValueError("wrong application screen")
-            primary = 4
+            primary = 2
         if any(record["roles"] != config["roles"][record["case"]] for record in records.values()):
             raise ValueError("responsibility changed")
     if (len(users) != n_accept + n_material + n_citation or list(users) != config["case_order"]

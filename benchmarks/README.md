@@ -1,5 +1,37 @@
 # Reviewer benchmark manifests
 
+## Active inventory · 24 December 2026
+
+`reviewer-v8-cases-v3.json` is the historical bank for all active evaluations.
+It preserves every v2 path and grade except topic 01. EducationalQuality/1
+applies unchanged to the retained cases. Both acoustic variants are permanently
+retired from research, diagnostics, regression and qualification, including
+their aliases and modified copies. Archive access is for preservation only.
+The unresolved limitation is a previous false acceptance of a prediction
+whose premises did not determine the outcome. It carries no progression
+penalty. The original grade remains in the archive.
+
+| Bank | Old → active | Accept | Material | Citation | Full primary calls |
+|---|---:|---:|---:|---:|---:|
+| Shadow controls | 4 → 2 | 1 | 1 | 0 | 8 |
+| Matched | 20 → 18 | 9 | 6 | 3 | 58 |
+| Development | 40 → 40 | 20 | 19 | 1 | 120 |
+| Historical | 35 → 33 | 29 | 3 | 1 | 111 |
+| Independent historical core | 10 → 8 | 4 | 3 | 1 | 26 |
+
+The three full banks have 91 occurrences, 89 different briefs (57 valid,
+28 material and 4 citation defects), 57 questions, 32 pairs and 25 additional
+positives. The two matched projection briefs recur under historical IDs.
+Controls and core overlap the banks. Fresh qualification starts with two
+shadow application reviews, both full reviews and their reversal. Every
+retained requirement still applies. Diagnostic runs earn no credit.
+
+## Historical archive
+
+V1, v2, their grading evidence, and the original rubrics at `80c7e8c` are
+archival. Their scores and denominators are unchanged. The holes in the
+active blinded IDs preserve all retained mappings.
+
 `reviewer-v8-cases-v1.json` is the frozen 35-bundle qualification set used
 for the original reviewer baseline and the `94b2416` scoped gate. It is the
 authoritative record of the delivered cohort and includes the original

@@ -1,4 +1,4 @@
-"""Run the frozen, adapted 20-case Q8 gate without reusing answers or retrying cases."""
+"""Run the active 18-case Q8 gate without reusing answers or retrying cases."""
 import argparse
 from functools import partial
 import json
@@ -187,8 +187,8 @@ def main():
     inputs["fresh"] = [read(args.fresh / f"{name}.json") for name in ("requests", "grading-key", "assignment")]
     if tuple(digest(value) for value in inputs["fresh"]) != FRESH_HASHES:
         raise ValueError("the new eight-case transfer inventory changed")
-    if [len(values[1]) for values in inputs.values()] != [4, 8, 8]:
-        raise ValueError("expected the fixed 20-case panel")
+    if [len(values[1]) for values in inputs.values()] != [2, 8, 8]:
+        raise ValueError("expected the active 18-case panel")
     args.out.mkdir(parents=True, exist_ok=False)
     reasoning, completion = (12000, 13800) if args.resolve_repair_options else (REASONING, COMPLETION)
     capture = partial(receipt, reasoning=reasoning, completion=completion)

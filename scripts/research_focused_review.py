@@ -118,7 +118,7 @@ def main():
     for name in ("root", "manifest", "out", "replay-from"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--task", choices=tuple(TASKS), action="append")
-    parser.add_argument("--panel", default="01,05,28")
+    parser.add_argument("--panel", default="05,28")
     parser.add_argument("--context", choices=(16384, 18432, 24576, 32768, 65536), default=18432, type=int)
     parser.add_argument("--reasoning-budget", default=BUDGET, type=int)
     parser.add_argument("--completion-limit", default=BUDGET + FINAL_TOKENS, type=int)
@@ -133,7 +133,7 @@ def main():
         parser.error("duplicate task")
     if args.effort_replay_from and (len(tasks) != 1 or args.reasoning_effort is None):
         parser.error("a matched effort replay requires one task and an explicit effort")
-    packets, key = frozen_cases(args.root, read(args.manifest), "01,02,05,16,28")
+    packets, key = frozen_cases(args.root, read(args.manifest), "02,05,16,28")
     topics = set(args.panel.split(","))
     if not topics <= {row["topic"] for row in key.values()}:
         parser.error("panel must be a subset of frozen topics")

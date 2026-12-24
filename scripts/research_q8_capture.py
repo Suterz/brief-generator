@@ -6,6 +6,7 @@ import re
 from briefgen.contracts import canonical, digest, read, save
 from briefgen.runtime import sha
 from scripts.diagnose_reasoning import api, schema_response_format, transact_request
+from scripts.research_benchmark_scope import check_active_request
 from scripts.fetch_deepseek_1214 import DIRECTORY, FILES, MODEL, location
 from scripts.research_holistic import HEADROOM, complete_capture, utilization
 from scripts.research_local_task_transfer import CONTEXT
@@ -54,6 +55,7 @@ def check_loaded(root, call, live, props):
 
 
 def body(messages, *, schema=None, extraction=False, seed=437, effort=50, temperature=1.0):
+    check_active_request(messages)
     if effort not in (50, 75) or (extraction and effort != 50):
         raise ValueError("unexpected native reasoning effort")
     if temperature != 1.0 and (temperature != 0.7 or effort != 50 or extraction):

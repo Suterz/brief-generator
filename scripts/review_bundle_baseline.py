@@ -11,6 +11,7 @@ from pathlib import Path
 
 from briefgen.contracts import check_brief, digest, read, save, verify_snapshots
 from briefgen.runtime import Calls
+from briefgen.educational_quality import check_bundle, check_manifest
 from briefgen.semantic import SYNTH, packet_for, review
 
 
@@ -24,6 +25,7 @@ def main():
     args = parser.parse_args()
 
     cases = read(args.cases)
+    check_manifest(cases)
     only = {item for item in args.only.split(",") if item}
     out = args.out
     out.mkdir(parents=True, exist_ok=True)
@@ -51,6 +53,7 @@ def main():
                     continue
                 directory = args.root / relative
                 bundle = read(directory / "bundle.json")
+                check_bundle(bundle)
                 request = bundle["request"]
                 assignment = bundle["assignment"]
                 pack = bundle["evidence"]

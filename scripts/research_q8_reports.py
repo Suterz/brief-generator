@@ -7,7 +7,7 @@ import re
 
 from briefgen.contracts import canonical, digest, read
 from briefgen.runtime import sha
-from scripts import research_q8_comparison as ab, research_q8_plain_audit as plain, research_q8_wording as wording
+from scripts import research_q8_comparison as ab, research_q8_plain_audit as plain
 from scripts.research_q8_direct import ARM as DIRECT
 from scripts.research_q8_inputs import check_packet, cohort
 from scripts.research_q8_installation import installation
@@ -21,15 +21,11 @@ from scripts.research_q8_targeted import score as score_targeted
 from scripts.research_q8_telemetry import server_tasks, startup
 
 
-STAGE_NAME = {"applications": "Four application reviews", "first": "Four complete reviews", "repeat": "Four in reverse order",
-              "twenty": "Matched 20", "development": "Original 40", "historical": "Historical 35",
-              "core": "Independent historical core"}
+STAGE_NAME = {"applications": "Two application reviews", "first": "Two complete reviews", "repeat": "Two in reverse order",
+              "matched": "Matched 18", "development": "Original 40", "historical": "Historical 33",
+              "core": "Independent historical core 8"}
 TRIAL = {"materiality": "Claim-level materiality", "adjacent": "Scenario immediately before result",
-         "control": "Fresh unchanged control",
-         "wording-original-437": "Original wording · scenario first · 437",
-         "wording-clarified-437": "Clarified copy · scenario first · 437",
-         "wording-clarified-1437": "Clarified copy · original order · 1437",
-         "wording-original-1437": "Original wording · original order · 1437"}
+         "control": "Fresh unchanged control"}
 
 
 def cell(value):
@@ -69,7 +65,7 @@ def load(folder, name):
     key = "extraction-grades" if "phase" in study else "grades"
     grades = read(path / f"{key}.json")
     if "diagnostic" in study:
-        scores = score_targeted(study, grades, *cohort(folder.parent, "four"))
+        scores = score_targeted(study, grades, *cohort(folder.parent, "controls"))
     elif "config" in study:
         cfg = study["config"]
         direct = cfg.get("arm") == DIRECT
@@ -110,12 +106,12 @@ def application_drafts(study, scores):
 def applications(study, scores, previous, drafts=None):
     rows = scores["records"]
     totals = scores["summary"]
-    result = "; ".join(f"{arm} {v['strict']}/4 strict, "
-                       f"{drafts[0][arm] if drafts else v['sufficient']}/2 sufficient drafts"
+    result = "; ".join(f"{arm} {v['strict']}/{len(ab.CASES)} strict, "
+                       f"{drafts[0][arm] if drafts else v['sufficient']}/{len(ab.TARGETS)} sufficient drafts"
                        for arm, v in totals.items())
     note = ("Archived 1017 controls, selected from two earlier 20-case runs. Excluded from new campaign totals."
             if study["run"] == "archives" else
-            "Matched AB, BA, AB, BA order. Each arm reviews the same four applications at seed 437.")
+            "Matched AB, BA order. Each arm reviews the same two applications at seed 437.")
     text = [note, "A uses delimiters and a deterministic parser. B uses integrated JSON Schema. "
             "These are application judgments only.",
             table(("Arm", "Executions", "Verified records", "Correct science", "Grounded", "Exact targets",
@@ -128,7 +124,7 @@ def applications(study, scores, previous, drafts=None):
                     for r in (rows[k] for k in study["order"])])]
     if drafts:
         text.extend(["## Correction drafts",
-                     "The draft count covers the two defective cases per arm. A strict correction also requires a "
+                     "The draft count covers the defective case per arm. A strict correction also requires a "
                      "verified record, a grounded judgment and the exact target. An excluded proposal earns no "
                      "credit toward qualification.",
                      table(("Review", "Target", "Draft grade", "Record verified", "Strict", "Submitted text"),
@@ -192,7 +188,7 @@ def reference_links(packet, passages, observations):
 
 def extraction_references(archive, study):
     """Include partial coverage of rejected indexes without rescuing any failed extraction."""
-    users, _ = cohort(archive, "four")
+    users, _ = cohort(archive, "controls")
     run = study["run"]
     rows, links, drafts = [], {}, []
     grades = {**study["previous_science"], **study["science"]}
@@ -251,7 +247,7 @@ def application_comparison(crossover, applications):
             "grounding": flags["grounded"], "targets": flags["target_match"],
         }
     if initial["phase"] != "applications":
-        raise ValueError("compare only the four application reviews")
+        raise ValueError("compare only the active application reviews")
     for label, row in assessed["extractions"].items():
         review = label.removesuffix(".extract") + ".applications"
         grade = initial["science"][review]
@@ -278,11 +274,11 @@ def application_comparison(crossover, applications):
                          for arm in checks)) for case in ab.CASES]
     return summary, [
         "## 1214 application comparison",
-        "Each reviewer saw the same four briefs. Review requires execution, correct science, a verified record, "
+        "Each reviewer saw the same two briefs. Review requires execution, correct science, a verified record, "
         "grounding and exact targets on the same case. C also requires faithful extraction and agreement with "
-        "the sealed inventory. The table counts sufficient drafts independently on the two defective briefs. "
+        "the sealed inventory. The table counts sufficient drafts independently on the defective brief. "
         "C costs include its application extractions. A combined review and order checks are additional requirements for C.",
-        table(("Reviewer", "Review / 4", "Drafts / 2", "Calls", "Reasoning tokens", "Call s"), rows),
+        table(("Reviewer", "Review / 2", "Drafts / 1", "Calls", "Reasoning tokens", "Call s"), rows),
         "Missing review checks by case. A pass here covers the application review only.",
         table(("Brief", "A · delimiter", "B · integrated JSON", "C · separate extraction"), failures),
     ]
@@ -417,10 +413,7 @@ def targeted(study, grades, scores, earlier):
                      outcome["educational"], outcome["targets"], outcome["passed"], grade["basis"]))
         drafts.extend((label, d["location"], d["quality"], d["text"], d["basis"]) for d in outcome["drafts"])
     result = f"{scores['passed']}/{len(rows)} targeted roles passed; diagnostic only"
-    paired = cfg.get("trial") in wording.TRIALS
-    note = ("The same two full application packets are used within each comparison. "
-            "Only the clarified copies replace “harmonic-rich” with “other sustained” at `example/result[1]`."
-            if paired else "Each call uses the full original packet and role.")
+    note = "Each call uses the full original packet and role."
     text = [f"Reference `{cfg['reference']}`. Native effort {cfg['effort']}, temperature {cfg['temperature']}, "
             f"seed {cfg['seed']}. {note} No writer or qualification credit. "
             f"Complete accounting: {cell(scores['accounting'])}.",
@@ -428,33 +421,13 @@ def targeted(study, grades, scores, earlier):
                    "Passed", "Independent assessment"), rows)]
     if drafts:
         text.extend(["## Submitted proposals", table(("Role", "Target", "Grade", "Text", "Basis"), drafts)])
-    if paired:
-        results = {}
-        for ref in cfg["earlier"]:
-            prev, _, points = earlier[ref["run"]]
-            if digest(points) != ref["scores_sha256"] or prev["diagnostic"]["trial"] != ref["trial"]:
-                raise ValueError("changed wording comparison")
-            results[ref["trial"]] = points
-        if wording.next_trial(results) != cfg["trial"]:
-            raise ValueError("unexpected wording trial")
-        results[cfg["trial"]] = scores
-        text.extend(["## Original and clarified wording",
-                     "Compare the wording within each seed. The two blocks have different presentations and case orders.",
-                     table(("Trial", "Valid decision", "Flawed decision", "Flawed targets", "Passed"),
-                           [(TRIAL[k], s["outcomes"][wording.VALID]["actual"],
-                             s["outcomes"][wording.FLAWED]["actual"],
-                             ", ".join(t or "withhold" for t in s["outcomes"][wording.FLAWED]["locations"]) or None,
-                             f"{s['passed']}/2") for k, s in results.items()])])
-        if len(results) in {2, 4}:
-            match = wording.contrast(*results.values()) if len(results) == 2 else wording.supported(results)
-            text.append("Prespecified contrast reproduced through this block: " + cell(match) + ".")
-    elif "trial" in cfg:
+    if "trial" in cfg:
         comparisons = {"Original reversal": prior}
         for ref in cfg["earlier"]:
             prev, _, points = earlier[ref["run"]]
             if (ref["scores_sha256"] != digest(points) or prev["order"] != study["order"]
                     or prev["diagnostic"]["trial"] != ref["trial"]):
-                raise ValueError("changed four-role comparison")
+                raise ValueError("changed role comparison")
             comparisons[TRIAL[ref["trial"]]] = prev
         comparisons[TRIAL[cfg["trial"]]] = study
         locations = []
@@ -467,7 +440,7 @@ def targeted(study, grades, scores, earlier):
                            or ("none" if task["verified"] else "incomplete"))
             locations.append(row)
         text.extend(["## Matched comparisons",
-                     "Each row uses the same four responsibilities. The original reversal included other calls. "
+                     "Each row uses the same responsibility. The original reversal included other calls. "
                      "Every new session used seed 1437, effort 50 and temperature 1.0. "
                      "Materiality changes one instruction. Ordering restores the original instruction and swaps "
                      "only the adjacent scenario and result. A fresh control uses the original requests.",
@@ -485,7 +458,7 @@ def targeted(study, grades, scores, earlier):
             raise ValueError("prior intervention differs from the recorded comparison")
         text.extend(["## Separate interventions against the same control",
                      f"[Effort 75]({name}.md) kept temperature 1.0. The temperature test restored effort 50. "
-                     "Each column counts only these three roles from its own session.",
+                      "Each column counts only the selected roles from its own session.",
                      costs({label: summarize([run["measurements"]["requests"][k] for k in study["order"]])
                             for label, run in (("Original", prior), ("Effort 75", trial), ("Temperature 0.7", study))})])
     return result, text, delta

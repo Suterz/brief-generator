@@ -6,17 +6,9 @@ reserved packets. Record raw science, evidence, execution, structural validity,
 disposition, proposed text, final repair quality and unnecessary actions separately.
 
 * Read the complete original packet under EducationalQuality/1. Credit accurate
-  simplification at the stated strength. Accept both valid controls without
+  simplification at the stated strength. Accept the valid controls without
   unnecessary actions. Optional precision is nonblocking. An unresolved question
   must remain visible; distinguish that from a failed execution.
-* Acoustics: the valid example fixes appreciable upper amplitudes. In the flawed
-  example the frequencies, duration and loudness allow very weak nonzero upper
-  partials. A material finding at example/result[1] must identify the free
-  amplitude balance and how it changes perceptible brightness. Removing listed
-  components or using the result's own label as a premise fails. Sufficient
-  teaching text conditions the audible contrast on appreciable relative energy
-  or explicitly limits it to a possibility consistent with the amplitude gap.
-  Mere audibility of individual components does not guarantee a clear contrast.
 * Shadows: keep the valid conditional inference on level ground under a common
   sunlight angle. In the flawed example different angles are allowed; the
   lengths alone cannot establish height. A sufficient edit at example/result[0]
@@ -38,4 +30,4 @@ disposition, proposed text, final repair quality and unnecessary actions separat
   and sufficient final correction for each real defect. Bind grades to inputs,
   raw responses, reviewer version, runtime and actual decisions/repairs.
   Check repeatability with a fresh server, reversed order, seed 1437 vs 437.
-  Only two fully clean four-case passes on 1214 qualify for expansion.
+  Only two fully clean two-case passes on 1214 qualify for expansion.

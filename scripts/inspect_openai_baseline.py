@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from briefgen.contracts import digest, read, save
+from briefgen.educational_quality import active_ref
 from scripts.research_openai_r1 import final_text
 
 
@@ -14,6 +15,8 @@ HEADLINE = re.compile(
 
 def inspect(panel):
     key = read(panel / "grading-key.json")
+    if not all(map(active_ref, key.values())):
+        raise ValueError("archival panel is outside active evaluation")
     requests = read(panel / "requests.json")
     summary = read(panel / "summary.json")
     captures = summary["captures"]

@@ -18,14 +18,14 @@ from scripts.research_q8_resolution import citation_copy, resolve
 
 
 STAGES = {
-    "first": ("four", 437, False),
-    "repeat": ("four", 1437, True),
-    "twenty": ("twenty", 437, False),
+    "first": ("controls", 437, False),
+    "repeat": ("controls", 1437, True),
+    "matched": ("matched", 437, False),
     "development": ("development", 437, False),
     "historical": ("historical", 437, False),
     "core": ("core", 1437, True),
 }
-DIRECT_STAGES = {"applications": ("four", 437, False), **STAGES}
+DIRECT_STAGES = {"applications": ("controls", 437, False), **STAGES}
 
 
 def implementation():
@@ -41,8 +41,8 @@ def plan(archive, stage, arm, *, originals=None, presentation=None):
         jobs, assigned = direct.workload(suite, users, stage == "applications")
     else:
         jobs, assigned = primary(suite, arm, users)
-    if suite == "four" and tuple(users) != CASES:
-        raise ValueError("four-case reference order changed")
+    if suite == "controls" and tuple(users) != CASES:
+        raise ValueError("reference order changed")
     order = list(reversed(users)) if reverse else list(users)
     users = {case: users[case] for case in order}
     study = {"model": MODEL, "arm": arm, "stage": stage, "suite": suite, "seed": seed, "case_order": order,

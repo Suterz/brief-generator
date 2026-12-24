@@ -1,4 +1,4 @@
-"""Four-call educational scope ablation on the frozen Astra R1 holistic panel."""
+"""Educational scope ablation on the retained Astra R1 holistic pair."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -6,6 +6,7 @@ from pathlib import Path
 import time
 
 from briefgen.contracts import digest, read, save
+from briefgen.educational_quality import active_ref
 from scripts.inspect_openai_r1 import standard_cost
 from scripts.research_openai_r1 import INPUT_RESERVE, MODEL, OUTPUT_LIMIT, credential, estimate, final_text, payload_for, request
 
@@ -28,16 +29,16 @@ INSTRUCTION = (
     "or missing condition, the effect on the learner or the citation defect, and the smallest sufficient "
     "correction. Do not list optional improvements."
 )
-PAIRS = {("01", "flawed"), ("01", "accepted"), ("28", "flawed"), ("28", "accepted")}
+PAIRS = {("28", "flawed"), ("28", "accepted")}
 
 
 def freeze(prior):
     keys = read(prior / "grading-key.json")
     requests = read(prior / "requests.json")
     captures = read(prior / "summary.json")["captures"]
-    selected = [(label, row) for label, row in keys.items() if row["arm"] == "holistic"]
-    if len(selected) != 4 or {(row["topic"], row["variant"]) for _, row in selected} != PAIRS:
-        raise ValueError("scope experiment requires the four original R1 holistic cases")
+    selected = [(label, row) for label, row in keys.items() if row["arm"] == "holistic" and active_ref(row)]
+    if len(selected) != len(PAIRS) or {(row["topic"], row["variant"]) for _, row in selected} != PAIRS:
+        raise ValueError("scope experiment requires the retained R1 holistic pair")
     jobs, grading = {}, {}
     for i, (label, row) in enumerate(selected, 1):
         original = requests[label]
@@ -73,7 +74,7 @@ def main():
         raise ValueError("scope panel cannot fit the approved Standard tier budget")
     save(args.out / "reservation.json", {"limit_microusd": BUDGET, "reserved_microusd": reserve,
                                         "counted_input_tokens": counts})
-    print(f"reserved ${reserve / 1e6:.2f} for four first attempts; no retries", flush=True)
+    print(f"reserved ${reserve / 1e6:.2f} for {len(jobs)} first attempts; no retries", flush=True)
 
     def capture(case):
         started = time.monotonic()

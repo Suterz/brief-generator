@@ -10,13 +10,13 @@ from scripts.research_q8_capture import body
 from scripts.research_q8_comparison import POSTBOOT, write
 from scripts.research_q8_inputs import offline_render
 from scripts.research_q8_protocol import DIRECT_STAGES, plan
-from scripts.research_q8_qualification import direct_candidate
+from scripts.research_q8_qualification import direct_candidate, reference
 from scripts.research_q8_resolution import resolve
-from scripts.research_q8_selection import comparison, station_tokenizer
+from scripts.research_q8_selection import station_tokenizer
 
 
 def replay(archive, run, users, jobs):
-    """Project B's existing fields only. Preserve the old false acceptance and insufficient proposal."""
+    """Project B's existing fields only, for the remaining active controls."""
     folder = archive / "reports-1214" / run
     study, grades = (read(folder / f"{name}.json") for name in ("study", "grades"))
     results = {}
@@ -47,9 +47,7 @@ def replay(archive, run, users, jobs):
 
 
 def controls(archive, tokenizer, originals=None):
-    baseline = read(archive / "reports-1214/comparison-1214-01.json")
-    if comparison(archive, tokenizer, baseline["runs"]) != baseline:
-        raise ValueError("archived comparison changed")
+    baseline = reference(archive)
     selected = direct_candidate(baseline)
     report = {"candidate_sha256": digest(selected), "baseline_sha256": digest(baseline),
               "api_usd": 0, "new_calls": 0, "workloads": {}, "replays": {}}
@@ -61,7 +59,7 @@ def controls(archive, tokenizer, originals=None):
             "config": cfg, "calls": len(jobs), "renders": renders,
             "minimum_headroom": min(r["reserved_headroom"] for r in renders.values())}
         if stage == "applications":
-            for run in ("archives", POSTBOOT, baseline["runs"]["ab"]):
+            for run in ("archives", POSTBOOT, "q8-1214-ab-b7912d3"):
                 report["replays"][run] = replay(archive, run, users, jobs)
     return report
 

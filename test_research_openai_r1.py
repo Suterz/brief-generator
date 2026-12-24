@@ -29,7 +29,7 @@ class OpenAIR1Tests(TestCase):
             out = Path(folder)
             keys, jobs, captures = {}, {}, {}
             for i, (topic, variant) in enumerate(
-                    (("01", "flawed"), ("01", "accepted"), ("28", "flawed"), ("28", "accepted")), 1):
+                    (("28", "flawed"), ("28", "accepted")), 1):
                 label = f"prior-{i}"
                 messages = [{"role": "system", "content": "Old scope"},
                             {"role": "user", "content": f"{{\n  \"case\": {i}\n}}"}]
@@ -42,7 +42,7 @@ class OpenAIR1Tests(TestCase):
             save(out / "requests.json", jobs)
             save(out / "summary.json", {"captures": captures})
             changed, grading = freeze(out)
-            self.assertEqual(len(changed), 4)
+            self.assertEqual(len(changed), 2)
             for label, payload in changed.items():
                 original = jobs[grading[label]["baseline"]]
                 self.assertNotEqual(payload["input"][0], original["input"][0])

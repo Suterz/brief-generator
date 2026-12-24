@@ -35,7 +35,7 @@ class BriefWorkflowEvaluationTests(TestCase):
             save(root / "config.json", {})
             save(root / "summary.json", {"complete": True, "passed": True})
             with self.assertRaisesRegex(ValueError, "passing full autonomous workflow"):
-                verify_full_run(root, {"accepted": {"01": "some-path"}, "flawed": {}}, {})
+                verify_full_run(root, {"accepted": {"02": "some-path"}, "flawed": {}}, {})
 
     def test_audit_witness_ids_resolve_to_original_offsets_and_are_claim_local(self):
         sources = {"s1": " ".join(f"word{i}" for i in range(90)), "s2": "Other source."}
@@ -50,24 +50,24 @@ class BriefWorkflowEvaluationTests(TestCase):
 
     def test_retry_selects_final_failures_without_rerunning_accepted_pairs_or_initial_disagreements(self):
         cases = [
-            ("01-flawed", "flawed/01", "reject"), ("01-accepted", "accepted/01", "accept"),
+            ("02-flawed", "flawed/02", "reject"), ("02-accepted", "accepted/02", "accept"),
             ("05-flawed", "flawed/05", "reject"), ("08-accepted", "accepted/08", "accept"),
             ("28-flawed", "flawed/28", "repair"),
         ]
-        config = {"schema_version": "AutonomousBriefEvaluation/1", "benchmarks_sha256": "v2",
+        config = {"schema_version": "AutonomousBriefEvaluation/1", "benchmarks_sha256": "v3",
                   "evaluation_policy_sha256": "policy", "cases": [item[0] for item in cases[:4]]}
         correct = {"released": True, "final_assessment": "correct", "final_clarity": "clear"}
         report = {"config_sha256": digest(config), "cases": {
-            "01-flawed": {**correct, "final_assessment": "material_defect"},
-            "01-accepted": {**correct, "initial_decision": "reject"},
+            "02-flawed": {**correct, "final_assessment": "material_defect"},
+            "02-accepted": {**correct, "initial_decision": "reject"},
             "05-flawed": {**correct, "released": False},
         }}
         with TemporaryDirectory() as location:
             root = Path(location)
             save(root / "config.json", config)
             save(root / "summary.json", report)
-            selected, source = workflow.pending_cases(root, cases, "v2", "policy")
-            self.assertEqual([row[0] for row in selected], ["01-flawed", "05-flawed", "08-accepted"])
+            selected, source = workflow.pending_cases(root, cases, "v3", "policy")
+            self.assertEqual([row[0] for row in selected], ["02-flawed", "05-flawed", "08-accepted"])
             self.assertEqual(source, digest(report))
             with self.assertRaisesRegex(ValueError, "frozen benchmark"):
                 workflow.pending_cases(root, cases, "v1", "policy")

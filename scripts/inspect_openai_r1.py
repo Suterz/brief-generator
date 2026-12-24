@@ -4,6 +4,7 @@ from pathlib import Path
 import json
 
 from briefgen.contracts import digest, read, save
+from briefgen.educational_quality import active_ref
 from briefgen.runtime import sha
 from scripts.research_fixed_findings import decide, parse_findings, with_fragments
 from scripts.research_openai_r1 import final_text
@@ -22,6 +23,8 @@ def standard_cost(usage):
 
 def inspect(panel):
     key = read(panel / "grading-key.json")
+    if not all(map(active_ref, key.values())):
+        raise ValueError("archival panel is outside active evaluation")
     requests = read(panel / "requests.json")
     reservation = read(panel / "reservation.json")
     captures = read(panel / "summary.json")["captures"]

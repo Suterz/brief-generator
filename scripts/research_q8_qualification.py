@@ -15,12 +15,27 @@ from scripts.research_q8_installation import check_mapping
 from scripts.research_q8_metrics import measure, optional, summarize
 from scripts.research_q8_protocol import DIRECT_STAGES, STAGES, Transactions, implementation, plan, workflow
 from scripts.research_q8_scoring import evaluate, unused_drafts
-from scripts.research_q8_selection import comparison, fresh, metadata, session_identity, station_tokenizer, verify_selection
+from scripts.research_q8_selection import fresh, metadata, session_identity, station_tokenizer, verify_selection
 from scripts.research_q8_telemetry import server_tasks
 
 
-# Verified edition through the 3/4 materiality, 4/4 adjacent and 2/4 original-order trials.
-ORDER_EVIDENCE = "92b2845323e049f1b15188d62119e31c652995028eac21d39c37ca0f24847a7b"
+# Only session and completion identities survive into the active reference.
+NONREUSE = "f3d059cd2d5a1fc8fc0ec4d710fad88831f46c5de01ac556ffa712581cc920e0"
+
+
+def reference(archive):
+    """Previously used identities, without any historical decision, grade or promotion authority."""
+    reports = archive / "reports-1214"
+    saved = read(reports / "comparison-1214-01.json")
+    sessions, ids = saved["sessions"], saved["raw_ids"]
+    for name in read(reports / "edition-15/execution.json")["order"][5:]:
+        study = read(reports / checked_name(name) / "study.json")
+        sessions.append(study["session"])
+        ids.extend(c["raw_id"] for rec in study["records"].values() for c in rec["calls"].values())
+    result = {"runs": {"install": saved["runs"]["install"]}, "sessions": sessions, "raw_ids": sorted(ids)}
+    if digest(result) != NONREUSE:
+        raise ValueError("changed prior execution identities")
+    return result
 
 
 def checked_name(run):
@@ -31,39 +46,21 @@ def checked_name(run):
 
 def direct_candidate(baseline):
     """New prospective qualification. No A/B/C eligibility or correction credit carries over."""
-    if digest(baseline) != "ca6dc1fe44f374bd7a92eaa6b3a90513e41acead574971488ec80f8e98f3e812":
-        raise ValueError("expected the original comparison through dd87c41")
+    if digest(baseline) != NONREUSE:
+        raise ValueError("expected only the pinned prior execution identities")
     return {"arm": direct.ARM, "comparison": baseline, "implementation": implementation(),
             "rubric": sha(direct.RUBRIC), "write_single": False}
 
 
 def ordered_candidate(archive, baseline):
-    """Freeze the selected order. Earlier direct sessions exclude reuse and earn no stage credit."""
-    candidate = direct_candidate(baseline)
-    reports = archive / "reports-1214"
-    evidence = read(reports / "edition-12/execution.json")
-    if digest(evidence) != ORDER_EVIDENCE:
-        raise ValueError("expected the graded ordering experiment and unchanged control")
-    sessions, ids = [], set()
-    first = evidence["order"].index("q8-1214-direct-applications-e70a4a0")
-    for name in evidence["order"][first:]:
-        directory = reports / name
-        study, grades, scores = (read(directory / f"{key}.json") for key in ("study", "grades", "scores"))
-        if (digest(scores) != evidence["runs"][name]["scores_sha256"]
-                or digest(study) != scores["study_sha256"] or digest(grades) != scores["grading_sha256"]):
-            raise ValueError(f"{name}: earlier direct evidence changed")
-        calls = [call for row in study["records"].values() for call in row["calls"].values()]
-        ids.update(fresh(sessions, ids, study["session"], calls))
-        sessions.append(study["session"])
-    return {**candidate, "presentation": "adjacent", "evidence_sha256": ORDER_EVIDENCE,
-            "excluded_sessions": sessions, "excluded_ids": sorted(ids)}
+    return {**direct_candidate(baseline), "presentation": "adjacent"}
 
 
-def first_ordered_attempt(archive, worker, stage, previous):
-    prefix = "q8-1214-ordered-"
+def first_ordered_attempt(archive, worker, stage, previous, *, presentation="adjacent"):
+    prefix = "q8-1214-v3-ordered-" if presentation == "adjacent" else "q8-1214-v3-direct-"
     if (not worker.name.startswith(prefix + stage + "-") or worker.name in previous
             or {p.name for p in archive.glob(prefix + "*")} != {*previous, worker.name}):
-        raise ValueError("retain every ordered qualification attempt; no retries or omitted runs")
+        raise ValueError("retain every qualification attempt; no retries or omitted runs")
 
 
 def workload(archive, selection, stage, earlier, *, originals=None):
@@ -160,8 +157,8 @@ def repeat_comparison(config, rows, selection, studies):
         earlier = {case: {"applications": audit} for case, audit in
                    selection["comparison"]["applications"][config["arm"]].items()}
         sources = {case: case for case in earlier}
-    elif stage in {"first", "repeat", "twenty", "historical", "core"}:
-        prior = studies[{"first": "applications", "historical": "twenty", "core": "historical"}.get(stage, "first")]
+    elif stage in {"first", "repeat", "matched", "historical", "core"}:
+        prior = studies[{"first": "applications", "historical": "matched", "core": "historical"}.get(stage, "first")]
         run, previous = prior["run"], prior["records"]
         originals = {row["user_sha256"]: case for case, row in previous.items() if not case.startswith("citation-")}
         sources = {case: originals[row["user_sha256"]] for case, row in rows.items()
@@ -170,7 +167,7 @@ def repeat_comparison(config, rows, selection, studies):
                    for case, label in sources.items()}
     else:
         return {}
-    same_seed = stage in {"first", "twenty", "historical"}
+    same_seed = stage in {"first", "matched", "historical"}
     comparison = {}
     for case, roles in earlier.items():
         for role, before in roles.items():
@@ -193,7 +190,7 @@ def repeat_comparison(config, rows, selection, studies):
                                    if after.get("reasoning_sha256") else None),
                 "responses": [before["response_sha256"], after["response_sha256"]],
             }
-    if len(comparison) != {"first": 4, "repeat": 16, "twenty": 16, "historical": 14, "core": 34}[stage]:
+    if len(comparison) != {"first": 2, "repeat": 8, "matched": 8, "historical": 6, "core": 26}[stage]:
         raise ValueError("missing matched repeats")
     return comparison
 
@@ -274,7 +271,7 @@ def previous_stages(archive, selection, tokenizer, previous):
     """Recheck every earlier run, independent reading and score. A receipt with a pass flag alone is insufficient."""
     if selection.get("arm") == direct.ARM:
         stages = DIRECT_STAGES
-        baseline = comparison(archive, tokenizer, selection["comparison"]["runs"])
+        baseline = reference(archive)
         expected = ordered_candidate(archive, baseline) if "presentation" in selection else direct_candidate(baseline)
         if selection != expected:
             raise ValueError("direct reviewer, writer policy or grading protocol changed")
@@ -347,10 +344,11 @@ def main():
         if args.selection:
             selection = read(args.selection)
         else:
-            baseline = read(archive / "reports-1214/comparison-1214-01.json")
+            baseline = reference(archive)
             selection = ordered_candidate(archive, baseline) if args.ordered else direct_candidate(baseline)
-        if "presentation" in selection:
-            first_ordered_attempt(archive, args.out.parent, args.stage, args.previous)
+        if selection.get("arm") == direct.ARM:
+            first_ordered_attempt(archive, args.out.parent, args.stage, args.previous,
+                                  presentation=selection.get("presentation"))
         prior, _ = previous_stages(archive, selection, station_tokenizer(archive), args.previous)
         batch = workload(archive, selection, args.stage, prior, originals=args.root)
         execute(args.root, args.out, selection, batch)

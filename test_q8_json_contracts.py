@@ -211,13 +211,13 @@ class Q8JsonRepairTests(TestCase):
     def test_checked_rival_survives_support_and_preserves_unresolved_locations(self):
         from scripts.research_q8_application_decisions import application_findings
 
-        cases = {"example/result[0]": "The second signal is audibly brighter.",
-                 "transfer/answer[0]": "The listener can identify the instrument."}
+        cases = {"example/result[0]": "The second seedling grows taller.",
+                 "transfer/answer[0]": "The gardener can identify the variety."}
         evidence = {
             "example/result[0]": {"support": "established", "rival": "changes_result",
-                                  "basis": "Weak nonzero upper partials need not change the perceived brightness."},
+                                  "basis": "Drought could limit growth despite more sunlight."},
             "transfer/answer[0]": {"support": "unresolved", "rival": "none",
-                                   "basis": "The applicable waveform is not specified."},
+                                   "basis": "The distinguishing features are not specified."},
         }
         findings = application_findings(cases, evidence)
         self.assertEqual([(row["location"], row["kind"]) for row in findings],

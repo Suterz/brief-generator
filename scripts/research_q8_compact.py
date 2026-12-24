@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
+from briefgen.educational_quality import active_ref
 from scripts.research_holistic import run, verify_replay
 from scripts.research_premise_transfer import KEY_SHA, PACKETS_SHA
 
@@ -18,8 +19,8 @@ def main():
         raise ValueError("compact replay does not match the frozen transfer inventory")
     history = read(args.historical_q8 / "runtime.json")
     historical_key = read(args.historical_q8 / "grading-key.json")
-    if history["model"]["model"] != "deepseek-q8" or len(historical_key) != 4:
-        raise ValueError("expected the completed attempt on the four historical Q8 cases")
+    if history["model"]["model"] != "deepseek-q8" or sum(map(active_ref, historical_key.values())) != 2:
+        raise ValueError("expected the completed attempt on the active historical Q8 cases")
     read(args.historical_q8 / "summary.json")
     instruction = read(iq2 / "runtime.json")["instruction"]
     if instruction != history["instruction"]:

@@ -136,7 +136,7 @@ class DirectTests(TestCase):
             items = [binding, {**binding, "location": "facts/f2"}] if label == "blind.bindings" else []
             return COMPLETE, json.dumps({**CLEAR, "findings": items})
 
-        study = {"arm": d.ARM, "stage": "twenty", "roles": roles, "write_single": False, "citation_rereview": False}
+        study = {"arm": d.ARM, "stage": "matched", "roles": roles, "write_single": False, "citation_rereview": False}
         result = workflow(study, {"blind": user}, {"blind": "key-only"}, jobs, SimpleNamespace(invoke=invoke))
         self.assertEqual(set(result["blind"]["edits"]), {"facts/f2", LOC})
         self.assertEqual(result["blind"]["disposition"], "citation_repair")
@@ -183,5 +183,5 @@ class DirectTests(TestCase):
             workload(None, {"arm": d.ARM}, "first", [])
         with self.assertRaisesRegex(ValueError, "out-of-order"):
             workload(None, {"arm": "B"}, "applications", [])
-        with self.assertRaisesRegex(ValueError, "original comparison"):
+        with self.assertRaisesRegex(ValueError, "execution identities"):
             direct_candidate({"ranking": ["B"]})

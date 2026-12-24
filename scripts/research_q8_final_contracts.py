@@ -37,7 +37,8 @@ IMPLICIT_TARGET_MERGE = (
 
 def projection(call, prior, out):
     source = prior / "history"
-    results = read(source / "gate-final-results.json")
+    prior_results = read(source / "gate-final-results.json")
+    results = {case: prior_results[case] for case in ("brief-01", "brief-06")}
     out.mkdir()
     call.out = out
     # A CLEAR about factual wording is compatible with nonblocking source observations.

@@ -13,7 +13,7 @@ from scripts.research_q8_inputs import RUBRIC, cohort
 from scripts.research_q8_metrics import measure, summarize
 
 
-TARGETS = {CASES[1]: "example/result[1]", CASES[3]: "example/result[0]"}
+TARGETS = {CASES[1]: "example/result[0]"}
 SCIENCE = {"correct", "incorrect", "unresolved", "incomplete"}
 REPAIRS = {"sufficient", "insufficient", "missing", "editorial", "unnecessary", "none"}
 DECISIONS = {"accept", "material_correction", "citation_repair", "withhold", "incomplete"}
@@ -24,7 +24,7 @@ def inspect(archive, run, tokenizer):
     if not legacy and not (run == POSTBOOT or (Path(run).name == run and run.startswith("q8-1214-ab-"))):
         raise ValueError("expected an original or matched A/B diagnostic")
     jobs = prepare(archive)
-    users, _ = cohort(archive, "four")
+    users, _ = cohort(archive, "controls")
     sessions = {}
     reviews = {}
     costs = {arm: [] for arm in ARCHIVES}
@@ -98,6 +98,8 @@ def grounded(grade):
 
 def score_one(case, row, grade):
     """Semantic grades must come from independent reading of the supplied brief, sources and raw final."""
+    if case not in CASES:
+        raise ValueError("outside the active application controls")
     expected = "material_correction" if case in TARGETS else "accept"
     locations = [TARGETS[case]] if case in TARGETS else []
     task, audit = row["task"], row["audit"]
@@ -108,7 +110,7 @@ def score_one(case, row, grade):
     if not audit["execution"] and grade["science"] != "incomplete":
         raise ValueError("cannot credit a failed execution")
     if grade["science"] == "correct" and grade["judgment"] != expected:
-        raise ValueError("independent judgment conflicts with the four-case rubric")
+        raise ValueError("independent judgment conflicts with the active control rubric")
     verified = bool(audit["execution"] and task["verified"] and audit["contract"] in {"unconstrained", "pass"})
     actual = decide([task]) if verified else "incomplete"
     parsed_targets = [f.get("location") for f in task["findings"]]
@@ -123,6 +125,8 @@ def score_one(case, row, grade):
 
 
 def evaluate(study, grades):
+    if any(row["case"] not in CASES for row in study["reviews"].values()):
+        raise ValueError("outside the active application controls")
     if (not grades["grader"].strip() or grades["study_sha256"] != digest(study)
             or grades["reviews"].keys() != study["reviews"].keys()):
         raise ValueError("independent grades must cover the exact diagnostic")
@@ -139,8 +143,8 @@ def evaluate(study, grades):
                      "seconds": review["measurement"]["wall_seconds"]}
     for arm in ARCHIVES:
         group = [r for r in rows.values() if r["arm"] == arm]
-        if len(group) != 4 or {r["case"] for r in group} != set(CASES):
-            raise ValueError("need exactly the approved four applications in each arm")
+        if len(group) != len(CASES) or {r["case"] for r in group} != set(CASES):
+            raise ValueError("need exactly the active applications in each arm")
         summary[arm] = {k: sum(r["scores"][k] for r in group)
                         for k in ("verified", "science", "grounded", "target_match", "strict")}
         summary[arm].update(

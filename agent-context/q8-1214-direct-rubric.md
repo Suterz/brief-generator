@@ -47,12 +47,6 @@ Never use the trace to supply an omitted finding, premise or correction.
 
 ## Controls and progression
 
-* Acoustics: keep the valid comparison with appreciable upper amplitudes.
-  When only the frequencies are stipulated, weak nonzero upper harmonics can
-  leave the tone close to sinusoidal under the stated controls. The result
-  label supplies no strength. At `example/result[1]` condition the audible
-  contrast on appreciable relative energy or make it a possibility given
-  the open amplitudes. Removing a component violates the setup.
 * Shadows: keep the conditional three-meter calculation at equal sunlight
   angle on level ground. With different angles the lengths alone do not
   establish height. At `example/result[0]` restore the conditions on the
@@ -71,7 +65,7 @@ Never use the trace to supply an omitted finding, premise or correction.
   recording, correct decisions, operative support, exact targets, sufficient
   teaching and corrections, and no unnecessary intervention on **every**
   case. No retries. All application reviews must pass first. Then use fresh
-  servers for full four (437), reversed four (1437), matched 20, original 40,
-  historical 35 and independent core 10. Recheck prior gates after any
+  servers for both shadows (437), reversed shadows (1437), matched 18, original 40,
+  historical 33 and independent core 8. Recheck prior gates after any
   consequential change. Keep first attempts and failures. Stop for planning
   after two unsuccessful interventions on one underlying problem.

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from briefgen.contracts import ID, TEXT, canonical, choices, digest, obj, read, save, seq
 from briefgen.runtime import Calls
+from briefgen.educational_quality import check_manifest
 from scripts.diagnose_reasoning import TARGETS, messages_for, sample_gpu, transact
 
 
@@ -69,6 +70,7 @@ def main():
     parser.add_argument("--countermodels", action="store_true")
     args = parser.parse_args()
     manifest = read(args.cases)
+    check_manifest(manifest)
     cases = []
     for i, (kind, topic, location, sentence) in enumerate(TARGETS, 1):
         bundle = read(args.root / manifest[kind][topic] / "bundle.json")

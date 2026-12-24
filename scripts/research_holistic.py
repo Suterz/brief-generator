@@ -16,6 +16,7 @@ from briefgen.reviewer_dual import claim_rows
 from briefgen.runtime import Calls, model_server, sha
 from scripts.diagnose_reasoning import api, ordered_request, sample_gpu, transact
 from scripts.fetch_deepseek_1214 import DIRECTORY, MODEL as DEEPSEEK_1214, installed as installed_1214
+from scripts.research_benchmark_scope import check_active_packet
 
 
 INSTRUCTION = (
@@ -37,6 +38,7 @@ DEEPSEEK_MODELS = {"deepseek", "deepseek-q8", DEEPSEEK_1214}
 
 def whole_packet(bundle):
     request, brief, evidence = (bundle[key] for key in ("request", "brief", "evidence"))
+    check_active_packet({"original_request": request})
     rows, texts, arithmetic = claim_rows(evidence, brief, educational=True)
     mapping = {}
     for row in rows:
@@ -66,9 +68,16 @@ def frozen_cases(root, manifest, topics):
     if set(selected) - available or len(selected) != len(set(selected)):
         raise ValueError("unknown or repeated benchmark topic")
     choices = [(topic, kind) for topic in selected for kind in ("accepted", "flawed") if topic in manifest[kind]]
+    # Preserve the original blinded identifiers on the two historical banks.
+    # Empty slots consume shuffle positions only; no bundle is loaded for them.
+    if topics in {"all", "02,05,16,28"}:
+        choices[:0] = [None, None]
     random.Random(803151).shuffle(choices)
     packets, key = {}, {}
-    for i, (topic, kind) in enumerate(choices, 1):
+    for i, choice in enumerate(choices, 1):
+        if choice is None:
+            continue
+        topic, kind = choice
         directory = root / manifest[kind][topic]
         bundle = read(directory / "bundle.json")
         verify_snapshots(bundle["evidence"], directory / "retrieval")
@@ -266,6 +275,7 @@ def complete_capture(receipt, ready, model, *, reasoning_budget=BUDGET, require_
 
 
 def messages_for(packet, instruction=INSTRUCTION):
+    check_active_packet(packet)
     return [{"role": "system", "content": instruction},
             {"role": "user", "content": json.dumps(packet, ensure_ascii=False, indent=1)}]
 
@@ -300,6 +310,9 @@ def run(root, out, model, context, packets, *, instruction=INSTRUCTION,
         reasoning_budget=BUDGET, completion_limit=BUDGET + FINAL_TOKENS, reasoning_effort=None,
         sizing_packets=None, sample_process=False, temperature=0, deepseek_runtime="tandem",
         reference_preflights=None, timeout_seconds=1200):
+    for collection in (packets, sizing_packets or {}):
+        for packet in collection.values():
+            check_active_packet(packet)
     out.mkdir(parents=True, exist_ok=True)
     config = {"model": model, "context_tokens": context, "instruction_sha256": digest(instruction),
               "packets_sha256": digest(packets),
@@ -375,7 +388,7 @@ def main():
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--manifest", type=Path)
     source.add_argument("--packets", type=Path)
-    parser.add_argument("--topics", default="01,02,05,16,28")
+    parser.add_argument("--topics", default="02,05,16,28")
     parser.add_argument("--panel", help="Run a subset of the frozen topics without changing opaque case IDs")
     parser.add_argument("--replay-from", type=Path, help="Check packets and messages against a prior research run")
     parser.add_argument("--model", choices=("deepseek", "qwen", "oss"), default="deepseek")

@@ -8,7 +8,7 @@ import sqlite3
 
 from briefgen import semantic
 from briefgen.contracts import TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
-from briefgen.educational_quality import evaluation_policy, expected_decision
+from briefgen.educational_quality import check_bundle, evaluation_policy, expected_decision
 from briefgen.repair_budget import ENVIRONMENT_KEY, LIMIT
 from briefgen.reviewer_dual import claim_groups, claim_packet, claim_rows
 from briefgen.reviewer_v8 import _synth, review_bundle, reviewer_fingerprint
@@ -115,6 +115,7 @@ def repair_count(out):
 def run_case(call, out, directory, expected, *, profile=PROFILE):
     out.mkdir(exist_ok=True)
     original = read(directory / "bundle.json")
+    check_bundle(original)
     initial_dir, repair_dir, audit_dir = (out / step for step in ("initial", "repair", "audit"))
     terminal = out / "result.json"
     if terminal.exists():

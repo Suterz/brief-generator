@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
+from briefgen.educational_quality import RETIRED_TOPIC
 from scripts.research_holistic import messages_for, run, verify_replay
 
 
@@ -14,15 +15,15 @@ def matched_cases(reference, decision):
             or decision["grading_key_sha256"] != digest(key)
             or decision["qualification"] not in {"provisional", "reliable"}):
         raise ValueError("local replay requires a frozen reference decision")
-    topics = set(decision["local_topics"])
-    if len(topics) != 2:
-        raise ValueError("expected two matched historical pairs for the initial replay")
+    topics = set(decision["local_topics"]) - {RETIRED_TOPIC}
+    if topics != {"28"}:
+        raise ValueError("expected the active projection pair for the initial replay")
     chosen = {label: row for label, row in key.items()
               if row["split"] == "historical" and row["topic"] in topics
               and row.get("arm") == decision.get("arm")}
     if ({(row["topic"], row["variant"]) for row in chosen.values()} !=
             {(topic, variant) for topic in topics for variant in ("accepted", "flawed")}
-            or len(chosen) != 4):
+            or len(chosen) != 2):
         raise ValueError("expected both variants of each frozen historical topic")
     system = {requests[label]["input"][0]["content"] for label in chosen}
     instruction, = system
@@ -55,16 +56,7 @@ def main():
     if args.compare_stock:
         if args.model != "deepseek":
             parser.error("--compare-stock requires the verified DeepSeek tandem baseline")
-        key = {label: row for label, row in key.items() if row["topic"] == "01"}
-        if len(key) != 2:
-            raise ValueError("the installed-runtime comparison requires the matched acoustics pair")
-        packets = {label: packets[label] for label in key}
-        verify_replay(args.compare_stock, packets, instruction=instruction)
-        comparison = {
-            "deepseek_runtime": "stock-tandem-base",
-            "reference_preflights": {label: read(args.compare_stock / f"{label}.preflight.json") for label in key},
-            "timeout_seconds": args.stock_timeout,
-        }
+        parser.error("the stock comparison used a retired historical benchmark")
     if args.match_tandem:
         verify_replay(args.match_tandem, packets, instruction=instruction)
         comparison = {

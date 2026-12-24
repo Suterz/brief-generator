@@ -45,7 +45,8 @@ class IndependentScores(TestCase):
     def test_expected_targets_cover_all_assertions_and_exclude_incidental_propagation(self):
         def topic(n):
             return set(required({"expected": "material_correction", "topic": n}))
-        self.assertEqual(topic("01"), {"example/result[1]"})
+        self.assertEqual(required({"expected": "material_correction", "subject": "shadow-comparison"}),
+                         {"example/result[0]": []})
         self.assertEqual(topic("02"), {"steps/2[0]", "steps/2[1]"})
         self.assertEqual(topic("05"), {"facts/f4", "steps/2[0]", "conclusion[2]"})
         self.assertEqual(topic("16"), {LOC})

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
+from briefgen.educational_quality import ACTIVE_MANIFEST
 from scripts.research_capacity import development_cases
 from scripts.research_holistic import api, frozen_cases, host_memory, messages_for, sample_gpu, serving
 from scripts.research_local_task_transfer import CONTEXT, checked_reference, historical, receipt, task_row
@@ -64,9 +65,9 @@ def input_panels(args):
         if len(key) != 40:
             raise ValueError("expected the forty original compact development cases")
     else:
-        packets, key = frozen_cases(args.root, read(REPO / "benchmarks/reviewer-v8-cases-v2.json"), "all")
-        if len(key) != 35:
-            raise ValueError("expected the frozen 35-bundle historical inventory")
+        packets, key = frozen_cases(args.root, read(ACTIVE_MANIFEST), "all")
+        if len(key) != 33:
+            raise ValueError("expected the active 33-bundle historical inventory")
     return {args.suite: ({case: messages_for(packet, INSTRUCTION)[1] for case, packet in packets.items()}, key)}
 
 

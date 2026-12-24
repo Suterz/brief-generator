@@ -37,7 +37,8 @@ REPAIRS = (("compact", "transfer-02", "conclusion[0]"),
 
 def projection(call, prior, out):
     source = prior / "history"
-    results = read(source / "final-results.json")
+    prior_results = read(source / "final-results.json")
+    results = {label.split(".", 1)[0]: prior_results[label.split(".", 1)[0]] for label in PROJECTION}
     requests = read(source / "requests.json")
     out.mkdir()
     call.out = out

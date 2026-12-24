@@ -1,4 +1,4 @@
-"""One local serving session, eight fixed A/B applications; never a release gate."""
+"""One local serving session, paired A/B applications; never a release gate."""
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -24,9 +24,10 @@ from scripts.research_q8_single_brief import parse
 
 
 ARCHIVES = {"A": "q8-single-20-654c29c", "B": "q8-json-20-37d9bf9"}
-CASES = ("history/brief-03", "history/brief-07", "fresh/dev-03", "fresh/dev-07")
+CASES = ("fresh/dev-03", "fresh/dev-07")
 ORDER = [(arm, f"{case}.applications") for i, case in enumerate(CASES) for arm in ("AB" if i % 2 == 0 else "BA")]
-PIN = "01f4bd548584158fca0fbd6abdf64a4dc7a26989b8859706d7907d9ab9af95af"
+ARCHIVE_PIN = "01f4bd548584158fca0fbd6abdf64a4dc7a26989b8859706d7907d9ab9af95af"
+PIN = "260fbe717a8ce42762296c8f2239132fcb41f6ad8d31e1af85cca230ffe74172"
 REFERENCE = "beb2ec70f3bae29e19141fe8eae888443c46945197a5ab45f84c639e81517ad4"
 SAMPLERS = ("top_k", "top_p", "min_p", "samplers", "repeat_penalty", "presence_penalty",
             "frequency_penalty", "typ_p", "mirostat", "speculative.types")
@@ -65,7 +66,7 @@ def interpret(arm, request, status, text):
 
 def matched(root, jobs):
     folder = root / "reviewer-v8" / POSTBOOT / "panel"
-    if (read(folder / "study.json")["inventory"] != PIN
+    if (read(folder / "study.json")["inventory"] != ARCHIVE_PIN
             or read(folder / "finished.json")["captures_sha256"] != sha(folder / "captures.json")):
         raise ValueError("incomplete or changed 1017 post-reboot study")
     controls = {}

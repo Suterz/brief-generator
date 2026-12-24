@@ -4,6 +4,7 @@ from pathlib import Path
 
 from briefgen.contracts import ID, TEXT, choices, digest, obj, read, save, seq
 from briefgen.evidence_refs import quote_key, resolve_quote
+from briefgen.educational_quality import check_bundle, check_manifest
 from briefgen.proof_refs import validate_dependencies
 from briefgen.reviewer_v8 import _group_packet, _synth, build_packet, sections_for
 from briefgen.runtime import Calls, ModelResponseError
@@ -114,6 +115,7 @@ def main():
     parser.add_argument("targets", nargs="+", help="kind:topic:section:sentence-index")
     args = parser.parse_args()
     manifest = read(args.cases)
+    check_manifest(manifest)
     args.out.mkdir(parents=True, exist_ok=True)
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     results = {}
@@ -122,6 +124,7 @@ def main():
         for index, target in enumerate(args.targets, 1):
             kind, topic, location, sentence = target.split(":")
             bundle = read(args.root / manifest[kind][topic] / "bundle.json")
+            check_bundle(bundle)
             packet = focused_packet(bundle, location, int(sentence))
             name = f"focused-{index:02d}-{topic}-{kind}"
             row = {"bundle_sha256": digest(bundle), "call": name}

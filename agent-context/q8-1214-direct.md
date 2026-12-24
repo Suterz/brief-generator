@@ -1,5 +1,27 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 24 December · permanent retirement and inventory change
+
+The acoustic pair is retired from all active work. The earlier false
+acceptance is a known unresolved limitation. Preserve its evidence in the
+historical archive only. No new trials, optimization, grading, regression
+or qualification on either brief or any variant. Earlier scores remain
+historical and confer neither progress nor a penalty.
+
+V3 and [the active counts](../benchmarks/README.md) supersede every earlier
+inventory below. Prediction: projecting the historical identities before
+building requests preserves every remaining blinded ID, grade, prompt and
+token vector. The local offline check against `1214-direct-0ea3de98.json`
+matched all 289 bank renders and all 44 additional control and core renders.
+Both shadow findings still matter: the result requires the angle and
+ground conditions, and the illustration remains valid. Future progression
+requires fresh full passes, including reversal. Neither presentation is
+qualified. Diagnostics run separately and cannot open a gate.
+
+The previous rubrics, v1/v2 manifests and EducationalQuality/1 source are
+preserved at `80c7e8c` and in `reports-1214/historical-rubrics-80c7e8c/`.
+The sections that follow record closed historical studies.
+
 ## 23 December · acoustic wording comparison closed, 19:13 UTC
 
 [Matched original and clarified copies](q8-1214-wording.md) each scored

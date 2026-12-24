@@ -125,7 +125,9 @@ def instruction_for(task, guarded=False, role_contract=False, witness=False):
 
 def panel(reference, decision, compact, split, development=None, *, guarded=False, role_contract=False,
           witness=False):
-    if split in {"historical", "premise-repeat"}:
+    if split == "premise-repeat":
+        raise ValueError("the premise replay used a retired historical benchmark")
+    if split == "historical":
         instruction, packets, key = matched_cases(reference, read(decision))
         if instruction != INSTRUCTION:
             raise ValueError("historical control differs from the frozen holistic instruction")
@@ -136,11 +138,8 @@ def panel(reference, decision, compact, split, development=None, *, guarded=Fals
         if (digest(packets), digest(key)) != hashes or set(packets) != set(key):
             raise ValueError("development inventory differs from the frozen panel")
     requests = {}
-    if split == "premise-repeat":
-        key = {label: row for label, row in key.items() if row["topic"] == "01"}
-        packets = {label: packets[label] for label in key}
     for label, packet in packets.items():
-        for task in ("premises",) if split == "premise-repeat" else TASKS:
+        for task in TASKS:
             request_id = f"{label}.{task}"
             requests[request_id] = payload_for(
                 messages_for(packet, instruction_for(task, guarded, role_contract, witness)), OUTPUT_LIMIT)

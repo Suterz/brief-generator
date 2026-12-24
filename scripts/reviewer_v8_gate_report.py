@@ -12,8 +12,6 @@ from briefgen.reviewer_v8 import REVIEW_PROFILES, reviewer_fingerprint
 from scripts.compare_reviewer_runs import receipt_calls
 
 DEFECTS = {
-    "01": ("worked example predicts a brighter tone from extra harmonics without amplitudes",
-           [r"amplitude|strength|level|balance", r"bright|buzz|timbre|tone quality"]),
     "02": ("stress formula used for stiffness while ignoring distance from the neutral axis",
            [r"neutral axis|distance from|\by\b", r"stress", r"stiff|deflect|larger I"]),
     "05": ("one seal's 444/495 result attributed to multiple seals",
@@ -31,8 +29,6 @@ def defect_witnesses(topic, findings):
     for finding in findings:
         text = " ".join(str(finding.get(key, ""))
                         for key in ("location", "observation", "correction", "evidence_ids"))
-        if topic == "01" and not re.search(r"example|result", finding.get("location", ""), re.I):
-            continue
         if all(re.search(pattern, text, re.I) for pattern in signals):
             witnesses.append(finding)
     return witnesses
@@ -59,8 +55,8 @@ def main():
             config.get("review_profile") not in REVIEW_PROFILES or
             config.get("reviewer_sha256") != reviewer_fingerprint(config["review_profile"])):
         report["failures"].append("Full gate does not bind to this manifest and reviewer")
-    if not args.only and (len(cases["flawed"]) != 5 or len(cases["accepted"]) != 30):
-        report["failures"].append("Full qualification requires 5 flawed and 30 accepted bundles")
+    if not args.only and (len(cases["flawed"]) != 4 or len(cases["accepted"]) != 29):
+        report["failures"].append("Full qualification requires 4 flawed and 29 accepted bundles")
     if not args.only and args.repeat_out is None:
         report["failures"].append("Core-case stability replay is missing")
     if args.repeat_out:

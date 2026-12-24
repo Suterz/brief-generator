@@ -17,12 +17,11 @@ from scripts.research_task_architecture import SCOPES, scope_findings
 
 TEXT = {"type": "string", "minLength": 1}
 SCREEN = {
-    "history": ("brief-03.applications", "brief-07.applications", "brief-01.bindings", "brief-06.bindings"),
+    "history": ("brief-01.bindings", "brief-06.bindings"),
     "compact": ("transfer-01.explanations", "transfer-04.explanations", "transfer-06.explanations"),
     "fresh": ("dev-04.recorded_facts",),
 }
 DETERMINANT_SCREEN = {
-    "history": ("brief-03.applications", "brief-07.applications"),
     "fresh": ("dev-03.applications", "dev-07.applications"),
 }
 ROLE_FORMAT = {

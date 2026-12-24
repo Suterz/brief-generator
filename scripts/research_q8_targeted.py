@@ -7,7 +7,7 @@ import time
 
 from briefgen.contracts import canonical, digest, read, save
 from briefgen.runtime import process_identity, sha
-from scripts import research_q8_direct as direct, research_q8_wording as wording
+from scripts import research_q8_direct as direct
 from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_q8_audit import audit_call, check_sequence, read_session, upstream
 from scripts.research_q8_capture import body, capture, check_render, expected_text
@@ -26,15 +26,14 @@ from scripts.research_task_architecture import joined
 
 REFERENCE = "q8-1214-direct-repeat-9448321"
 CONFIG = "c4761355bd4ac7bdaa38c419f4ce9a4af36950dc3cfee993266f5d820d4253e2"
-ROLES = {"fresh/dev-07": "recorded_facts", "fresh/dev-03": "recorded_facts", "history/brief-07": "applications"}
+ROLES = {"fresh/dev-07": "recorded_facts", "fresh/dev-03": "recorded_facts"}
 EFFORT_RUN = "q8-1214-effort-c8888ca"
 EFFORT_PLAN = "15eddcf6062e76cc308516c2d3cf379d94c72994370bfbd9b3187f9a644c66f5"
-FOUR = {**ROLES, "history/brief-03": "applications"}
 # Hash the ordered list of (dotted label, canonical request digest) pairs, including the seed.
 ORDERED = {
-    "materiality": "ebac478318518695f1b38b2a9a1747ee810f8355eb1d48fe00c9824f4314a3fc",
-    "adjacent": "794100a0266822274ffdf4e2006950a77c1928090b0802d5702e57825a69a2d0",
-    "control": "55111038a0cb390f6e88541d31a7883262debaf4343935abf623b936c1ca568e",
+    "materiality": "c1405fe930cb055be5a3b62cbe5836cf2bd3880a06d85c6a17e217c597d39234",
+    "adjacent": "d64f4a4f4685b15180d15141a27d2728e3c2429023c7a0504c46f58bcc89cc8d",
+    "control": "db31c029cd81343e143f4b5e9a8a88be25e4a1ddb4645758c8e0df4c9fc4842e",
 }
 
 
@@ -71,7 +70,7 @@ def effort_result(archive, reference_scores):
     study, grades, scores = (read(folder / f"{name}.json") for name in ("study", "grades", "scores"))
     if (study["run"] != EFFORT_RUN or digest(study["diagnostic"]) != EFFORT_PLAN
             or study["diagnostic"]["reference_scores_sha256"] != digest(reference_scores)
-            or score(study, grades, *cohort(archive, "four")) != scores or not scores["accounting"]
+            or score(study, grades, *cohort(archive, "controls")) != scores or not scores["accounting"]
             or not grades["reviews"]["fresh/dev-07"]["unnecessary"]
             or "example/limits[0]" not in scores["outcomes"]["fresh/dev-07"]["locations"]):
         raise ValueError("need the independently graded effort failure against the same control")
@@ -79,21 +78,22 @@ def effort_result(archive, reference_scores):
 
 
 def panel_inputs(archive, tokenizer, trial, earlier):
-    if trial in wording.TRIALS:
-        return wording.panel_inputs(archive, tokenizer, trial, earlier)
+    if trial is not None and trial not in ORDERED:
+        raise ValueError("inactive trial")
     cfg, _, _, jobs = plan(archive, "repeat", direct.ARM)
     panel = archive / REFERENCE / "panel"
     folder = archive / "reports-1214" / REFERENCE
     old = read(folder / "study.json")
     scores, grades = (read(folder / f"{n}.json") for n in ("scores", "grades"))
     if (old["run"] != REFERENCE or digest(old["config"]) != CONFIG or digest(old) != scores["study_sha256"]
-            or digest(grades) != scores["grading_sha256"] or scores["clean"] or not scores["accounting"]
+            or digest(grades) != scores["grading_sha256"] or not scores["accounting"]
             or grades["reviews"]["fresh/dev-07"]["roles"]["recorded_facts"]["science"] != "incorrect"
-            or any(old["config"][k] != v for k, v in cfg.items() if k != "implementation")):
+            or any(old["config"][k] != cfg[k] for k in ("arm", "model", "stage", "seed", "retries"))
+            or any(old["config"]["roles"][k] != v for k, v in cfg["roles"].items())):
         raise ValueError("need the independently graded failure under the original settings")
     model = read_session(panel, MODEL)
     controls, pins = {}, {}
-    for case, role in (FOUR if trial else ROLES).items():
+    for case, role in ROLES.items():
         key = case + "." + role
         label, job = key.replace("/", "."), jobs[key]
         original = body(job["input"], schema=job["schema"], seed=cfg["seed"])
@@ -137,12 +137,12 @@ def panel_inputs(archive, tokenizer, trial, earlier):
 
 
 def next_trial(trial, scores):
-    """Only verified first attempts can open a new four-call comparison."""
+    """Only verified first attempts can open a new comparison."""
     if not scores["accounting"] or not all(row["execution"] for row in scores["outcomes"].values()):
         raise ValueError("incomplete diagnostic execution")
     if trial == "control":
         return None
-    if scores["passed"] == len(FOUR):
+    if scores["passed"] == len(ROLES):
         return "control"
     return "adjacent" if trial == "materiality" else None
 
@@ -151,7 +151,7 @@ def prepare(archive, tokenizer, *, trial=None, previous=()):
     """Replay each earlier comparison from raw receipts, including independent grades."""
     if trial is None and not previous:
         return panel_inputs(archive, tokenizer, None, ())  # Original temperature diagnostic.
-    experiment = wording.TRIALS if trial in wording.TRIALS else ORDERED
+    experiment = ORDERED
     if trial not in experiment or len(previous) >= len(experiment) or len(set(previous)) != len(previous):
         raise ValueError("invalid diagnostic sequence or budget")
     earlier, expected, results = [], next(iter(experiment)), {}
@@ -162,12 +162,12 @@ def prepare(archive, tokenizer, *, trial=None, previous=()):
         directory = metadata(archive, read(archive / REFERENCE / "panel/selection.json")["comparison"]["runs"]["install"])
         study = inspect(archive / name, settings, controls, old, directory, tokenizer)
         folder = archive / "reports-1214" / name
-        scores = score(study, read(folder / "grades.json"), *cohort(archive, "four"))
+        scores = score(study, read(folder / "grades.json"), *cohort(archive, "controls"))
         if canonical(study) != canonical(read(folder / "study.json")) or scores != read(folder / "scores.json"):
             raise ValueError("previous diagnostic evidence or grades changed")
         earlier.append({"trial": expected, "run": name, "scores_sha256": digest(scores)})
         results[expected] = scores
-        expected = wording.next_trial(results) if trial in wording.TRIALS else next_trial(expected, scores)
+        expected = next_trial(expected, scores)
     if trial != expected:
         raise ValueError("diagnostic not authorized by the independently graded sequence")
     return panel_inputs(archive, tokenizer, trial, earlier)
@@ -178,7 +178,7 @@ def from_config(archive, tokenizer, cfg):
 
 
 def first_attempt(archive, worker, trial, previous):
-    experiment = wording.TRIALS if trial in wording.TRIALS else ORDERED
+    experiment = ORDERED
     existing = {p.name for t in experiment for p in archive.glob(f"q8-1214-{t}-*")}
     if (not worker.name.startswith(f"q8-1214-{trial}-") or worker.name in previous
             or existing != {*previous, worker.name}):
@@ -236,17 +236,10 @@ def inspect(worker, settings, controls, old, directory, tokenizer):
     current = session_identity(folder)
     sessions, ids = [old["session"]], set(old["raw_ids"])
     prior = [row["run"] for row in settings.get("earlier", [])]
-    if settings.get("trial") in wording.TRIALS:
-        selection = read(worker.parent / wording.LATEST / "panel/selection.json")
-        sessions.extend(selection["comparison"]["sessions"] + selection["excluded_sessions"])
-        ids.update(selection["comparison"]["raw_ids"] + selection["excluded_ids"])
-        if settings["reference"] != wording.LATEST:
-            prior.append(wording.LATEST)
-    else:
-        if settings.get("prior_intervention") == EFFORT_RUN or "trial" in settings:
-            prior.append(EFFORT_RUN)
-        if "trial" in settings:
-            prior.append("q8-1214-temperature-a2fd969")
+    if settings.get("prior_intervention") == EFFORT_RUN or "trial" in settings:
+        prior.append(EFFORT_RUN)
+    if "trial" in settings:
+        prior.append("q8-1214-temperature-a2fd969")
     for name in prior:
         previous = read(worker.parent / "reports-1214" / name / "study.json")
         sessions.append(previous["session"])
@@ -281,9 +274,9 @@ def inspect(worker, settings, controls, old, directory, tokenizer):
 
 
 def assigned(cfg):
-    if cfg.get("trial") in wording.TRIALS:
-        return wording.roles(cfg["trial"])
-    return FOUR if "trial" in cfg else ROLES
+    if "trial" in cfg and cfg["trial"] not in ORDERED:
+        raise ValueError("inactive trial")
+    return ROLES
 
 
 def score(study, grades, users, key):
@@ -291,17 +284,13 @@ def score(study, grades, users, key):
     records = study["records"]
     cfg = study["diagnostic"]
     roles = assigned(cfg)
-    paired = cfg.get("trial") in wording.TRIALS
-    if paired:
-        originals = users
-        users = wording.pair(originals, cfg["trial"])
     if (digest(study) != grades["study_sha256"] or not grades["grader"].strip()
             or grades["reviews"].keys() != records.keys() or records.keys() != roles.keys()):
         raise ValueError("missing targeted grades or changed study")
     if "trial" in cfg:
         labels = [c.replace("/", ".") + "." + r for c, r in roles.items()]
         wire = [(k, cfg["pins"][k]["request"]) for k in labels]
-        expected = (wording.TRIALS if paired else ORDERED)[cfg["trial"]]
+        expected = ORDERED[cfg["trial"]]
         if (labels != study["order"] or cfg["order"] != labels or digest(wire) != expected
                 or cfg["ordered_sha256"] != digest(wire)):
             raise ValueError("unexpected diagnostic request inventory")
@@ -313,10 +302,8 @@ def score(study, grades, users, key):
         task = row["tasks"][role]
         if "trial" in cfg:
             pin = cfg["pins"][case.replace("/", ".") + "." + role]
-            adjacent = cfg["trial"] == "adjacent" or (paired and cfg["trial"].endswith("-437"))
+            adjacent = cfg["trial"] == "adjacent"
             view = direct.adjacent(users[case]) if adjacent else users[case]
-            if paired and pin["archived"] != digest(originals[case]):
-                raise ValueError("changed archived message")
             if (pin["original"] != digest(users[case]) or pin["presented"] != digest(view)
                     or record["presented_sha256"] != digest(view) or call["request_sha256"] != pin["request"]
                     or (call["execution"] and call["token_ids_sha256"] != pin["tokens"])):
@@ -338,8 +325,6 @@ def score(study, grades, users, key):
                   "grounded": grounded(grade), "educational": grade["educational"], "targets": targets,
                   "sufficient": len(drafts) == len(locations) and all(d["quality"] == "sufficient" for d in drafts)}
         outcomes[case] = {**checks, "passed": all(checks.values()), "drafts": drafts, "locations": locations}
-        if paired:
-            outcomes[case]["actual"] = row["disposition"]
     metrics = study["measurements"]
     totals = metrics["summary"]
     accounting = (metrics["api_usd"] == 0 and not metrics["server_tasks"]["issues"]
@@ -360,7 +345,7 @@ def main():
     source.add_argument("--root", type=Path)
     source.add_argument("--archive", type=Path)
     cli.add_argument("--out", type=Path)
-    cli.add_argument("--trial", choices=(*ORDERED, *wording.TRIALS))
+    cli.add_argument("--trial", choices=tuple(ORDERED))
     cli.add_argument("--previous", type=checked_name, nargs="*", default=[])
     cli.add_argument("--run", type=checked_name)
     cli.add_argument("--tokenizer", type=Path)
@@ -391,7 +376,7 @@ def main():
         if args.grade:
             if canonical(study) != canonical(read(folder / "study.json")):
                 raise ValueError("study changed after inspection")
-            scores = score(study, read(folder / "grades.json"), *cohort(archive, "four"))
+            scores = score(study, read(folder / "grades.json"), *cohort(archive, "controls"))
             write(folder / "scores.json", scores)
             print("Passed", scores["passed"], "of", len(controls), "roles; accounting", scores["accounting"])
         else:

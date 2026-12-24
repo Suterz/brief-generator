@@ -26,19 +26,14 @@ PREMISE_TASK = (
 
 
 def study(local, fresh):
-    prior = read(local / "grading-key.json")
     fresh_key = read(fresh / "grading-key.json")
     cases = {}
-    for case, row in prior.items():
-        if row["topic"] == "01":
-            messages = read(local / f"{case}.input.json")["request"]["messages"]
-            cases[f"repeat-{case}"] = (messages, row)
     for case, row in fresh_key.items():
         if row.get("subject") == "transport" and row["arm"] == "exact":
             payload = read(fresh / "requests.json")[case]
             cases[f"transfer-{case}"] = (payload["input"], row)
-    if len(cases) != 4:
-        raise ValueError("expected two acoustics repeats and two shuttle transfer cases")
+    if len(cases) != 2:
+        raise ValueError("expected both shuttle transfer cases")
     systems = set()
     packets, key = {}, {}
     for case, (messages, row) in cases.items():

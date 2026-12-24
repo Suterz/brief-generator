@@ -24,21 +24,21 @@ MATERIALITY = (
     "its stated conditions. Give one finding per such claim, using its exact location ID."
 )
 JOBS = {
-    "applications": "af0fbb8f86c6d71b802a4fbc0f10ffacee72ce5721d6df230018ee92eedccc2e",
-    "four": "4db727a9aca86998a5eeb716770a24f24d30aff29bdedceb6263d85ea0d899f4",
-    "twenty": "2d875097539c4bb44d3936f892d1dad2a56727502de1eb8e97b1552ba39453df",
+    "applications": "9f642a8ddac47ca7d94a57e6bdd36b04f4f26c1ca0b170d5d8cdbd9cb921bcd9",
+    "controls": "1e9781d73d17f34bb4529b28aec83a8565758d4bd2bf95abdfc075280635042c",
+    "matched": "3546e2a4682d9492c3fecdb52db00fe04b78728c072081a003cca53cdd478959",
     "development": "555a39d8c9f827c2e6cce8bd77d947d66a826fd6e37ee8436d89f539f94a3f60",
-    "historical": "0a6dd5973a0110165c5f4d25626f749aecbdc670d8c7237c821177a7c9e860ca",
-    "core": "7394ed7abb5f7b42a99492121f23ecb6390d74267d8a206e56d0c3ed0d76b0b4",
+    "historical": "0af6bcdf54d892018b8b47743f21bbb7f344790942c6109f901bc024de1dff6d",
+    "core": "548086a96c648ac6c108eab4e5897c2bb848dc5c5e4e36cec0ed3c5d412b08df",
 }
-# Primary jobs independently checked against the 375 pre-diagnostic request renders.
+# Separate pins for the alternate presentation of the same active cases.
 ADJACENT_JOBS = {
-    "applications": "ad541292b60f3b63f663389d748f05eb3792a3a16f8f2cf1d78efd2015130932",
-    "four": "16e4cd9b89297febb1f8957ba8050fd50bf0b1f4077de0fd7aebde2476efb89b",
-    "twenty": "47518fa6e7daee6819c0d1310828b183c412c161a905239d7816f552d6af35be",
+    "applications": "c5dc8336f1906df1229d3f5e99e118bb043253bf9908febfeefb1734afdd0e0a",
+    "controls": "a325f444919859048e738383bcc34da559e9cce9bca39ea4863400cb49fffc7b",
+    "matched": "fe8a87c0c749d545403f3157977b15b7c505f0d962885d5e4aa5a0cbcc9ca43c",
     "development": JOBS["development"],
-    "historical": "c58d03e2660413602efa6cb27092f1927306558c1a6f6c4f4ed0c1698ea9c4ee",
-    "core": "4bf91b4525fb379d6eaf98f77f6059a3e0cc37a2c6cdabb7e6c0764845188b6b",
+    "historical": "d13b6c89b5a918583c3f813a1c02f975c7beadebbbbb0da825454640971501b1",
+    "core": "0b03c3dc18a13640338f9a39c7e641652b47b07442095a2175e1f956cabb98a3",
 }
 DETAIL = {
     "applications": (

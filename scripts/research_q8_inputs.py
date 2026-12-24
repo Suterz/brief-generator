@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import canonical, digest, read
+from briefgen.educational_quality import ACTIVE_MANIFEST, ACTIVE_SHA, active_ref
 from briefgen.runtime import sha
+from scripts.research_benchmark_scope import check_active_packet
 from scripts.fetch_deepseek_1214 import METADATA
 from scripts.research_capacity import development_cases
 from scripts.research_holistic import frozen_cases, messages_for
@@ -19,32 +21,32 @@ from scripts.research_q8_single_brief import parse, task_plan
 from scripts.research_task_architecture import SCOPES
 
 
-MANIFEST = REPO / "benchmarks/reviewer-v8-cases-v2.json"
+MANIFEST = ACTIVE_MANIFEST
 POLICY = REPO / "benchmarks/educational-quality-v1.json"
 RUBRIC = REPO / "agent-context/q8-1214-rubric.md"
 HISTORICAL = "historical-35-v2-1214-inputs"
 DEVELOPMENT = "focused-development-v1"
 PANELS = ("history", "compact", "fresh")
-CORE = ("01", "02", "05", "16", "28")
+CORE = ("02", "05", "16", "28")
 COUNTS = {  # accepts, material, citation, primary calls
-    "four": (2, 2, 0, 16), "twenty": (10, 7, 3, 66), "development": (20, 19, 1, 120),
-    "historical": (30, 4, 1, 119), "core": (5, 4, 1, 34),
+    "controls": (1, 1, 0, 8), "matched": (9, 6, 3, 58), "development": (20, 19, 1, 120),
+    "historical": (29, 3, 1, 111), "core": (4, 3, 1, 26),
 }
 PINS = {
     # Exact user message strings, independent key, then A, B and C primary job maps.
-    "four": (
-        "383754b9916c09b480fc3e992571f07263d0a7210f5efb8b3406ef1e8c8f0ede",
-        "acb51ea94b02f025eeb975e07732f9f290381c7c55508fe538de55583dda2aa5",
-        "2a1cd86e738c05c788edb3ba8dff1bbc611e2bbdcf019d3bfad699dcfca3a41b",
-        "be862fb64ed621d77e13841ccf24d6e24458ed4391d7fb18b874dcbee146aa87",
-        "d14607b42d870b8a27d56b0de824286fd16b4619023f3903db30c94f77d64c4c",
+    "controls": (
+        "1fd5dc40795ee46b64a35e7006b89506d93fc19a3686e7b2ea722f0916830151",
+        "0473a21dde5f0d8ae6536134cfe23b969b5aa0c94d0b540bc036cec63d520a70",
+        "72798e437409ab1203b14c8f55e86251318a74445bd6cadeb3c607ec3a931a97",
+        "0da3ea16d4e808121e50048ae31b06e41b8aa380ce13a0fda27b9058004ccf5a",
+        "4cb01cb345153251d9e3f8888960f564b19b9f8058edf55b95860951c022d8ef",
     ),
-    "twenty": (
-        "6664a53d85963d808d8494c76ebe7e56cb4468dff43ffb5dd95f3b3d2b87cf57",
-        "c2546959e1a98b11b99c35436516f14c6ce5282b5110bcb56e31a122c9e46055",
-        "3d1accf0fe9cd159d2da49faf860229727815dac28f3b10fddf1d004412be39c",
-        "7d8bcc5a11ba0c34ac7bedc071d30111924945c981f78884031418f614204007",
-        "8581317421aa50aaf84e9612f3ee064df214be91d3d7b3c3cab94f09ba810b36",
+    "matched": (
+        "394dc77fbf9c2a2b92bf93f5b17ec8c7858417be7cd1241500a8783c5ffaf891",
+        "7a457f59dd8d3a9afcb5e28ea7d61c575f996095e8487c026067ad7bc1cf3748",
+        "040c764e15e0d328b968f37b9eba1ef9cfe94f25c2fe8c8dd27fef3745b08558",
+        "88839945077f5063a2b79cdf39faa3b4738524d31eaad1ef49214b63ac3d9446",
+        "8b24ab1d5f8b1b0efb2dd800058d0214090c0b03605b95752ce5ce91c9109315",
     ),
     "development": (
         "d7e7cd0a32644b859c2bf4f9c101b7864dc67962d1b84a08d8006c1f423204c5",
@@ -54,31 +56,34 @@ PINS = {
         "d4a24a6df0b87b2c55ecc47956ad51cdce6a1c1d463288da3e4bf81b90c516f3",
     ),
     "historical": (
-        "be1c2fd457e24ba98a914d2164ebfe9edfa1a8766851851578e31c0d7192e38b",
-        "71c285c8c523209b07c3711024c62125a597cccc0494dcd853be05c7d8e3c72a",
-        "69e2ad17dacfd2d87c2c3f468f3dd92e9d4daf6132f94d86a0639fb11a2afdb6",
-        "c911faa06ab293c397ad8d8d42f4209cc1e6cccceca70f22953d0a0b76cd05dd",
-        "4d39ae239f796484c0fd37a0cfe9b9b423c69770d58055908f96a95e2b5a9d96",
+        "52a121933ba350013260029cc3e19380f27c8dc9fb0ecd23e951ab822e599f51",
+        "1cac808eb193fe8b5017419923562a6ebc058deb0da9778b546bc41329dff5c7",
+        "9474efcbf61d72231a2700d435579f065d8d4e6fb4c3a22535a5cb1892a20718",
+        "745ce52334a85a176989774a3876980d167096f29acdab76e14e5e1629376f10",
+        "a756a14a6cec7f43e65b04988be177be7c753e608863488e166b3b4ce7db2a3f",
     ),
     "core": (
-        "4e8b37fddf9093602b711a8c3c3b6648da2dd832e5736667cda7882230272cd0",
-        "3b3fd4ca9b5a87c333dc9b2800db5c96614199f4f302e41fdc79b98cc5194d2f",
-        "a975072d54fee14db0efc0ac3a6b50d525de96e90fc3e4faddabdef539b3fa96",
-        "953b1f485e15536b655bc02e94ad437ab9fd0dfdccf80f16225308f07fdfbb79",
-        "67dc0402d6b242b90871f1951f4f993337b4b8c1272d9cbd6b4fc0816a076022",
+        "ca2b0017cb941a0e355c45f591c6354b2bbb57a61fbf33f058d0eddfc8e45e6d",
+        "56f3fc41125e2b2e9ed5c9e272ee4e5df87caea658252851119c21ceb043f466",
+        "87ebdef2cedb601b47e8d5ebd274590709382953ec84fa4c11a46813a7f27873",
+        "533f3a78289a446f4a0809784136220cbd23bdd53de50904522a0e7e182ebd71",
+        "cc8965e3d06f43108b9b119a023a25fe51421b3e739d01e7d72c2beb032fd856",
     ),
 }
 
 
 def check_policy():
-    if (digest(read(MANIFEST)) != "77b6862a22b0770cc188fe5a171cb93fe2d5ac9e349a5339f1fda5a14c50c4e9"
+    if (digest(read(MANIFEST)) != ACTIVE_SHA
             or digest(read(POLICY)) != "5828f1ae39c9e10fe2720eee3cada24bbfdfb543fb2bba1aef7bda5e147ac4af"
-            or sha(RUBRIC) != "6845118df0ba1c2bc6d2c6a583ed6c203652357ea48981124851ae3ec0b54a67"):
+            or sha(RUBRIC) != "cc06434848476408ca8ac97d3277eda5b4f05fe464c8a43cb07eece2b9a013d3"
+            or sha(REPO / "agent-context/q8-1214-direct-rubric.md") !=
+            "7b8638d112243b9427e9ba2a76fce361ac47e5d77dfc8a3181a9bf32bd5cbf53"):
         raise ValueError("historical manifest, educational policy or independent grading rubric changed")
 
 
 def check_packet(user):
     packet = json.loads(user["content"])
+    check_active_packet(packet)
     if (user["role"] != "user" or set(packet) != {"original_request", "assignment", "complete_brief",
             "citation_map", "retained_excerpts", "checked_calculations", "material_roles", "evidence_rule"}
             or not all(packet["original_request"][k] for k in ("question", "objective", "audience"))
@@ -98,14 +103,14 @@ def check_packet(user):
 def cohort(archive, suite, *, originals=None):
     """Return exact messages and a separate grading inventory. Live historical runs recheck snapshots."""
     check_policy()
-    if suite in {"four", "twenty"}:
+    if suite in {"controls", "matched"}:
         users, key = {}, {}
         for panel in PANELS:
             directory = archive / ARCHIVES["A"] / "panel" / panel
             requests = read(directory / "requests.json")
             for case, grade in sorted(read(directory / "grading-key.json").items()):
                 label = f"{panel}/{case}"
-                if suite == "twenty" or label in CASES:
+                if active_ref(grade) and (suite == "matched" or label in CASES):
                     users[label] = requests[f"{case}.recorded_facts"]["input"][1]
                     key[label] = grade
     elif suite == "development":
@@ -115,7 +120,9 @@ def cohort(archive, suite, *, originals=None):
         packets, key = development_cases(archive / DEVELOPMENT, commitment)
         users = {label: messages_for(packet)[1] for label, packet in sorted(packets.items())}
     elif suite in {"historical", "core"}:
-        users, key = (read(archive / HISTORICAL / name) for name in ("messages.json", "key.json"))
+        archived, index = (read(archive / HISTORICAL / name) for name in ("messages.json", "key.json"))
+        key = {k: ref for k, ref in index.items() if active_ref(ref)}
+        users = {k: archived[k] for k in key}
         if originals is not None:
             packets, labels = frozen_cases(originals, read(MANIFEST), "all")
             if users != {k: messages_for(v)[1] for k, v in packets.items()} or key != labels:
@@ -211,7 +218,7 @@ def inventory(archive, tokenizer=None, *, originals=None):
         for arm in "ABC":
             jobs, roles = primary(suite, arm, users)
             entry = {"jobs": digest(jobs), "primary_calls": len(jobs), "responsibilities": digest(roles)}
-            if suite == "twenty" and arm in ARCHIVES:
+            if suite == "matched" and arm in ARCHIVES:
                 entry["control"] = reproduce(archive, arm, jobs)
             if tokenizer is not None:
                 sizes = {k: offline_render(tokenizer, body(v["input"], schema=v.get("schema")))

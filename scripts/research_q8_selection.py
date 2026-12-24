@@ -81,7 +81,7 @@ def ranking(scores, initial, extension, science):
     rows = {}
     for arm in "AB":
         totals = scores["summary"][arm]
-        passed = all(totals[k] == 4 for k in ("execution", "verified", "science", "grounded", "target_match"))
+        passed = all(totals[k] == len(CASES) for k in ("execution", "verified", "science", "grounded", "target_match"))
         rows[arm] = {"eligible": passed, "sufficient": totals["sufficient"], "application_scores": totals}
     if initial["screen_passed"] != (extension is not None):
         raise ValueError("extend C exactly when its independent application screen passes")
@@ -138,7 +138,7 @@ def comparison(archive, tokenizer, runs):
     if len({s["model_sha256"] for s in sessions[1:]}) != 1:
         raise ValueError("different serving profiles on the 1214 arms")
     count = sum(len(v) for k, v in controls.items() if k != "archives")
-    if count > 42 or (count - 16) > 26:
+    if count > 21 or (count - 8) > 13:
         raise ValueError("diagnostic budget exceeded")
     rows, order = ranking(grades[crossover], grades[applications], grades.get(remaining), science)
     return {"runs": runs, "install_sha256": digest(package), "sessions": sessions,
@@ -153,7 +153,7 @@ def select(summary, arm, write_single, basis):
     if not summary["ranking"] or arm != summary["ranking"][0]:
         raise ValueError("no eligible leading diagnostic for this choice; review the failures")
     if type(write_single) is not bool or not basis.strip() or (
-            summary["arms"][arm]["sufficient"] < 2 and not write_single):
+            summary["arms"][arm]["sufficient"] < len(ab.TARGETS) and not write_single):
         raise ValueError("freeze the writer policy and address any insufficient raw draft before scoring")
     return {"arm": arm, "write_single": write_single, "basis": basis, "comparison": summary,
             "implementation": implementation()}

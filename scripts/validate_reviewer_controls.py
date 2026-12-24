@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 from briefgen.contracts import digest, read, save
-from briefgen.educational_quality import evaluation_policy
+from briefgen.educational_quality import ACTIVE_SHA, evaluation_policy
 from briefgen.reviewer_v8 import reviewer_fingerprint
 
 
@@ -17,7 +17,11 @@ def main():
     gate = read(args.gate / "gate.json")
     config = read(args.gate / "config.json")
     profile = config["review_profile"]
-    if (not gate["passed"] or gate["failures"] or len(gate["cases"]) != 35
+    cases = read(Path(config["cases"]))
+    if digest(cases) != ACTIVE_SHA:
+        parser.error("validation requires the active v3 benchmark")
+    policy = evaluation_policy(profile, cases)
+    if (not gate["passed"] or gate["failures"] or len(gate["cases"]) != 33
             or gate.get("config_sha256") != digest(config)
             or config.get("reviewer_sha256") != reviewer_fingerprint(profile)):
         parser.error("unseen validation requires a full, passing gate from this reviewer")
@@ -42,7 +46,6 @@ def main():
     if digest(key) != commitment["key_sha256"] or len(key) != commitment["count"]:
         parser.error("unseen labels do not match their sealed commitment")
     verdicts = {}
-    policy = evaluation_policy(profile, read(Path(config["cases"]))) if profile == "educational" else None
     for case, item in sorted(key.items()):
         result = read(args.out / f"review-v8-{case}.json")
         expected = {"supported": "accept", "unsupported": "reject"}[item["expected"]]

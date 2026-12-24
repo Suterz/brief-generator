@@ -29,7 +29,7 @@ def main():
         raise ValueError("reference must be the measured native quantitative cap probe")
 
     manifest = read(args.manifest)
-    prior_packets, prior_key = frozen_cases(args.root, manifest, "01,02,05,16,28")
+    prior_packets, prior_key = frozen_cases(args.root, manifest, "02,05,16,28")
     prior_id, = (case for case, row in prior_key.items() if row["topic"] == "02" and row["variant"] == "accepted")
     packets = {prior_id: prior_packets[prior_id]}
     key = {prior_id: prior_key[prior_id]}

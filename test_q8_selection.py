@@ -7,8 +7,8 @@ from scripts.research_q8_selection import fresh, ranking, select
 
 class SelectionTests(TestCase):
     def setUp(self):
-        score = dict.fromkeys(("execution", "verified", "science", "grounded", "target_match"), 4)
-        self.ab = {"summary": {arm: {**score, "sufficient": 2} for arm in "AB"}}
+        score = dict.fromkeys(("execution", "verified", "science", "grounded", "target_match"), 2)
+        self.ab = {"summary": {arm: {**score, "sufficient": 1} for arm in "AB"}}
         self.c = {case.replace("/", ".") + ".applications": {
             "repair": "sufficient", "observations": [{"kind": "material", "replacements": ["Actual draft."]}]}
             for case in TARGETS}
@@ -18,13 +18,13 @@ class SelectionTests(TestCase):
     def test_eligible_science_precedes_raw_drafts_then_simpler_representation(self):
         _, order = ranking(self.ab, self.success, self.success, self.c)
         self.assertEqual(order, ["A", "B", "C"])
-        self.ab["summary"]["A"]["sufficient"] = 1
+        self.ab["summary"]["A"]["sufficient"] = 0
         _, order = ranking(self.ab, self.success, self.success, self.c)
         self.assertEqual(order, ["B", "C", "A"])
-        self.ab["summary"]["B"]["science"] = 3
+        self.ab["summary"]["B"]["science"] = 1
         _, order = ranking(self.ab, self.success, self.success, self.c)
         self.assertEqual(order, ["C", "A"])
-        self.ab["summary"]["A"]["grounded"] = 3
+        self.ab["summary"]["A"]["grounded"] = 1
         _, order = ranking(self.ab, self.success, self.fail, self.c)
         self.assertEqual(order, [])
         with self.assertRaisesRegex(ValueError, "no eligible"):
@@ -38,8 +38,8 @@ class SelectionTests(TestCase):
         self.assertEqual(order, ["A", "B"])
 
     def test_writer_policy_locked_before_clean_review(self):
-        self.ab["summary"]["B"]["target_match"] = 3
-        self.ab["summary"]["A"]["sufficient"] = 1
+        self.ab["summary"]["B"]["target_match"] = 1
+        self.ab["summary"]["A"]["sufficient"] = 0
         rows, order = ranking(self.ab, self.fail, None, self.c)
         summary = {"ranking": order, "arms": rows}
         with self.assertRaisesRegex(ValueError, "writer policy"):
@@ -51,9 +51,9 @@ class SelectionTests(TestCase):
         self.assertEqual(choice["comparison"]["ranking"], ["A"])
 
     def test_cannot_rank_a_missing_draft_as_sufficient(self):
-        self.c["history.brief-07.applications"]["observations"][0].pop("replacements")
+        self.c["fresh.dev-07.applications"]["observations"][0].pop("replacements")
         rows, _ = ranking(self.ab, self.success, self.success, self.c)
-        self.assertEqual(rows["C"]["sufficient"], 1)
+        self.assertEqual(rows["C"]["sufficient"], 0)
 
     def test_identical_final_is_allowed_but_reused_execution_or_server_is_not(self):
         old = {"pid": 1, "boot": "host", "start": 2, "end": 5, "runtime_sha256": "old"}

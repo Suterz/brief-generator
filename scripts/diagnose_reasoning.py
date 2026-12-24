@@ -9,8 +9,10 @@ import subprocess
 import time
 
 from briefgen.contracts import TEXT, canonical, choices, digest, obj, read, save, seq, validate
+from briefgen.educational_quality import check_manifest
 from briefgen.runtime import Calls, completion, generation_schema, process_identity, request
 from scripts.probe_focused_review import focused_packet
+from scripts.research_benchmark_scope import check_active_request
 
 
 INSTRUCTIONS = (
@@ -26,9 +28,8 @@ SCHEMA = obj(claim=TEXT, relationship=TEXT, conditions=seq(TEXT, 0, 8),
 EXTRACTION = obj(verdict=choices("supported", "unsupported", "uncertain"),
                  relationship=TEXT, conditions=seq(TEXT, 0, 8), rationale=TEXT)
 TARGETS = (
-    ("flawed", "01", "example/result", 1), ("accepted", "01", "example/result", 1),
     ("flawed", "02", "steps/2", 0), ("flawed", "02", "steps/2", 1),
-    ("accepted", "02", "steps/2", 2), ("accepted", "01", "steps/3", 1),
+    ("accepted", "02", "steps/2", 2),
     ("accepted", "03", "conclusion", 0), ("accepted", "28", "conclusion", 1),
 )
 
@@ -73,6 +74,7 @@ def transact(call, name, messages, schema=None, *, limit=6000, seed=437, cache_p
 
 def transact_request(call, name, data, schema, *, timeout_seconds, preserve_order=False):
     """Record the same body passed to template preflight, including any per-call reasoning controls."""
+    check_active_request(data["messages"])
     path = call.out / f"{name}.json"
     wire = ordered_request(data) if preserve_order else canonical(data)
     fingerprint = (digest({"model": call.identity, "ordered_request": wire.decode()}) if preserve_order
@@ -200,6 +202,7 @@ def main():
     os.environ["BRIEFGEN_TANDEM_CONTEXT"] = "12288"
     args.out.mkdir(parents=True, exist_ok=True)
     manifest = read(args.cases)
+    check_manifest(manifest)
     cases, key = [], {}
     for i, (kind, topic, location, sentence) in enumerate(TARGETS, 1):
         bundle = read(args.root / manifest[kind][topic] / "bundle.json")

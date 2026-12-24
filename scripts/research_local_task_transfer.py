@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
+from briefgen.educational_quality import active_ref
+from scripts.research_benchmark_scope import check_active_request
 from scripts.diagnose_reasoning import schema_response_format
 from scripts.research_decomposition_retry import APPLICATION_FALLBACK
 from scripts.research_holistic import (
@@ -19,6 +21,7 @@ CONTEXT, REASONING, COMPLETION = 24576, 10000, 11800
 
 def receipt(call, label, messages, *, reasoning=REASONING, completion=COMPLETION, require_trace=True, schema=None,
             expected_render=None, preserve_order=False):
+    check_active_request(messages)
     response_format = schema_response_format(schema) if schema is not None else None
     try:
         ready = preflight(call, "deepseek-q8", messages, CONTEXT, completion_limit=completion,
@@ -201,6 +204,11 @@ def checked_reference(root, decision, suite):
     values = [read(source / f"{name}.json") for name in ("requests", "grading-key", record["assignment"])]
     if [digest(value) for value in values] != record["sha256"]:
         raise ValueError("frozen Astra inputs, grades or invocation assignment differ")
+    if suite == "history":
+        requests, key, assignment = values
+        key = {k: ref for k, ref in key.items() if active_ref(ref)}
+        return [{label: job for label, job in requests.items() if label.rsplit(".", 1)[0] in key},
+                key, {case: assignment[case] for case in key}]
     return values
 
 
@@ -213,8 +221,8 @@ def main():
     if decision["status"] != "bounded-task-reference" or decision["target"] != "deepseek-q8":
         raise ValueError("requires an approved bounded research reference")
     inputs = {suite: checked_reference(args.root, decision, suite) for suite in ("history", "compact")}
-    if (len(inputs["history"][1]), len(inputs["compact"][1])) != (4, 8):
-        raise ValueError("reference does not contain the matched 12-case panel")
+    if (len(inputs["history"][1]), len(inputs["compact"][1])) != (2, 8):
+        raise ValueError("reference does not contain the active 10-case panel")
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "reference.json", decision)
     with serving("deepseek-q8", args.root, args.out, CONTEXT, reasoning_budget=REASONING,

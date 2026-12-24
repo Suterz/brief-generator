@@ -8,6 +8,7 @@ from pathlib import Path
 import time
 
 from briefgen.contracts import canonical, digest, read, save
+from briefgen.educational_quality import active_ref
 from scripts.inspect_openai_r1 import standard_cost
 from scripts.research_capacity import development_cases
 from scripts.research_holistic import frozen_cases, messages_for, run
@@ -46,17 +47,11 @@ CRITIQUES = {
         "The flat projection does not directly encode perpendicular depth, though graphic cues can suggest "
         "depth. The brief does not teach that a recessed door must be flush. A clearer gloss is optional."
     ),
-    "scope-03": (
-        "Accept the complete brief under the frozen policy. It explicitly separates pitch and timbre and "
-        "teaches both harmonic and temporal cues. The upper-harmonic amplitude condition is present in "
-        "the example. Standalone definitions could be more precise, but the complete explanation does not "
-        "teach that only harmonics matter."
-    ),
 }
 
 
 def panel(root, manifest, development):
-    historical, key = frozen_cases(root, manifest, "01,02,05,16,28")
+    historical, key = frozen_cases(root, manifest, "02,05,16,28")
     commitments = read(Path(__file__).resolve().parents[1] / "benchmarks/holistic-commitments.json")
     dev, dev_key = development_cases(development, commitments["development"])
     selected = {case: row for case, row in dev_key.items() if row["subject"] in DEVELOPMENT_SUBJECTS}
@@ -71,7 +66,8 @@ def panel(root, manifest, development):
 def criticisms(prior):
     requests, grading = read(prior / "requests.json"), read(prior / "grading-key.json")
     cases = {}
-    for case, judgment in CRITIQUES.items():
+    for judgment in CRITIQUES.values():
+        case, = (k for k, g in grading.items() if active_ref(g) and g["topic"] == "28" and g["variant"] == "accepted")
         messages = requests[case]["input"]
         if grading[case]["expected"] != "accept":
             raise ValueError("critique is not bound to the adjudicated positive control")
@@ -93,6 +89,8 @@ def criticisms(prior):
 def verify_scope_continuity(packets, key, prior):
     requests, grading = read(prior / "requests.json"), read(prior / "grading-key.json")
     for label, row in grading.items():
+        if not active_ref(row):
+            continue
         case, = (case for case, candidate in key.items()
                  if candidate["split"] == "historical" and candidate["bundle_sha256"] == row["bundle_sha256"])
         if messages_for(packets[case], INSTRUCTION)[1] != requests[label]["input"][1]:

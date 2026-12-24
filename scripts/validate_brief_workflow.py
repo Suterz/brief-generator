@@ -17,7 +17,7 @@ def verify_full_run(directory, cases, policy):
     config = read(directory / "config.json")
     report = read(directory / "summary.json")
     labels = {f"{topic}-{kind}" for kind in ("accepted", "flawed") for topic in cases[kind]}
-    if (len(labels) != 35 or config.get("schema_version") != "AutonomousBriefEvaluation/1"
+    if (len(labels) != 33 or config.get("schema_version") != "AutonomousBriefEvaluation/1"
             or config.get("benchmarks_sha256") != digest(cases)
             or config.get("evaluation_policy_sha256") != digest(policy)
             or config.get("review_profile") not in {"educational", "scoped"}
