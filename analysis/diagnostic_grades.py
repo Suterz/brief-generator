@@ -135,6 +135,24 @@ def compare_fields(packet, role, call, task):
                           and canonical(task["findings"]) == canonical(actions))}
 
 
+def compare_writer(call, edit, location):
+    """Check the operational replacement or withholding reason against the writer's own final."""
+    raw, _, _ = raw_final(call)
+    if not isinstance(raw, dict):
+        return {"submitted_sha256": None, "exact": False}
+    action = raw.get("action")
+    reason = raw.get("justification")
+    expected = {"location": location, "method": "writer", "label": edit["label"], "verified": True,
+                "binding_additions": []}
+    if action == "edit" and isinstance(reason, str) and isinstance(raw.get("replacement"), str):
+        expected.update(replacement=raw["replacement"].strip(), reason=reason.strip())
+    elif action == "withhold" and isinstance(reason, str) and "replacement" not in raw:
+        expected.update(withhold=reason.strip())
+    return {"submitted_sha256": digest(raw), "action": action,
+            "exact": bool(call["execution"] and call["contract"] == "pass" and expected == edit
+                          and ("replacement" in expected or "withhold" in expected))}
+
+
 def common_quality(rows):
     # Identical drafts can have different rationales. Their teaching quality at one target is shared.
     if not rows or len({(r["quality"], r["harmful"]) for r in rows}) != 1:
@@ -177,12 +195,13 @@ def grade_record(user, record, note):
         qualities = [common_quality(group) for group in groups]
         if edit["method"] == "writer":
             label = edit["label"]
-            chosen = writers[label] = note["writers"][label]
+            chosen = note["writers"][label]
             check_assessment(chosen)
             check_proposal(chosen)
             if (chosen["location"] != loc or chosen["response_sha256"] != calls[label]["response_sha256"]
                     or len(groups) < 2 or (not calls[label]["execution"] and chosen["science"] != "incomplete")):
                 raise ValueError("writer assessment detached from its response or target")
+            writers[label] = {**chosen, "fields": compare_writer(calls[label], edit, loc)}
         elif edit["method"] == "attachment":
             additions = citations[loc]
             if not additions or [a["source"] for a in additions] != edit["binding_additions"]:
@@ -195,7 +214,7 @@ def grade_record(user, record, note):
         else:
             raise ValueError("unknown resolution")
         edits[loc] = {**{k: chosen[k] for k in ("quality", "basis", "harmful")}, "drafts": qualities}
-    if writers != note["writers"]:
+    if writers.keys() != note["writers"].keys():
         raise ValueError("writer absent from the actual edits")
     assessed = [*readings.values(), *writers.values()]
     proposals = [g for r in readings.values() for g in r["findings"]] + list(writers.values())
@@ -204,7 +223,7 @@ def grade_record(user, record, note):
             "objections": {}, "writers": writers, "edits": edits, "unused_drafts": excluded,
             "unnecessary": any(not g["warranted"] for g in proposals),
             **{f: all(r[f] for r in assessed) for f in ("premises", "evidence", "compatible")},
-            "faithful": all(r["faithful"] for r in assessed) and all(g["fields"]["exact"] for g in readings.values()),
+            "faithful": all(r["faithful"] and r["fields"]["exact"] for r in assessed),
             "auxiliary_errors": [text for r in assessed for text in r["auxiliary_errors"]]}
 
 

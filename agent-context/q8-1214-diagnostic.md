@@ -1,5 +1,22 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Reading the reports
+
+The publisher checks the writer's own answer against its one assigned
+target, justification and replacement or withholding reason. A fictional
+changed reason failed fidelity even though the replacement matched.
+Publication tests kept the separate readings and resource measurements,
+and refused to overwrite an altered report. All thirteen analysis tests
+passed against the pinned modules; the development suite passed 304 tests.
+
+After offline replay and grading, put the clean `220b44f` tree first on
+`PYTHONPATH`, followed by this checkout. Run
+`python3 -B -m analysis.diagnostic_reports --archive <receipts> --write`
+to publish the tables, or omit `--write` for read-only verification.
+`--block <name>` limits publication to one fully graded block and verifies
+accounting through that block. The combined comparisons require all five.
+Case numbers link directly to individual independent assessments.
+
 ## Descriptive comparisons
 
 Repeated packets could conceal a first failure. On the frozen inventory,

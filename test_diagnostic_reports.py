@@ -1,0 +1,61 @@
+"""Rendering tests use small fictional measurements; no access to live results is needed."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from analysis.diagnostic_accounting import resource_totals, store_text
+from analysis.diagnostic_outcomes import describe, summary
+from analysis.diagnostic_reports import block_report, comparisons, plain
+from test_diagnostic_outcomes import scored
+
+
+def example_ledger():
+    usage = {"calls": 3, "execution_verified": 3, "prompt_tokens": 150, "generated_tokens": 123,
+             "reasoning_tokens": 25, "call_seconds": 12.5, "median_seconds": 4}
+    shared = {"peak_vram_mib": 2000, "peak_process_swap_gib": 0.5, "peak_rss_gib": 8}
+    sample = {**shared, "samples": 4, "peak_process_high_water_gib": 9, "min_available_gib": 50,
+              "min_gpu_free_mib": 500, "max_temperature_c": 50, "min_free_bytes": 30 * 2**30,
+              "host_peak_swap_gib": 0.625, "max_additional_host_swap_gib": 0.125,
+              "oom_kills": 0, "swap_in_pages": 1, "swap_out_pages": 2}
+    memory = {**shared, "gpu_samples": 10, "host_samples": 15, "peak_pss_gib": 7,
+              "min_host_available_gib": 49, "peak_host_swap_gib": 0.75}
+    tasks = {"launches": 3, "timed": 3, "released": 3, "truncated": 0, "timed_eval_seconds": 12.4}
+    segments = [{"run": "test", "sensors": sample, "server_memory": memory, "startup_seconds": 1,
+                 "elapsed_seconds": 15.5, "server_tasks": tasks}]
+    return {"segments": segments, "resources": resource_totals(segments), "totals": usage,
+            "groups": {"primary": usage}, "remaining_seconds": 120, "study_sha256": "fixture"}
+
+
+class ReportsTests(TestCase):
+    def test_show_separate_exceptions_and_usage_without_rewriting_evidence(self):
+        data = scored(clear=True)
+        report = block_report(describe("matched", data), data[3], example_ledger())
+        self.assertIn("0/1 strict", report)
+        self.assertIn("Facts (incorrect)", report)
+        self.assertIn("readings/001.json", report)
+        self.assertIn("0.7500 GiB", report)
+        self.assertIn("0.1250 GiB", report)
+        self.assertIn("15.500 s", report)
+        self.assertIn("12.500", report)
+        self.assertIn("zero qualification credit", report)
+        self.assertNotIn("opaque", report)
+        self.assertNotIn("|", plain("text | text"))
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "report.md"
+            store_text(path, report, True)
+            store_text(path, report, False)
+            with self.assertRaisesRegex(ValueError, "differs"):
+                store_text(path, report + " ", True)
+
+    def test_table_with_distinct_and_paired_results_and_no_application_reviews(self):
+        panel = describe("development", scored(citation=True))
+        result = panel["summary"]
+        contrast = {"by_seed_and_subject": [], "passed": {
+            f"{pair}_{axis}": {} for pair in ("implicit_explicit", "fixed_conditional")
+            for axis in ("science", "matched", "strict")}}
+        report = comparisons({"pairs": [], "repeatability": [], "occurrences": result,
+                              "distinct_first": result, "without_shadows": result, "unpaired_valid": summary([]),
+                              "matrix": {"contrasts": contrast}})
+        self.assertIn("Distinct first | 1 | 3 | 1 | — | — | 1/1", report)
+        self.assertIn("Add citation | 2 | 2 | 2", report)
+        self.assertIn("Implicit / explicit", report)

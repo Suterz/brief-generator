@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from analysis.diagnostic_grades import assemble, identity, store
+from analysis.diagnostic_grades import assemble, compare_writer, identity, store
 from briefgen.contracts import digest
 from scripts import research_q8_direct as direct
 from scripts.research_q8_resolution import citation_copy, resolve
@@ -111,12 +111,28 @@ class ReadingTests(TestCase):
         grade, outcome = self.assemble(data)
         self.assertTrue(outcome["strict"])
         self.assertEqual(grade["edits"][LOC]["drafts"], ["sufficient", "sufficient"])
+        self.assertTrue(grade["writers"]["repair-01"]["fields"]["exact"])
+        edit = data[0]["records"]["sample"]["result"]["edits"][LOC]
+        edit["reason"] = "An unrelated reason."
+        grade, outcome = self.assemble(data)
+        self.assertFalse(grade["writers"]["repair-01"]["fields"]["exact"])
+        self.assertFalse(outcome["faithful"] or outcome["strict"])
         data[3]["sample"]["writers"]["repair-01"]["response_sha256"] = "changed"
         with self.assertRaisesRegex(ValueError, "writer assessment"):
             self.assemble(data)
         data[3]["sample"]["writers"].clear()
         with self.assertRaisesRegex(ValueError, "follow-up"):
             self.assemble(data)
+
+    def test_writer_withhold_preserves_reason_and_target(self):
+        raw = {"action": "withhold", "justification": "The unit is unclear."}
+        call = {"execution": True, "contract": "pass", "final": json.dumps(raw)}
+        edit = {"label": "repair-01", "location": LOC, "method": "writer", "verified": True,
+                "binding_additions": [], "withhold": raw["justification"]}
+        self.assertTrue(compare_writer(call, edit, LOC)["exact"])
+        self.assertFalse(compare_writer(call, edit, "facts/f2")["exact"])
+        self.assertFalse(compare_writer({**call, "final": "{"}, edit, LOC)["exact"])
+        self.assertFalse(compare_writer({**call, "execution": False}, edit, LOC)["exact"])
 
     def test_faithful_scientific_error_and_publication_guards(self):
         data = example(clear=True)

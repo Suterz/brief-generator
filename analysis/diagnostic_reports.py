@@ -1,0 +1,283 @@
+"""Publish reproducible benchmark tables after independent reading, replay and reconciliation."""
+import argparse
+from html import escape
+from pathlib import Path
+
+from analysis.diagnostic_accounting import reconcile_campaign, store_text
+from analysis.diagnostic_grades import PIN, REVISION, inventory, score_block
+from analysis.diagnostic_outcomes import DECISIONS, MATRIX, analyze, describe
+from briefgen.contracts import digest, read
+from scripts.research_q8_diagnostic_baseline import REPORT
+from scripts.research_q8_diagnostic_inventory import BLOCKS, INVENTORY
+
+
+NAMES = {"matched": "Matched controls", "development": "Development", "historical": "Historical briefs",
+         **{b: f"Missing assumptions · seed {BLOCKS[b][0]}" for b in MATRIX}}
+DECISION = {"accept": "Accept", "material_correction": "Correct text", "citation_repair": "Add citation",
+            "incomplete": "Incomplete", "withhold": "Withhold"}
+ROLE = {"recorded_facts": "Facts", "explanations": "Explanations", "applications": "Applications",
+        "bindings": "Bindings"}
+HEADER = ("B-direct/1 · original presentation · DeepSeek-V4.1-Flash-1214 Q8_0 · EducationalQuality/1 · "
+          "**diagnostic only, zero qualification credit**")
+LIMITATION = ("The acoustic pair remains permanently retired. Its unresolved failure involved a prediction "
+              "whose premises did not determine the outcome. Both variants are excluded from every active "
+              "denominator and carry no progression penalty or credit.")
+
+
+def plain(text):
+    return escape(" ".join(str(text).split()), quote=False).replace("|", "&#124;").replace("`", "&#96;")
+
+
+def table(headings, rows):
+    def line(values):
+        if len(values) != len(headings):
+            raise ValueError("misaligned table")
+        return "| " + " | ".join(str(v) for v in values) + " |"
+
+    return "\n".join([line(headings), line(["---"] * len(headings)), *(line(r) for r in rows)])
+
+
+def ratio(n, total):
+    return f"{n}/{total}" if total else "—"
+
+
+def mark(value):
+    return "Pass" if value else "Fail"
+
+
+def outcome_tables(totals):
+    n, axes = totals["cases"], totals["axes"]
+    classes = totals["by_expected"]
+    roles = totals["roles"]
+    return [
+        f"**{axes['strict']}/{n} strict** · {axes['matched']}/{n} correct dispositions · "
+        f"{totals['science'].get('correct', 0)}/{totals['primary']} scientifically correct primary answers.",
+        table(["Required", "Cases", *DECISION.values(), "Strict"], [
+            [DECISION[k], group["n"], *(group["actual"].get(a, 0) for a in DECISION), group["strict"]]
+            for k, group in classes.items() if group["n"]]),
+        table(["Case checks", "Pass", "Other case checks", "Pass"], [
+            [a, ratio(axes[first], n), b, ratio(axes[second], n)]
+            for a, first, b, second in [
+                ("All assigned judgments correct", "science", "Learner objective met", "educational"),
+                ("Operative reasoning supported", "grounded", "Faithfully recorded", "faithful"),
+                ("Execution", "execution", "Output contracts", "contract"),
+                ("Verified actions", "verified", "Complete review", "complete"),
+                ("Exact targets and owners", "targets", "Required edits usable", "repair_ok")]]),
+        f"Cases with unnecessary proposals: **{axes['unnecessary']}/{n}**. "
+        f"Auxiliary inaccuracies: {totals['auxiliary_errors']}. The case checks overlap. "
+        "On a valid brief, the repair check requires no edits.",
+        table(["Primary role", "Calls", "Correct", "Incorrect", "Unresolved", "Incomplete", "Grounded",
+               "Faithful", "Unnecessary"], [
+            [ROLE[k], group["n"], *(group["science"].get(a, 0) for a in
+              ("correct", "incorrect", "unresolved", "incomplete")), group["grounded"], group["faithful"],
+             group["unnecessary"]] for k, group in roles.items()]),
+        table(["Required change", "Locations", "Explicitly covered", "Usable at target"], [
+            [DECISION[k], classes[k]["locations"], classes[k]["explicit"], classes[k]["usable"]]
+            for k in DECISIONS[1:]]),
+        "Explicit coverage counts validated changes at the required locations with the right action and source. "
+        "A regenerated citation map can cover more locations. Strict success also requires the correct owner, "
+        "no extra actions, and any required isolated review.",
+        table(["Submitted by reviewers", "Total", "Excluded", "Sufficient", "Unnecessary", "Harmful"], [
+            [k.title(), v["n"], v["excluded"], v["quality"].get("sufficient", 0), v["unnecessary"], v["harmful"]]
+            for k, v in totals["submitted"].items()]),
+        table(["Final actions", "Total", "Sufficient", "Harmful"], [
+            [k.title(), v["n"], v["quality"].get("sufficient", 0), v["harmful"]]
+            for k, v in totals["edits"].items()]),
+        "Counts of submitted proposals include every role, including unused drafts. A verified target can combine "
+        "identical drafts, send competing drafts to one writer, or attach sources without changing the wording.",
+    ]
+
+
+def resource_tables(account):
+    m, r = account["totals"], account["resources"]
+    slot = r["slot_log"]
+    return [
+        table(["Calls", "Verified", "Prompt tokens", "Generated", "Reasoning", "Model seconds", "Median seconds"], [
+            [f"{m['calls']:,}", m["execution_verified"], f"{m['prompt_tokens']:,}", f"{m['generated_tokens']:,}",
+             f"{m['reasoning_tokens']:,}", f"{m['call_seconds']:,.3f}", f"{m['median_seconds']:,.3f}"]]),
+        f"Serving time including load and teardown: **{r['loads_and_calls_seconds']:,.3f} s** across "
+        f"{r['servers']} server(s), including {r['startup_seconds']:,.3f} s of startup. "
+        f"Slot log: {slot['launches']} starts, {slot['timed']} timings, {slot['released']} releases, "
+        f"{slot['truncated']} server truncations. Remaining campaign allowance after this interval: "
+        f"{account['remaining_seconds'] / 3600:.3f} model-hours. Paid API spend: **$0**.",
+        table(["Peak RSS", "Min. RAM available", "Peak VRAM", "Min. free VRAM¹", "Peak GPU¹", "Min. disk¹"], [
+            [f"{r['peak_rss_gib']:.3f} GiB", f"{r['min_available_gib']:.3f} GiB", f"{r['peak_vram_mib']:,} MiB",
+             f"{r['min_gpu_free_mib']:,} MiB", f"{r['max_temperature_c']} °C", f"{r['min_free_disk_gib']:.3f} GiB"]]),
+        f"Swap peaks: process {r['peak_process_swap_gib']:.4f} GiB; host {r['peak_host_swap_gib']:.4f} GiB; "
+        f"largest increase above a session baseline¹ {r['max_additional_host_swap_gib']:.4f} GiB. "
+        f"Host page movement¹: {r['swap_in_pages']:,} in, {r['swap_out_pages']:,} out. OOM kills¹: {r['oom_kills']}.",
+        f"¹ Safety monitor including startup ({r['safety_samples']:,} samples). "
+        f"Separate host and GPU logs: {r['host_samples']:,} and {r['gpu_samples']:,} samples. "
+        "All extrema are sampled. Reasoning counts use the basis recorded for each call. Re-encoding text "
+        "does not recover the original sampled token IDs.",
+    ]
+
+
+def case_table(rows, *, copy=False):
+    def line(r):
+        position = r["position"]
+        file = ("citation-" if copy else "") + f"{position:03}.json"
+        roles = [ROLE[k] for k, v in r["roles"].items() if v["science"] != "correct"]
+        return [f"[{position}](readings/{file})", f"`{r['name']}`", plain(r["subject"]),
+                DECISION[r["expected"]], DECISION[r["actual"]], ", ".join(roles) or "—",
+                mark(r["educational"]), mark(r["grounded"]), mark(r["faithful"]), mark(r["strict"])]
+
+    return table(["#", "Record", "Subject", "Required", "Returned", "Roles short of correct", "Teaching",
+                  "Grounding", "Fidelity", "Strict"], [line(r) for r in rows])
+
+
+def exceptions(rows, grades):
+    issues = []
+    for r in rows:
+        if r["strict"] and not r["flags"] and not r["disagreement"]:
+            continue
+        grade = grades["reviews"][r["name"]]
+        lines = [f"### {r['position']} · `{r['name']}` · {plain(r['question'])}", plain(grade["basis"])]
+        if r["disagreement"]:
+            d = r["disagreement"]
+            lines.append(f"Frozen positive. Independent check: `{d['source']}` continues the sentence at "
+                         f"`{d['location']}`. Detected by the binding role: {'yes' if d['detected'] else 'no'}.")
+        for role, g in grade["roles"].items():
+            observed = r["roles"][role]
+            if (g["science"] != "correct" or not observed["grounded"] or not observed["faithful"]
+                    or observed["protocol_error"] or g["auxiliary_errors"]):
+                lines.append(f"**{ROLE[role]} ({g['science']}).** {plain(g['basis'])}")
+            if observed["protocol_error"]:
+                lines.append(f"Validation: {plain(observed['protocol_error'])}")
+            lines.extend(f"Auxiliary: {plain(error)}" for error in g["auxiliary_errors"])
+            for item in g["findings"]:
+                if item["quality"] != "sufficient" or item["harmful"]:
+                    lines.append(f"Proposal `{plain(item['location'])}` ({item['quality']}): {plain(item['basis'])}")
+        for writer in grade["writers"].values():
+            lines.append(f"Writer `{writer['location']}` ({writer['quality']}): {plain(writer['basis'])}")
+        missed = [f"`{loc}`" for loc, t in r["required"].items() if not t["explicit"]]
+        if missed:
+            lines.append("Required changes absent from the validated actions: " + ", ".join(missed) + ".")
+        issues.append("\n\n".join(lines))
+    return issues
+
+
+def block_report(panel, grades, account):
+    b = panel["block"]
+    folder = f"../../{INVENTORY}/{b}"
+    groups = account["groups"]
+    report = [f"# {NAMES[b]} · diagnostic report", HEADER]
+    if b in MATRIX:
+        report.append("One application review per brief. The other responsibilities are outside this comparison. "
+                      "Each subject occurs in four variants. Both seeds use the same messages and order.")
+    report.extend(outcome_tables(panel["summary"]))
+    report += ["## Original reviews", "Each number links to the independent reading for that exact submission.",
+               case_table(panel["originals"])]
+    if panel["copies"]:
+        copies = panel["copy_summary"]
+        report += ["## Isolated citation reviews",
+                   f"{copies['strict']}/{copies['cases']} accepted strictly across {copies['primary']} role calls. "
+                   "These copies carry their own requirements and add no new original briefs.",
+                   case_table(panel["copies"], copy=True)]
+    notes = exceptions(panel["originals"] + panel["copies"], grades)
+    if notes:
+        report += ["## Failures and qualifications", *notes]
+    report += ["## Execution",
+               table(["Type", "Calls", "Prompt tokens", "Generated", "Reasoning", "Seconds"], [
+                   [kind.title(), group["calls"], group["prompt_tokens"], group["generated_tokens"],
+                    group["reasoning_tokens"], f"{group['call_seconds']:,.3f}"] for kind, group in groups.items()]),
+               *resource_tables(account),
+               "## Evidence",
+               f"Frozen revision `{REVISION}`, seed {BLOCKS[b][0]}. "
+               f"[Manifest]({folder}/../manifest.json) · [Packets]({folder}/messages.json) · "
+               f"[Requests]({folder}/requests.json) · [Separate key]({folder}/grading-key.json).",
+               "[Original finals and operations](study.json) · [Independent assessments](grades.json) · "
+               "[Frozen scores](scores.json) · [Case outcomes](outcomes.json) · [All calls](calls.csv) · "
+               "[Resource reconciliation](accounting.json)."]
+    for segment in account["segments"]:
+        path = f"../../../{segment['run']}/panel"
+        report.append(f"`{segment['run']}`: [Runtime]({path}/{b}/runtime.json) · "
+                      f"[Server log]({path}/{b}/model.log) · [Safety samples]({path}/{b}.safety.jsonl) · "
+                      f"[Host memory]({path}/{b}/host-memory.jsonl) · [GPU memory]({path}/{b}/gpu-memory.csv).")
+    report += [f"Study `{account['study_sha256']}` · Scores `{panel['scores_sha256']}`.", LIMITATION]
+    return "\n\n".join(report) + "\n"
+
+
+def comparisons(report):
+    cols = ("implicit", "explicit", "fixed", "conditional")
+    pairs = report["pairs"]
+    contrasts = report["matrix"]["contrasts"]
+    repeat = report["repeatability"]
+    comparisons = [
+        "# Diagnostic comparisons", HEADER, "## Existing banks",
+        "The first observation of an identical packet sets its score in the distinct set. The occurrence view "
+        "keeps each full benchmark intact. The application contrast has separate denominators.",
+        table(["Population", "Briefs", "Judgments", "Strict", "Valid", "Text defects", "Citation defects"],
+              [[label, p["cases"], p["primary"], p["strict"],
+                *(ratio(p["by_expected"][k]["strict"], p["by_expected"][k]["n"]) for k in DECISIONS)]
+               for label, p in (("All occurrences", report["occurrences"]), ("Distinct first", report["distinct_first"]),
+                                ("Without previous full shadow controls", report["without_shadows"]),
+                                ("Additional valid briefs", report["unpaired_valid"]))]),
+        "### Distinct first observations", *outcome_tables(report["distinct_first"]),
+        "## Matched pairs",
+        f"Both members passed strictly in **{sum(p['both'] for p in pairs)}/{len(pairs)}** pairs. "
+        "The remaining positives have no matched defect.",
+        table(["Valid case", "Result", "Paired defect", "Result", "Required action"], [
+            [p["valid"], mark(p["valid_pass"]), p["defect"], mark(p["defect_pass"]), DECISION[p["kind"]]]
+            for p in pairs]),
+        "## Missing assumptions",
+        "The table gives strict results by subject and seed. Subjects and formats overlap: the same two "
+        "subjects always use examples, and the other two always use transfer questions.",
+        table(["Subject", "Seed", "Implicit gap", "Explicit gap", "Fixed input", "Conditional"], [
+            [p["subject"], BLOCKS[p["block"]][0], *(mark(p["results"][v]["strict"]) for v in cols)]
+            for p in contrasts["by_seed_and_subject"]]),
+        table(["Contrast", "Measure", "Both pass", "First only", "Second only", "Neither"], [
+            [f"{a.title()} / {b}", field, *(d.get(v, 0) for v in ("both", a, b, "neither"))]
+            for a, b in (cols[:2], cols[2:]) for field in ("science", "matched", "strict")
+            for d in [contrasts["passed"][f"{a}_{b}_{field}"]]]),
+        "Each row compares the two variants within the same subject and seed. Science scores the submitted "
+        "judgment; matched scores the recorded disposition; strict applies every requirement.",
+        "## Repeated requests",
+        "The shadow controls compare with the archived first full reviews. The doorway controls recur in "
+        "matched and historical. The cross-topic comparison changes the seed. Every pair uses the same packet, "
+        "render, tokenizer vector and model with a fresh completion identity.",
+        table(["Comparison", "Same request", "Same disposition", "Same strict result", "Same role grade",
+               "Same targets", "Same final text", "Same reasoning hash"], [
+            [g["comparison"], "Yes" if g["same_request"] else "Seed changed",
+             *(ratio(g[k], g["cases"]) for k in ("same_disposition", "same_strict")),
+             *(ratio(g[k], g["calls"]) for k in ("same_science", "same_targets", "same_final", "same_reasoning"))]
+            for g in repeat]),
+        "The first two fractions use case pairs. The remaining fractions use role pairs. Agreement includes "
+        "repeated errors. These small designed sets do not estimate a population failure rate.",
+        "[Detailed comparisons](outcomes.json) · [Calls](calls.csv) · [Accounting](accounting.json).", LIMITATION]
+    return "\n\n".join(comparisons) + "\n"
+
+
+def publish(archive, *, block=None, write=False):
+    manifest = inventory(archive)
+    root = archive / "reports-1214" / REPORT
+    account = reconcile_campaign(archive, through=block, write=write)
+    report = analyze(archive, block=block, write=write)
+    for name in [block] if block else BLOCKS:
+        data = score_block(archive, name, manifest)
+        panel = describe(name, data)
+        accounting = read(root / name / "accounting.json")
+        if (digest(data[0]) != accounting["study_sha256"] or digest(panel) !=
+                (digest(report) if block else report["panels"][name]) or
+                digest(accounting) != (digest(account) if block else account["accounting_sha256"][name])):
+            raise ValueError("inconsistent report inputs")
+        store_text(root / name / "report.md", block_report(panel, data[3], accounting), write)
+        print(name, panel["summary"]["strict"], "strict of", panel["summary"]["cases"], digest(panel))
+    if not block:
+        if report["pin"] != PIN or report["qualification_credit"] != 0:
+            raise ValueError("unexpected protocol")
+        store_text(root / "comparisons.md", comparisons(report), write)
+        print("Combined outcomes", digest(report), "accounting", digest(account))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", type=Path, required=True)
+    parser.add_argument("--block", choices=BLOCKS)
+    parser.add_argument("--write", action="store_true")
+    args = parser.parse_args()
+    publish(args.archive, block=args.block, write=args.write)
+
+
+if __name__ == "__main__":
+    main()
