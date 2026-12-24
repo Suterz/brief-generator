@@ -4,9 +4,9 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from analysis.diagnostic_accounting import resource_totals, store_text
-from analysis.diagnostic_outcomes import describe, summary
+from analysis.diagnostic_outcomes import describe, responsibilities, summary
 from analysis.diagnostic_reports import block_report, comparisons, plain
-from test_diagnostic_outcomes import scored
+from test_diagnostic_outcomes import binding_request, scored
 
 
 def example_ledger():
@@ -48,14 +48,18 @@ class ReportsTests(TestCase):
                 store_text(path, report + " ", True)
 
     def test_table_with_distinct_and_paired_results_and_no_application_reviews(self):
-        panel = describe("development", scored(citation=True))
+        data = scored(citation=True)
+        panel = describe("development", data)
+        rows = panel["originals"]
+        duties = responsibilities(rows, binding_request(data, rows[0]))
         result = panel["summary"]
         contrast = {"by_seed_and_subject": [], "passed": {
             f"{pair}_{axis}": {} for pair in ("implicit_explicit", "fixed_conditional")
             for axis in ("science", "matched", "strict")}}
         report = comparisons({"pairs": [], "repeatability": [], "occurrences": result,
                               "distinct_first": result, "without_shadows": result, "unpaired_valid": summary([]),
-                              "matrix": {"contrasts": contrast}})
+                              "responsibilities": duties, "matrix": {"contrasts": contrast}})
         self.assertIn("Distinct first | 1 | 3 | 1 | — | — | 1/1", report)
         self.assertIn("Add citation | 2 | 2 | 2", report)
+        self.assertIn("Required by key | 1 | 1 | 1 | 0 | 0 | 1", report)
         self.assertIn("Implicit / explicit", report)

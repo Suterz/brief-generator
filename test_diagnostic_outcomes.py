@@ -1,11 +1,15 @@
 """Descriptive populations and grades from a fictional scale task only."""
 from copy import deepcopy
+import json
 from unittest import TestCase
 from unittest.mock import patch
 
 from analysis.diagnostic_grades import assemble
-from analysis.diagnostic_outcomes import contrasts, describe, distinct_first, repeat_set, select_originals
+from analysis.diagnostic_outcomes import (
+    binding_choices, contrasts, describe, distinct_first, repeat_set, responsibilities, select_originals,
+)
 from briefgen.contracts import digest
+from scripts.research_q8_direct import schema_for
 from test_diagnostic_grades import example
 from test_q8_resolution import LOC
 
@@ -26,7 +30,42 @@ def scored(**options):
     return study, users, key, grades, scores
 
 
+def binding_request(data, row):
+    user = data[1]["sample"]
+    schema = schema_for(json.loads(user["content"]), "bindings")
+    request = {"messages": [{}, user], "response_format": {"json_schema": {"schema": schema}}}
+    row["roles"]["bindings"]["request_sha256"] = digest(request)
+    return {row["block"]: {"sample.bindings": request}}
+
+
 class OutcomesTests(TestCase):
+    def test_separate_binding_choices_from_role_correctness_and_material_overlap(self):
+        for options, owners, writers, usable in [
+                ({"competing": True}, ["explanations", "recorded_facts"], 1, 1),
+                ({"bad_quote": True}, ["recorded_facts"], 0, 0), ({"clear": True}, [], 0, 0)]:
+            data = scored(**options)
+            rows = describe("matched", data)["originals"]
+            report = responsibilities(rows, binding_request(data, rows[0]))
+            self.assertEqual(report["possible_attachments"], {"matched/sample": 0})
+            self.assertEqual(report["bindings"]["none"]["submitted"], {"clear": 1})
+            self.assertEqual(report["material"], [{"submitters": owners, "locations": 1,
+                                                   "verified_sufficient": usable, "writer": writers, "usable": usable}])
+        data = scored(citation=True, conflict=True)
+        row, = describe("matched", data)["originals"]
+        requests = binding_request(data, row)
+        result = responsibilities([row], requests)
+        self.assertEqual(result["possible_attachments"], {"matched/sample": 5})
+        self.assertEqual(result["bindings"]["required"]["science"], {"correct": 1})
+        self.assertEqual(result["material"], [])
+        self.assertFalse(row["strict"])
+        request = requests["matched"]["sample.bindings"]
+        request["response_format"]["json_schema"]["schema"]["properties"]["findings"]["maxItems"] = 0
+        with self.assertRaisesRegex(ValueError, "request or packet"):
+            binding_choices(row, request)
+        row["roles"]["bindings"]["request_sha256"] = digest(request)
+        with self.assertRaisesRegex(ValueError, "schema disagrees"):
+            binding_choices(row, request)
+
     def test_proposals_writers_citations_and_exclusions_have_separate_counts(self):
         panel = describe("matched", scored(competing=True))
         totals = panel["summary"]

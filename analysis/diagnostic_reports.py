@@ -207,6 +207,7 @@ def comparisons(report):
     pairs = report["pairs"]
     contrasts = report["matrix"]["contrasts"]
     repeat = report["repeatability"]
+    duties = report["responsibilities"]
     comparisons = [
         "# Diagnostic comparisons", HEADER, "## Existing banks",
         "The first observation of an identical packet sets its score in the distinct set. The occurrence view "
@@ -218,6 +219,25 @@ def comparisons(report):
                                 ("Without previous full shadow controls", report["without_shadows"]),
                                 ("Additional valid briefs", report["unpaired_valid"]))]),
         "### Distinct first observations", *outcome_tables(report["distinct_first"]),
+        "### Which decisions were available?",
+        table(["Citation additions", "Binding reviews", "Correct", "Proposed additions", "Unnecessary",
+               "Unresolved", "Verified"], [
+            [title, g["cases"], g["science"].get("correct", 0), g["submitted"].get("findings", 0),
+             g["unnecessary"], g["submitted"].get("unresolved", 0), g["verified"]]
+            for key, title in (("none", "Disabled by schema"), ("available", "Possible, none required by key"),
+                               ("required", "Required by key"))
+            if (g := duties["bindings"].get(key))]),
+        "Counts are reviews. Where every retained excerpt was already authorized at every location, the "
+        "schema required an empty findings array. Those reviewers could still raise an unresolved question. "
+        "Other packets allowed an attachment, subject to location, source and witness checks. The frozen key "
+        "determines which cases require one.",
+        table(["Roles proposing text", "Required locations", "Verified & sufficient proposal", "Writer",
+               "Usable final action"], [
+            [", ".join(ROLE[r] for r in g["submitters"]) or "None", g["locations"], g["verified_sufficient"],
+             g["writer"], g["usable"]] for g in duties["material"]]),
+        "Each required material location appears once, grouped by all roles that submitted a text change "
+        "there, including excluded drafts. Overlap alone establishes neither correctness nor independent "
+        "corroboration. Only competing validated drafts can invoke a writer.",
         "## Matched pairs",
         f"Both members passed strictly in **{sum(p['both'] for p in pairs)}/{len(pairs)}** pairs. "
         "The remaining positives have no matched defect.",

@@ -5,11 +5,11 @@ from pathlib import Path
 import json
 
 from analysis.diagnostic_grades import PIN, inventory, score_block, store
-from briefgen.contracts import digest
+from briefgen.contracts import digest, read
 from briefgen.runtime import sha
 from scripts.research_q8_crossover import CASES
 from scripts.research_q8_diagnostic_baseline import REPORT
-from scripts.research_q8_diagnostic_inventory import BLOCKS
+from scripts.research_q8_diagnostic_inventory import BLOCKS, INVENTORY
 from scripts.research_q8_scoring import submitted_drafts
 
 
@@ -253,6 +253,56 @@ def distinct_first(rows):
     return list(unique.values()), repeats, paired, singles
 
 
+def binding_choices(row, request):
+    """Check what the issued response schema allowed, separately from the scientific grade."""
+    user = request["messages"][1]
+    if digest(request) != row["roles"]["bindings"]["request_sha256"] or digest(user) != row["brief_sha256"]:
+        raise ValueError("binding request or packet changed")
+    packet = json.loads(user["content"])
+    sources = {s["id"] for s in packet["retained_excerpts"]}
+    available = {(loc, src) for loc, refs in packet["citation_map"].items()
+                 for src in sources - set().union(*refs.values())}
+    fields = request["response_format"]["json_schema"]["schema"]["properties"]
+    findings = fields["findings"]
+    allowed = findings["items"]["properties"]
+    if (bool(available) != (findings.get("maxItems") != 0) or fields["unresolved"]["maxItems"] != 1
+            or {loc for loc, _ in available} != set(allowed["location"].get("enum", ()))
+            or {src for _, src in available} != set(allowed["source"].get("enum", ()))):
+        raise ValueError("binding schema disagrees with the available locations or sources")
+    needed = {(loc, src) for loc, item in row["required"].items() for src in item["sources"]}
+    if not needed <= available:
+        raise ValueError("required attachment unavailable in the original packet")
+    return len(available)
+
+
+def responsibilities(rows, requests):
+    """Descriptive counts for distinct original briefs. Keep overlaps and rejected actions visible."""
+    choices, groups, targets = {}, defaultdict(list), defaultdict(list)
+    for r in rows:
+        label = r["name"].replace("/", ".") + ".bindings"
+        n = binding_choices(r, requests[r["block"]][label])
+        choices[r["case_id"]] = n
+        group = "required" if r["expected"] == "citation_repair" else "available" if n else "none"
+        groups[group].append(r["roles"]["bindings"])
+        if r["expected"] != "material_correction":
+            continue
+        for loc, change in r["required"].items():
+            owners = tuple(sorted({p["role"] for p in r["proposals"] if p["kind"] == "text" and p["location"] == loc}))
+            targets[owners].append((r, loc, change))
+    return {
+        "possible_attachments": choices,
+        "bindings": {k: {"cases": len(group), "science": counts(group, "science"),
+                         "submitted": counts(group, "submitted"), "verified": sum(v["verified"] for v in group),
+                         "unnecessary": sum(v["unnecessary"] for v in group)}
+                     for k, group in groups.items()},
+        "material": [{"submitters": list(owners), "locations": len(group),
+                      "verified_sufficient": sum(c["verified_sufficient"] for _, _, c in group),
+                      "writer": sum(r["edits"].get(loc, {}).get("method") == "writer" for r, loc, _ in group),
+                      "usable": sum(c["usable"] for _, _, c in group)}
+                     for owners, group in sorted(targets.items())],
+    }
+
+
 def shadow_reference(archive):
     """Decode only the two retained control objects in each authenticated, canonical archive."""
     folder = archive / "reports-1214" / SHADOW_REFERENCE
@@ -350,6 +400,8 @@ def consolidated(archive, panels, data):
     matrix = [r for b in MATRIX for r in panels[b]["originals"]]
     first_seed = panels[MATRIX[0]]["originals"]
     population = summary(initial)
+    duties = responsibilities(initial, {b: read(archive / "reports-1214" / INVENTORY / b / "requests.json")
+                                        for b in FULL})
     comparisons = [
         repeat_set("shadows", shadow_reference(archive), select_originals(data["matched"]), same_request=True),
         repeat_set("doorway", select_originals(data["matched"]), select_originals(data["historical"]), same_request=True),
@@ -357,13 +409,16 @@ def consolidated(archive, panels, data):
     ]
     if ((len(rows), len(initial), len(without_shadows), len(pairs), len(singles), len(matrix)) != (91, 89, 87, 32, 25, 32)
             or [r["calls"] for r in comparisons] != [8, 6, 16] or population["distinct_requests"] != 283
-            or [population["by_expected"][k]["locations"] for k in DECISIONS] != [0, 31, 8]):
+            or [population["by_expected"][k]["locations"] for k in DECISIONS] != [0, 31, 8]
+            or len(duties["possible_attachments"]) != 89
+            or sum(r["locations"] for r in duties["material"]) != 31):
         raise ValueError("unexpected populations or matched comparisons")
     return {"pin": PIN, "qualification_credit": 0, "panels": {k: digest(v) for k, v in panels.items()},
             "occurrences": summary(rows), "distinct_first": population, "without_shadows": summary(without_shadows),
             "distinct_ids": [r["case_id"] for r in initial], "repeated_ids": repetitions, "pairs": pairs,
             "unpaired_valid": summary(singles), "by_family": group_results(initial, "family"),
             "by_application": group_results(initial, "application"), "repeatability": comparisons,
+            "responsibilities": duties,
             "matrix": {"all": summary(matrix), "first_seed": summary(first_seed), "contrasts": contrasts(matrix),
                        "variant": group_results(matrix, "variant"), "subject": group_results(matrix, "subject"),
                        "format": group_results(matrix, "application")}}

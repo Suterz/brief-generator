@@ -1,5 +1,31 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## How often could the binding reviewer propose an attachment?
+
+An empty list may reflect the available actions. To distinguish that
+from a successful choice, the combined report now checks the schema
+and citation map of each authenticated binding request. Among 89
+distinct briefs, 51 already authorize every retained excerpt at every
+location. Their schema requires an empty findings array and allows an
+unresolved question. Another 34 permit an addition but the key requires
+none; four require at least one. In the matched block, the reviewer
+correctly requested additions in all three cases that needed them and
+cleared all three that allowed unnecessary additions. Twelve other cases
+had additions disabled.
+
+The report also groups required text locations by the roles that actually
+submitted a proposal. On all six matched targets two roles made proposals;
+four involved facts and explanations, two facts and applications. The
+extra shadow edit falls outside those six. Keep individual grades and the
+combined validation as separate measurements.
+
+The matched report and scores reproduced unchanged. A fictional scale
+record exercised the disabled and required cases, an excluded proposal,
+competing drafts and a missing target. Changed schemas were refused.
+All 306 development tests and 15 offline analysis tests passed. These are
+descriptive checks added after the matched block, outside the running
+reviewer and frozen scoring code.
+
 ## Matched 18 · independent first-attempt results
 
 **13/18 strict.** Nine valid briefs passed. All six substantive defects
