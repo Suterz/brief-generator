@@ -341,14 +341,24 @@ def evaluate(study, users, key, grades):
             or grades["reviews"].keys() != records.keys() or digest(users) != config["messages_sha256"]
             or digest(key) != config["key_sha256"] or users.keys() != key.keys()):
         raise ValueError("independent grades require the exact study, briefs and frozen key")
-    n_accept, n_material, n_citation, primary = COUNTS[config["suite"]]
+    matrix = config["suite"] == "premises"
+    if matrix:
+        if (not direct_review or config.get("protocol") != "DirectDiagnostic/1"
+                or config.get("qualification_credit") != 0 or config["stage"] != "applications"
+                or config["seed"] not in (437, 1437) or config.get("block") != f"premises-{config['seed']}"
+                or config["citation_rereview"] or config["write_single"]):
+            raise ValueError("the application matrix belongs exclusively to the diagnostic")
+        n_accept, n_material, n_citation, primary = 8, 8, 0, 16
+    else:
+        n_accept, n_material, n_citation, primary = COUNTS[config["suite"]]
     if "presentation" in config:
         check_ordered(config, users, records)
     if direct_review:
         if config["stage"] == "applications":
-            if config["suite"] != "controls" or any(records[k]["roles"] != ["applications"] for k in users):
+            if (config["suite"] not in {"controls", "premises"}
+                    or any(records[k]["roles"] != ["applications"] for k in users)):
                 raise ValueError("wrong application screen")
-            primary = 2
+            primary = 16 if matrix else 2
         if any(record["roles"] != config["roles"][record["case"]] for record in records.values()):
             raise ValueError("responsibility changed")
     if (len(users) != n_accept + n_material + n_citation or list(users) != config["case_order"]
@@ -389,6 +399,8 @@ def evaluate(study, users, key, grades):
                    sufficient_citation=sum(r["expected"] == "citation_repair" and r["strict"] for r in rows))
     clean = ((summary["valid_accepted"], summary["sufficient_material"], summary["sufficient_citation"])
              == (n_accept, n_material, n_citation) and summary["strict"] == len(rows))
-    return {"run": study["run"], "study_sha256": digest(study), "grading_sha256": digest(grades),
-            "grader": grades["grader"], "summary": summary, "outcomes": outcomes,
-            "clean": clean}
+    result = {"run": study["run"], "study_sha256": digest(study), "grading_sha256": digest(grades),
+              "grader": grades["grader"], "summary": summary, "outcomes": outcomes}
+    if config.get("protocol") == "DirectDiagnostic/1":
+        return {**result, "qualification_credit": 0, "all_strict": clean}
+    return {**result, "clean": clean}
