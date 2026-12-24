@@ -1,5 +1,53 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Development 40 · independent first-attempt results
+
+**38/40 strict, 39/40 matching dispositions, 18/20 complete pairs.**
+All 20 valid briefs passed unchanged. All 19 material defects were
+identified and received usable text. Eighteen went to the writer; one
+sole proposal correctly compounded the discounts. All 19 final edits
+matched the submitted answers at their targets. There was no
+harmful final edit or false acceptance.
+
+* At 17:30:00 UTC, on the library case, the factual reviewer diagnosed
+  a citation gap and submitted two identical-to-original text edits
+  using unbound `s2`. Explanations did the same at the conclusion.
+  The binding reviewer supplied both exact witnesses, each at `[0,33]`.
+  Validation left the original incomplete. Across the four distinct
+  citation defects in the first two banks, all eight required additions
+  were identified, and none survived. Recheck the repeated doorway case
+  separately. No result is replaced by its repeat.
+* At 17:07:50, recorded facts correctly disputed the file-download
+  guarantee but said equal file sizes were necessary. A smaller file
+  on the higher-rate connection would also guarantee a shorter time.
+  The writer received that erroneous reason at 20:12:29 and produced
+  a correct comparison of size divided by rate. The operative error
+  still fails strict review. This repeats the distinction observed on
+  gallery lighting.
+* Among 34 auxiliary inaccuracies, 32 concerned the opening question
+  or the description of wording as verbatim. A binding answer called
+  the reversed chronology correct despite quoting both dates. Its
+  assigned decision about the existing citation was independently
+  supported. That aside was absent from the writer's input, and the
+  final chronology was correct. The dew reviewer added an unsupported
+  aside about plant cooling; the writer used the condensation account
+  in the record. The independent readings explain each classification.
+
+117/120 primary judgments were scientifically correct. Only two binding
+requests permitted an addition. All 138 calls passed execution and
+contract checks with 138 releases and zero re-encoding discrepancies.
+Totals: 226,744 prompt, 62,846 generated and 38,330 reasoning tokens;
+19,020.268 call seconds and 19,063.901 serving seconds. Peak RSS
+57.872 GiB, VRAM 23,606 MiB, process swap zero, additional host swap
+0.0114 GiB. The first two blocks used 24 of 48 conditional calls,
+9.106 serving hours and $0 paid spend.
+
+`reports-1214/diagnostic-v3/development/report.md` reproduced locally
+with 47 files and 55 valid links. Study
+`5183ca40ca6ba96f0f20fae428883128ba6dd528a0889119933bcc2fa2500823`;
+scores `b5c316dd8cdb6cd1d1bcebcade69d35c436e194f353c1767c4afe4b298562a96`.
+Continue with both application blocks unchanged. No qualification credit.
+
 ## How often could the binding reviewer propose an attachment?
 
 An empty list may reflect the available actions. To distinguish that
