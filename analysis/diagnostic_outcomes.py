@@ -67,7 +67,7 @@ def proposals_and_roles(record, reading):
     return proposals, roles
 
 
-def locations(result, score):
+def locations(result, score, proposals, roles):
     """Report exact explicit coverage separately from propagated bindings and whole-case success."""
     want = score["required"]
     edits = {}
@@ -78,9 +78,14 @@ def locations(result, score):
         edits[loc] = {**{k: edit[k] for k in ("method", "quality", "harmful", "usable")},
                       "kind": target["kind"], "expected": expected, "owners": sorted(
                           {finding["role"] for finding in target["findings"]})}
-    coverage = {loc: {"sources": refs, "explicit": edits.get(loc, {}).get("expected", False),
-                      "usable": bool(edits.get(loc, {}).get("expected") and edits[loc]["usable"])}
-                for loc, refs in want.items()}
+    coverage = {}
+    for loc, refs in want.items():
+        matches = [p for p in proposals if p["location"] == loc and (
+            (p["kind"] == "text" and not refs) or (p["kind"] == "citation" and p["source"] in refs))]
+        sufficient = [p for p in matches if p["quality"] == "sufficient" and roles[p["role"]]["verified"]]
+        explicit = edits.get(loc, {}).get("expected", False)
+        coverage[loc] = {"sources": refs, "submitted": bool(matches), "verified_sufficient": bool(sufficient),
+                         "explicit": explicit, "usable": bool(explicit and edits[loc]["usable"])}
     return coverage, edits
 
 
@@ -128,7 +133,7 @@ def row(block, position, name, user, key, record, grade, score):
     packet = json.loads(user["content"])
     result = record["result"]
     proposals, roles = proposals_and_roles(record, grade)
-    coverage, edits = locations(result, score)
+    coverage, edits = locations(result, score, proposals, roles)
     worked = [k for k in ("example", "transfer") if packet["complete_brief"][k] is not None]
     return {
         "block": block, "position": position, "name": name, "case_id": f"{block}/{name}",
@@ -166,9 +171,11 @@ def summary(rows):
     for exp in DECISIONS:
         group = [r for r in rows if r["expected"] == exp]
         locs = [v for r in group for v in r["required"].values()]
-        result["by_expected"][exp] = {"n": len(group), "actual": counts(group, "actual"),
-                                     "strict": sum(r["strict"] for r in group), "locations": len(locs),
-                                     "explicit": sum(l["explicit"] for l in locs), "usable": sum(l["usable"] for l in locs)}
+        result["by_expected"][exp] = {
+            "n": len(group), "actual": counts(group, "actual"), "strict": sum(r["strict"] for r in group),
+            "locations": len(locs), **{k: sum(loc[k] for loc in locs) for k in
+                                       ("submitted", "verified_sufficient", "explicit", "usable")},
+            "sufficient_lost": sum(loc["verified_sufficient"] and not loc["explicit"] for loc in locs)}
     for role, group in by_role.items():
         result["roles"][role] = {"n": len(group), "science": counts(group, "science"),
                                  "answers": counts(group, "submitted"),

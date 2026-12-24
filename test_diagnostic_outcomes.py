@@ -38,6 +38,7 @@ class OutcomesTests(TestCase):
         totals = describe("matched", scored(citation=True))["summary"]
         self.assertEqual(totals["edits"]["attachment"]["n"], 2)
         self.assertEqual(totals["by_expected"]["citation_repair"]["explicit"], 2)
+        self.assertEqual(totals["by_expected"]["citation_repair"]["sufficient_lost"], 0)
         bad = describe("matched", scored(bad_quote=True))["summary"]
         self.assertEqual(bad["submitted"]["text"]["excluded"], 1)
         self.assertEqual(bad["by_expected"]["material_correction"]["explicit"], 0)
@@ -48,6 +49,17 @@ class OutcomesTests(TestCase):
         self.assertIn("false_material_acceptance", miss["issues"])
         self.assertNotIn("recording_failure", miss["issues"])
         self.assertEqual(miss["axes"]["faithful"], 1)
+
+    def test_valid_binding_proposals_blocked_by_another_role_remain_visible(self):
+        totals = describe("matched", scored(citation=True, conflict=True))["summary"]
+        changes = totals["by_expected"]["citation_repair"]
+        self.assertEqual([changes[k] for k in ("locations", "submitted", "verified_sufficient",
+                                             "explicit", "usable", "sufficient_lost")], [2, 2, 2, 0, 0, 2])
+        self.assertEqual(totals["decisions"], {"incomplete": 1})
+        self.assertEqual(totals["submitted"]["citation"]["excluded"], 2)
+        self.assertEqual(totals["submitted"]["text"]["unnecessary"], 1)
+        self.assertIn("structural_failure", totals["issues"])
+        self.assertFalse(totals["strict"])
 
     def test_first_attempt_grouping_cannot_favor_a_passing_repeat(self):
         first = {"expected": "accept", "case_id": "one", "strict": False, "brief_sha256": "a", "question": "Q"}

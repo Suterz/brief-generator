@@ -71,12 +71,16 @@ def outcome_tables(totals):
             [ROLE[k], group["n"], *(group["science"].get(a, 0) for a in
               ("correct", "incorrect", "unresolved", "incomplete")), group["grounded"], group["faithful"],
              group["unnecessary"]] for k, group in roles.items()]),
-        table(["Required change", "Locations", "Explicitly covered", "Usable at target"], [
-            [DECISION[k], classes[k]["locations"], classes[k]["explicit"], classes[k]["usable"]]
+        table(["Required change", "Locations", "Submitted", "Verified & sufficient proposal", "Final targets",
+               "Usable final action"], [
+            [DECISION[k], *(classes[k][field] for field in
+                            ("locations", "submitted", "verified_sufficient", "explicit", "usable"))]
             for k in DECISIONS[1:]]),
-        "Explicit coverage counts validated changes at the required locations with the right action and source. "
-        "A regenerated citation map can cover more locations. Strict success also requires the correct owner, "
-        "no extra actions, and any required isolated review.",
+        "Each location counts once per column. Submitted actions need the right kind and location and, for "
+        "citations, the required source. A sufficient proposal from a verified role can be lost when the "
+        "reviews are combined. Final targets count explicit validated changes; a regenerated citation map "
+        "can cover more locations. Strict success also requires the correct owner, no extra actions and any "
+        "required isolated review.",
         table(["Submitted by reviewers", "Total", "Excluded", "Sufficient", "Unnecessary", "Harmful"], [
             [k.title(), v["n"], v["excluded"], v["quality"].get("sufficient", 0), v["unnecessary"], v["harmful"]]
             for k, v in totals["submitted"].items()]),

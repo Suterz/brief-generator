@@ -1,5 +1,30 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Locating a lost citation repair
+
+The first two citation cases in the matched block expose two possible
+causes of an absent repair: failing to find the passage, or failing to
+carry an identified attachment through validation. The first answers
+distinguish them. At 11:50:30 UTC, `history/brief-01.explanations`
+identified a citation gap but proposed a text change using a source
+outside the step's authorization. The map case also has material actions
+for a citation-only issue. The binding role supplied all four required
+attachments with exact witnesses across these two cases. Neither review
+produced an actionable edit. These are preliminary readings pending full
+block replay, with no change to any decision or threshold.
+
+The report now counts locations with an appropriate submitted action,
+a sufficient proposal from a verified role, an explicit final target,
+and a usable final action separately. The first two citation cases gave
+4, 4, 0, 0. An independent scale fixture reproduced the distinction.
+Fourteen offline analysis tests and all 305 development tests passed.
+
+[ALCE](https://aclanthology.org/2023.emnlp-main.398/) evaluates answer
+correctness and citation quality separately. [RARR](https://aclanthology.org/2023.acl-long.910/)
+evaluates improved attribution alongside preservation of the original
+answer. Those distinctions help describe this observation. Neither paper
+tests this reviewer, its role assignments or its validation rule.
+
 ## Reading the reports
 
 The publisher checks the writer's own answer against its one assigned

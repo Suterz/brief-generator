@@ -25,7 +25,7 @@ def proposal(loc, source):
             "warranted": True, "harmful": False}
 
 
-def example(*, citation=False, competing=False, bad_quote=False, clear=False):
+def example(*, citation=False, competing=False, bad_quote=False, clear=False, conflict=False):
     user = fixture(citation)[0]
     jobs, roles = direct.jobs_for({"sample": user})
     answers = {r: CLEAR for r in roles["sample"]}
@@ -33,6 +33,9 @@ def example(*, citation=False, competing=False, bad_quote=False, clear=False):
         answers["bindings"] = {**CLEAR, "findings": [
             {"location": loc, "source": "s2", "source_quote": READING, "reason": "The log is missing."}
             for loc in (LOC, "facts/f2")]}
+        if conflict:
+            answers["explanations"] = {**CLEAR, "findings": [
+                {"location": LOC, "replacement": READING, "source": "s2", "reason": "The citation is missing."}]}
     elif not clear:
         item = {**CLAIM, "source_quote": "Not in the log."} if bad_quote else CLAIM
         answers["recorded_facts"] = {**CLEAR, "findings": [item]}
@@ -54,7 +57,10 @@ def example(*, citation=False, competing=False, bad_quote=False, clear=False):
         return COMPLETE, text
 
     result = resolve(user, tasks, direct.ARM, write, write_single=False)
-    if citation:
+    if conflict:
+        raw["explanations"].update(science="incorrect", evidence=False)
+        raw["explanations"]["findings"][0].update(quality="unnecessary", warranted=False)
+    elif citation:
         result["citation_copy"] = citation_copy(user, result)
     record = {"case": "sample", "roles": list(tasks), "user_sha256": digest(user), "calls": calls, "result": result}
     record["unused_drafts"] = unused_drafts(record)
