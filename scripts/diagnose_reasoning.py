@@ -12,7 +12,7 @@ from briefgen.contracts import TEXT, canonical, choices, digest, obj, read, save
 from briefgen.educational_quality import check_manifest
 from briefgen.runtime import Calls, completion, generation_schema, process_identity, request
 from scripts.probe_focused_review import focused_packet
-from scripts.research_benchmark_scope import check_active_request
+from scripts.research_benchmark_scope import check_active_key, check_active_request
 
 
 INSTRUCTIONS = (
@@ -176,11 +176,14 @@ def arm_run(out, root, lease, cases, reasoning):
 
 
 def extract(out, root, lease):
+    check_active_key(read(out / "evaluation-key.json"))
     target = out / "extract"
     target.mkdir(exist_ok=True)
     with sample_gpu(target), Calls.for_tandem(target, root, lease).tandem(root) as call:
         for arm, profile in (("B", "off"), ("D", "on")):
             for file in sorted((out / profile).glob(f"{arm}-*.response.json")):
+                original = file.with_name(file.name.removesuffix(".response.json") + ".input.json")
+                check_active_request(read(original)["request"]["messages"])
                 text = read(file)["choices"][0]["message"].get("content") or ""
                 if not text.strip():
                     continue
@@ -201,6 +204,8 @@ def main():
     args = parser.parse_args()
     os.environ["BRIEFGEN_TANDEM_CONTEXT"] = "12288"
     args.out.mkdir(parents=True, exist_ok=True)
+    if any(args.out.iterdir()):
+        parser.error("select an empty directory to keep archived probes separate")
     manifest = read(args.cases)
     check_manifest(manifest)
     cases, key = [], {}

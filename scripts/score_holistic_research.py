@@ -5,6 +5,7 @@ from pathlib import Path
 
 from briefgen.contracts import read, save
 from briefgen.runtime import sha
+from scripts.research_benchmark_scope import check_active_key, check_active_packet
 
 
 DISPOSITIONS = {"accept", "material_correction", "citation_repair", "withhold"}
@@ -15,6 +16,9 @@ def ratio(count, total):
 
 
 def score(run, key, grades):
+    check_active_key(key)
+    if (run / "packets.json").exists():
+        check_active_packet(read(run / "packets.json"))
     metrics = read(run / "metrics.json")
     if set(metrics) != set(key) or set(grades) != {label for label, row in metrics.items() if row["scorable"]}:
         raise ValueError("require exactly one independent grade for every scorable response in the frozen case set")

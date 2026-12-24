@@ -24,6 +24,7 @@ def proof_schema(conditions, premises):
 
 
 def focused_packet(bundle, location, sentence_index):
+    check_bundle(bundle)
     brief = bundle["brief"]
     packet = build_packet(bundle["request"], bundle["evidence"], brief)
     sections = sections_for(brief)
@@ -124,7 +125,6 @@ def main():
         for index, target in enumerate(args.targets, 1):
             kind, topic, location, sentence = target.split(":")
             bundle = read(args.root / manifest[kind][topic] / "bundle.json")
-            check_bundle(bundle)
             packet = focused_packet(bundle, location, int(sentence))
             name = f"focused-{index:02d}-{topic}-{kind}"
             row = {"bundle_sha256": digest(bundle), "call": name}

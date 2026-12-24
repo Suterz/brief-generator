@@ -4,15 +4,22 @@ import json
 from pathlib import Path
 
 from briefgen.contracts import read, save
+from scripts.research_benchmark_scope import check_active_key, check_active_request
 from scripts.research_local_task_transfer import final_text, task_row
 from scripts.research_task_architecture import joined
 
 
 def normalize(source, reference, out):
-    out.mkdir(parents=True, exist_ok=False)
     hdir, cdir = source / "history", source / "compact"
+    for folder in (hdir, cdir):
+        check_active_key(read(folder / "grading-key.json"))
+    history, compact = (read(folder / "requests.json") for folder in (hdir, cdir))
+    for batch in (history, compact):
+        for request in batch.values():
+            check_active_request(request["input"])
+    out.mkdir(parents=True, exist_ok=False)
     tasks = {}
-    for label, request in read(hdir / "requests.json").items():
+    for label, request in history.items():
         case, role = label.rsplit(".", 1)
         status = read(hdir / f"{label}.verification.json")
         text = final_text(hdir, label) if status["scorable"] else ""
@@ -20,7 +27,6 @@ def normalize(source, reference, out):
         tasks.setdefault(case, {})[role] = task_row(role, status, text, packet, presentation=True)
     save(out / "history.json", {case: joined(rows) for case, rows in tasks.items()})
     tasks = {}
-    compact = read(cdir / "requests.json")
     for label, request in compact.items():
         status = read(cdir / f"{label}.verification.json")
         order = reference[label]["cases"]

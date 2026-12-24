@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from briefgen.contracts import read, save
+from scripts.research_benchmark_scope import check_active_key, check_active_request
 from scripts.research_fixed_findings import decide
 from scripts.research_openai_baseline import INSTRUCTION, reserve_and_run
 from scripts.research_openai_r1 import final_text, payload_for
@@ -62,11 +63,17 @@ def objection_messages(packet, labels, *, typed_actions):
 
 
 def prepare(prior, typed_actions=False, packet_source=None, factual_only=False, recorded_overlap=False):
-    results = read(prior / "task-results.json")
     packet_source = packet_source or prior
-    if read(packet_source / "grading-key.json") != read(prior / "grading-key.json"):
+    key = read(prior / "grading-key.json")
+    check_active_key(key)
+    if read(packet_source / "grading-key.json") != key:
         raise ValueError("original packets and updated findings belong to different cohorts")
     requests = read(packet_source / "requests.json")
+    for payload in requests.values():
+        check_active_request(payload["input"])
+    results = read(prior / "task-results.json")
+    if results.keys() != key.keys():
+        raise ValueError("unmatched findings inventory")
     jobs, inventory = {}, {}
     for case, row in results.items():
         labels = candidates_for(row, factual_only=factual_only, recorded_overlap=recorded_overlap)

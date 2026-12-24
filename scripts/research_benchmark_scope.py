@@ -2,7 +2,14 @@
 import json
 
 from briefgen.contracts import digest
-from briefgen.educational_quality import RETIRED_BUNDLES, RETIRED_MESSAGES, RETIRED_QUESTION
+from briefgen.educational_quality import RETIRED_BUNDLES, RETIRED_MESSAGES, RETIRED_QUESTION, active_ref
+
+
+def check_active_key(key):
+    """Reject mixed archival cohorts before inspecting results or assigning follow-ups."""
+    if not all(active_ref(ref) for ref in key.values()):
+        raise ValueError("retired historical benchmark in evaluation key")
+    check_active_packet(key)
 
 
 def check_active_packet(packet):

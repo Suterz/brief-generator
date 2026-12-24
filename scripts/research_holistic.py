@@ -281,6 +281,7 @@ def messages_for(packet, instruction=INSTRUCTION):
 
 
 def verify_replay(reference, packets, *, instruction=INSTRUCTION):
+    check_active_packet(packets)
     originals = read(reference / "packets.json")
     for label, packet in packets.items():
         if packet != originals[label]:

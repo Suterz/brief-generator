@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from briefgen.contracts import digest
-from briefgen.educational_quality import evaluation_policy, expected_decision
+from briefgen.educational_quality import active_ref, check_bundle, evaluation_policy, expected_decision
 from briefgen.reviewer_v8 import REVIEW_PROFILES, reviewer_fingerprint
 from scripts.compare_reviewer_runs import receipt_calls
 
@@ -73,6 +73,8 @@ def main():
                 report["failures"].append(f"{topic}-{kind}: no review record")
                 continue
             record = json.loads(path.read_text())
+            if not active_ref(record):
+                raise ValueError("retired historical benchmark in gate receipt")
             decision = record.get("decision", "reviewer_error")
             entry = {"expected": expected, "decision": decision,
                      "findings": len(record.get("findings", [])),
@@ -107,6 +109,8 @@ def main():
             if args.repeat_out and topic in DEFECTS:
                 repeat_path = args.repeat_out / path.name
                 repeat = json.loads(repeat_path.read_text()) if repeat_path.exists() else {}
+                if not active_ref(repeat):
+                    raise ValueError("retired historical benchmark in repeat receipt")
                 if policy:
                     entry["repeat_decision"] = repeat.get("decision", "missing")
                     if expected == "repair":
@@ -153,8 +157,10 @@ def citation_repaired(directory, label, record):
     if not path.is_file() or not repaired.is_file():
         return False
     verification = json.loads(path.read_text())
+    bundle = json.loads(repaired.read_text())
+    check_bundle(bundle)
     return (verification["passed"] and verification["original_sha256"] == record.get("bundle_sha256")
-            and verification["repaired_sha256"] == digest(json.loads(repaired.read_text())))
+            and verification["repaired_sha256"] == digest(bundle))
 
 
 if __name__ == "__main__":

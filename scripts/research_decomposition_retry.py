@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from briefgen.contracts import read, save
+from scripts.research_benchmark_scope import check_active_key, check_active_request
 from scripts.research_decomposed_reviewer import TASKS, WITNESS_PROTOCOL, check_witnesses, checked_findings
 from scripts.research_fixed_findings import decide
 from scripts.research_openai_baseline import reserve_and_run
@@ -31,11 +32,13 @@ APPLICATION_FALLBACK = (
 def eligible(prior, applications=False):
     if (prior / "prior.json").exists():
         raise ValueError("fallback is limited to one stage")
+    check_active_key(read(prior / "grading-key.json"))
     requests, result, summary = (read(prior / f"{name}.json")
                                  for name in ("requests", "task-results", "summary"))
     counts = read(prior / "reservation.json")["counted"]
     jobs = {}
     for label, payload in requests.items():
+        check_active_request(payload["input"])
         case, task = label.rsplit(".", 1)
         capture = summary["captures"][label]
         usage = capture.get("usage") or {}

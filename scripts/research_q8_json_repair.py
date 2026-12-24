@@ -5,6 +5,7 @@ from pathlib import Path
 
 from briefgen.contracts import read, save, validate
 from briefgen.runtime import sha
+from scripts.research_benchmark_scope import check_active_request
 from scripts.research_holistic import api, host_memory, sample_gpu, serving
 from scripts.research_local_task_transfer import CONTEXT, final_text, receipt
 from scripts.research_q8_final_contracts import locator_only
@@ -81,6 +82,7 @@ def prepare(prior):
             raise ValueError("pilot requires each independently sufficient original repair")
         target = old["proposals"][case]["location"]
         archive = read(prior / f"{case}.input.json")["request"]["messages"]
+        check_active_request(archive)
         system, packet, assignment = archive
         prefix, separator, _ = system["content"].partition("Only one brief is in this call.")
         if not separator or not assignment["content"].startswith(f"Edit target {target}\n"):
@@ -106,6 +108,7 @@ def prepare_application_repairs(prior, grades):
                 or len(verified_findings) != len(row["findings"])):
             raise ValueError(f"{label}: repair targets disagree with the independently graded defects")
         _, packet = read(prior / f"{label}.input.json")["request"]["messages"]
+        check_active_request([packet])
         claims = exact_claims(json.loads(packet["content"]))
         for index, finding in enumerate(verified_findings, 1):
             location = finding["location"]

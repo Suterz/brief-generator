@@ -5,12 +5,13 @@ import os
 from pathlib import Path
 import select
 
-from briefgen.contracts import read, save
+from briefgen.contracts import digest, read, save
 from scripts.research_capacity import development_cases
 from scripts.research_holistic import api, host_memory, messages_for, sample_gpu, serving
 from scripts.research_local_task_transfer import CONTEXT, REASONING, compact
 from scripts.research_openai_r1 import payload_for
 from scripts.research_q8_clean_gate import adapted_messages, parse, repair_targets
+from scripts.research_q8_inputs import COUNTS, PANELS, PINS
 from scripts.research_task_architecture import SCOPES, instruction
 from scripts.research_task_batches import batch
 
@@ -25,18 +26,24 @@ def wait_for_worker(pid_file):
 
 
 def check_gate(panel):
+    keys = {}
+    for suite in PANELS:
+        path = panel / suite / "grading-key.json"
+        if not path.is_file():
+            return [f"{suite}: missing grading key"]
+        keys[suite] = read(path)
+    combined = {f"{suite}/{case}": row for suite, key in keys.items() for case, row in key.items()}
+    if digest(combined) != PINS["matched"][1]:
+        return [f"expected the active {sum(COUNTS['matched'][:3])}-case matched key, found {len(combined)} cases"]
     issues = []
-    count = 0
-    for suite in ("history", "compact", "fresh"):
+    for suite, key in keys.items():
         folder = panel / suite
         if not all((folder / f"{name}.json").is_file()
-                   for name in ("grading-key", "final-results", "repair-targets")):
+                   for name in ("final-results", "repair-targets")):
             issues.append(f"{suite}: missing final receipts")
             continue
-        key, result, repairs = (read(folder / f"{name}.json")
-                                for name in ("grading-key", "final-results", "repair-targets"))
-        count += len(key)
-        if set(key) != set(result):
+        result, repairs = (read(folder / f"{name}.json") for name in ("final-results", "repair-targets"))
+        if set(key) != set(result) or not repairs.keys() <= key.keys():
             issues.append(f"{suite}: mismatched case inventory")
             continue
         for case, expected in key.items():
@@ -46,8 +53,6 @@ def check_gate(panel):
                 issues.append(f"{suite}/{case}: expected {expected['expected']}, got {row['disposition']}")
             elif row["disposition"] in {"material_correction", "citation_repair"} and not repairs.get(case):
                 issues.append(f"{suite}/{case}: missing proposed repair")
-    if count != 20:
-        issues.append(f"expected 20 cases, found {count}")
     return issues
 
 
@@ -82,7 +87,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     save(args.out / "queue.json", {"state": "waiting-for-clean-gate", "clean_gate": str(args.gate),
                                   "development_cases": 40, "independent_grading_pending": True})
-    print("Verified the frozen 40-case plan; waiting for the 20-case worker.", flush=True)
+    print("Verified the frozen 40-case plan; waiting for the 18-case worker.", flush=True)
     wait_for_worker(args.gate / "worker.pid")
     issues = check_gate(args.gate / "panel")
     if issues:

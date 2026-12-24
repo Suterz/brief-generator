@@ -1,5 +1,20 @@
 # DeepSeek 1214 · direct structured reviews
 
+## 24 December · legacy entry points
+
+An older development queue still counted 20 cases, and several standalone
+scorers accepted archived inputs without checking eligibility. A simple
+count would also allow substitutions. The queue now verifies the active
+18-case key by digest before reading outcomes. The other tools check the
+manifest, keys, bundles or requests before use.
+
+With synthetic decisions the queue accepted all 18 expected dispositions
+and stopped on a single wrong shadow decision. A substituted key failed
+before any scores were read. The comparison CLI looked for all 33 active
+records in an empty fixture. All 291 tests passed. No inference was used.
+The running diagnostic and its replay remain pinned to `220b44f`; these
+changes are in a separate checkout.
+
 ## 24 December · permanent retirement and inventory change
 
 The acoustic pair is retired from all active work. The earlier false

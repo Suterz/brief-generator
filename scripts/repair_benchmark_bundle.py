@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from briefgen.contracts import check_brief, digest, read, save
+from briefgen.educational_quality import check_bundle
 
 
 def apply_edits(value, edits):
@@ -34,9 +35,11 @@ def main():
     parser.add_argument("--record", required=True, type=Path)
     args = parser.parse_args()
     original = read(args.source / "bundle.json")
+    check_bundle(original)
     repaired = copy.deepcopy(original)
     patch = read(args.patch)
     apply_edits(repaired, patch["edits"])
+    check_bundle(repaired)
     check_brief(repaired["request"], repaired["evidence"], repaired["brief"], mechanical_only=True)
     args.dest.mkdir(parents=True, exist_ok=True)
     retrieval = args.dest / "retrieval"

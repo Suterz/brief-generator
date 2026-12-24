@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from briefgen.contracts import read, save
+from scripts.research_benchmark_scope import check_active_key, check_active_request
 from scripts.research_decomposed_reviewer import (
     CITATION_LINE, MATERIAL_LINE, WITNESS_PROTOCOL, check_witnesses, checked_findings,
 )
@@ -37,14 +38,16 @@ def source_instruction():
 
 
 def make_jobs(prior):
+    key = read(prior / "grading-key.json")
+    check_active_key(key)
     original = read(prior / "requests.json")
     results = read(prior / "task-results.json")
-    key = read(prior / "grading-key.json")
     jobs = {}
     for case in key:
+        payload = original[f"{case}.facts"]
+        check_active_request(payload["input"])
         if not results[case]["tasks"]["premises"]["verified"]:
             raise ValueError("the source-only comparison requires a verified prerequisite premise task")
-        payload = original[f"{case}.facts"]
         jobs[f"{case}.sources"] = {
             **payload, "input": [{"role": "system", "content": source_instruction()}, payload["input"][1]]
         }

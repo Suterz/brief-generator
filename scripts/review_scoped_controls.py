@@ -5,6 +5,7 @@ from pathlib import Path
 from briefgen.contracts import digest, read, save
 from briefgen.reviewer_v8 import REVIEW_PROFILES, review_bundle, reviewer_fingerprint
 from briefgen.runtime import Calls
+from scripts.research_benchmark_scope import check_active_packet
 
 
 def control_bundle(packet):
@@ -33,6 +34,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     packets = read(args.cases)
+    check_active_packet(packets)
     summary = {}
     with Calls.for_tandem(args.out, args.root, lease).tandem(args.root) as call:
         config = {

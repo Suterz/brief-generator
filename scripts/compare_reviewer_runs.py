@@ -3,7 +3,13 @@
 import argparse
 import json
 import statistics
+import sys
 from pathlib import Path
+
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from briefgen.educational_quality import active_ref, check_manifest
 
 
 def load(path):
@@ -11,6 +17,7 @@ def load(path):
 
 
 def case_labels(cases, only):
+    check_manifest(cases)
     selected = set(only)
     rows = {}
     for kind, expected in (("flawed", "reject"), ("accepted", "accept")):
@@ -49,6 +56,8 @@ def run_summary(directory, labels):
     for label, expected in labels.items():
         record_path = directory / f"review-v8-{label}.json"
         record = load(record_path) if record_path.exists() else {}
+        if not active_ref({"topic": label.partition("-")[0]}) or not active_ref(record):
+            raise ValueError("retired historical benchmark cannot enter a comparison")
         decision = record.get("decision", "missing")
         gate_case = gate.get("cases", {}).get(label, {})
         cost = receipt_calls(directory, label)
