@@ -1,5 +1,23 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Reconciliation
+
+After offline study replay, `python3 -B -m analysis.diagnostic_accounting
+--archive <receipts>` checks the first-attempt journal and the detailed
+call tables. Put `220b44f` first on `PYTHONPATH`, followed by the checkout
+containing `analysis/`. Use `--through <block>` for a completed prefix,
+`--write` to publish new accounting files. The report keeps model time,
+server time, startup, sensor peaks, absolute and additional swap, page
+movement, slot timings, token counts and identifier checks separate.
+
+An offline restart exercise counted all six primaries and the single
+conditional writer, including a malformed answer. Changing a charge broke
+reconciliation. Synthetic safety logs distinguished existing swap from new
+swap and detected altered or unsafe observations. The first live receipt
+also reproduced independently: 5,241 input tokens, 1,283 generated,
+1,045 retokenized reasoning, 378.338 seconds. No full-block conclusion
+follows from that receipt.
+
 ## Independent reading and scoring
 
 To test whether a correct finding survives validation, bind the reader's
