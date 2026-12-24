@@ -1,5 +1,24 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## Independent reading and scoring
+
+To test whether a correct finding survives validation, bind the reader's
+assessments to the original packet and each submitted answer before
+joining them to the operational record. Keep the reader outside the
+campaign checkout. Run `analysis/diagnostic_grades.py` with `PYTHONPATH`
+pointing to the clean `220b44f` checkout and `--archive` pointing to the
+receipts. The offline program checks the inventory and completed study,
+compares the reader's findings with the raw finals, checks the recorded
+actions and exact witnesses, and calls the frozen scorer. Without `--write`
+it verifies the stored grades and scores. It cannot start a reviewer.
+
+Four offline tests passed with both the development and pinned modules.
+An invalid witness retained the submitted proposal with its own grade;
+a missing reader assessment, changed writer response and changed published
+score were refused. A faithfully recorded wrong answer failed science. A
+required citation copy without its own review failed strict assessment.
+These tests used a fictional scale record. They confer no scientific credit.
+
 ## Offline execution checks
 
 Both hosts produced the same 65 supporting files and the same primary
