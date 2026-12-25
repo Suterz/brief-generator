@@ -1,0 +1,83 @@
+"""Experimental bridge between review packets and the source-backed web bundle.
+
+Keep the public workflow unchanged until a reviewer and its consumers have
+qualified. A bundle with local citations uses an explicit new version and
+requires a reader that understands claim-level evidence.
+"""
+from copy import deepcopy
+
+from .contracts import ASSIGNMENT, check_brief, digest, validate, verify_snapshots
+from .educational_quality import check_bundle
+from .review_revision import Revision, inventory, origins_for
+from .reviewer_integrated import decide
+
+
+FIELDS = {"schema_version", "workflow", "request", "assignment", "evidence", "brief"}
+
+
+def bind(bundle, retrieval):
+    """Authenticate the original evidence and rebuild every dependency from the persisted artifact."""
+    check_bundle(bundle)
+    if bundle["workflow"] != "semantic-web-v1":
+        raise ValueError("expected a web brief")
+    request, assignment, pack, brief = (bundle[k] for k in ("request", "assignment", "evidence", "brief"))
+    validate(ASSIGNMENT, assignment)
+    if digest(assignment) != pack["assignment_sha256"]:
+        raise ValueError("assignment changed")
+    check_brief(request, pack, brief, mechanical_only=True)
+    verify_snapshots(pack, retrieval)
+    local = {}
+    if bundle["schema_version"] == "BriefBundle/2" and set(bundle) == FIELDS | {"claim_citations"}:
+        citations = bundle["claim_citations"]
+        if (set(citations) != {"brief_sha256", "records"} or citations["brief_sha256"] != digest(brief)
+                or not isinstance(citations["records"], dict) or not citations["records"]):
+            raise ValueError("claim citations belong to a different brief")
+        local = citations["records"]
+    elif bundle["schema_version"] != "BriefBundle/1" or set(bundle) != FIELDS:
+        raise ValueError("unsupported bundle version or fields")
+    packet = {"original_request": request, "assignment": assignment, "complete_brief": brief["content"],
+              "retained_excerpts": [{k: row[k] for k in ("id", "source_id", "start", "end", "quote")}
+                                    for row in pack["passages"]],
+              "material_roles": {m["id"]: m["status"] for m in request["material"]},
+              "evidence_rule": "For each claim, excerpts outside its citation map are collected but uncited."}
+    if local:
+        packet["local_evidence"] = local
+    _, mapping, _, checked = inventory(brief["content"], origins_for(packet), local)
+    packet.update(citation_map=mapping, checked_calculations=checked)
+    return Revision(packet)
+
+
+def evaluate(bundle, retrieval, bundle_sha256, final, *, execution):
+    """Apply only the original submitted actions to an isolated copy of the exact reviewed object."""
+    if digest(bundle) != bundle_sha256:
+        raise ValueError("stale bundle, including revision or source metadata")
+    revision = bind(bundle, retrieval)
+    outcome = decide(revision, final, execution=execution)
+    outcome["bundle_sha256"] = bundle_sha256
+    if "candidate" not in outcome:
+        return outcome, None
+    change = outcome["candidate"]
+    copy = deepcopy(bundle)
+    copy["brief"]["revision"] += 1
+    copy["brief"]["content"] = deepcopy(change["packet"]["complete_brief"])
+    local = change["packet"].get("local_evidence", {})
+    if local:
+        copy["schema_version"] = "BriefBundle/2"
+        copy["claim_citations"] = {"brief_sha256": digest(copy["brief"]), "records": deepcopy(local)}
+    else:
+        copy["schema_version"] = "BriefBundle/1"
+        copy.pop("claim_citations", None)
+    # A single local citation must not spread across newly introduced independent assertions.
+    split = [loc for loc, names in change["lineage"].items()
+             if len(names) > 1 and any(name in local for name in names)]
+    try:
+        if split:
+            raise ValueError(f"ambiguous local citation after splitting {split}")
+        if bind(copy, retrieval).revision != change["revision"]:
+            raise ValueError("persisted evidence map differs from reviewed candidate")
+    except ValueError as error:
+        outcome["errors"].append(str(error))
+        outcome["decision"] = "incomplete"
+        return outcome, None
+    outcome["candidate_sha256"] = digest(copy)
+    return outcome, copy

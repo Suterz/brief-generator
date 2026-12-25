@@ -1,5 +1,33 @@
 # Integrated reviewer research
 
+## 25 December · isolated revisions from actual retrieved documents
+
+Prediction: a citation at one assertion can survive the complete web
+bundle round trip without adding unrelated fact dependencies. The
+experimental bridge rebuilt all 33 unsealed historical bundles from their
+verified snapshots and reproduced every review input byte for byte.
+`python3 -B -m analysis.integrated_revisions --archive <receipts> --source
+<cohort-root>` constructed 12 historical and three compact copies from
+reader-supplied actions. The booklet's four locations, the lock opening
+condition, the Richter visual and the Congressional continuation affected
+exactly the intended seven locations. The doorway change retained all four
+original effects and also reached the definition and fact scope. Tampering
+with a local address blocked reconstruction. Receipt `reports-1214/`
+`integrated-fixtures-v1.json` has canonical digest
+`50e3901ce635e7f1082963f1ab03ff7e70252d345d07b5e439d90063362adeb4`.
+
+`scripts.research_integrated_workflow.trial` exercised the revision path
+with test doubles, including cutoff at three shared tickets, stale checks,
+cycles, replayed responses, execution failure and fresh review. 348 tests
+passed. These offline checks establish application and preservation
+properties only. No fixture is a model answer or a benchmark label change.
+The proposed replacements for the eight disputed positives are research
+examples pending adjudication. In particular, the homophone definition
+needs its own local source and the retained dialect appendix carries a
+challenge to its reliability. A revised control needs to resolve this.
+Local citations are carried in an experimental `BriefBundle/2`. Public
+release and downstream intake stay disabled for this research path.
+
 ## 25 December · offline checks and measurement
 
 The model experiment is frozen at `82497d9`, inventory

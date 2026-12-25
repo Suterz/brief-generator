@@ -1,7 +1,7 @@
 """Offline independent assessment. Run with the generating checkout first on sys.path.
 
 `finals` exposes only submitted answers. `revisions` exposes the resulting changes.
-`score` requires a separate signed-by-content reading for every response and action.
+`score` binds the independent reading to the exact response and each action by hash.
 The generator imports none of this module or its keys.
 """
 import argparse

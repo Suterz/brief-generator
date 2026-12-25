@@ -1,0 +1,134 @@
+from copy import deepcopy
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from briefgen.contracts import digest, read, save
+from briefgen.repair_budget import claim
+from briefgen.review_bundle import bind, evaluate
+from scripts.research_benchmark import make_bundle
+from scripts.research_integrated_workflow import trial
+from test_integrated_reviewer import action, attach
+from test_q8_resolution import LOC, READING
+
+
+def final(*items):
+    return json.dumps({"basis": "The scale was checked and its reading was 50.",
+                       "findings": list(items), "unresolved": []})
+
+
+def replay(*finals):
+    answers = iter(finals)
+
+    def invoke(label, messages, schema, token):
+        return {"token": token, "id": label, "final": next(answers), "execution": True}
+    return invoke
+
+
+class WorkflowTests(TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        data = ("scale", "citation", "Which reading was recorded?", "The scale was checked.",
+                READING, READING, "Independent record.")
+        self.bundle = make_bundle(self.root / "original", data, False)
+        self.hash = digest(self.bundle)
+        self.store = self.root / "original/retrieval"
+        self.out = self.root / "trial"
+        self.ledger = self.root / "shared.sqlite3"
+        env = patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "3"})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def test_citation_only_copy_and_fresh_bound_review(self):
+        def invoke(label, inputs, schema, token):
+            reviewed = json.loads(inputs[1]["content"])
+            bound = "s2" in reviewed["citation_map"]["facts/f2"]["direct"]
+            self.assertEqual(bound, label == "review-02")
+            self.assertEqual(reviewed["complete_brief"]["conclusion"]["explanation"], READING)
+            answer = final() if bound else final(attach("facts/f2"), attach(LOC))
+            return {"id": label, "execution": True, "final": answer, "token": token}
+        result = trial(self.bundle, self.store, self.out, invoke, ledger=self.ledger)
+        self.assertEqual(result["status"], "accept")
+        self.assertFalse(result["release"])
+        self.assertEqual([r.get("ticket") for r in result["history"]], [1, None])
+        changed = read(self.out / "review-02/bundle.json")
+        self.assertEqual(changed["schema_version"], "BriefBundle/1")
+        self.assertEqual(changed["brief"]["revision"], self.bundle["brief"]["revision"] + 1)
+        self.assertEqual(digest(changed), result["accepted_sha256"])
+        self.assertEqual(digest(self.bundle), self.hash)
+        self.assertEqual(changed["evidence"], self.bundle["evidence"])
+        self.assertEqual(read(self.out / "review-01/candidate.json"), changed)
+        self.assertNotEqual(result["history"][0]["token"], result["history"][1]["token"])
+
+    def test_local_evidence_survives_persistence_without_widening_authority(self):
+        decision, copy = evaluate(self.bundle, self.store, self.hash, final(attach(LOC)), execution=True)
+        self.assertEqual(decision["decision"], "citation_repair")
+        self.assertEqual(copy["schema_version"], "BriefBundle/2")
+        path = self.root / "saved.json"
+        save(path, copy)
+        loaded = bind(read(path), self.store)
+        self.assertEqual(loaded.revision, decision["candidate"]["revision"])
+        self.assertEqual(loaded.content, self.bundle["brief"]["content"])
+        self.assertEqual(loaded.authorized(LOC), {"s1", "s2"})
+        self.assertEqual(loaded.authorized("facts/f2"), {"s1"})
+        bad, no_copy = evaluate(copy, self.store, digest(copy),
+                                final(action(replacement="A reading was taken. It was 50.")), execution=True)
+        self.assertEqual(bad["decision"], "incomplete")
+        self.assertIsNone(no_copy)
+        copy["brief"]["revision"] += 1
+        with self.assertRaisesRegex(ValueError, "different brief"):
+            bind(copy, self.store)
+
+    def test_revision_and_snapshot_authentication(self):
+        for field in ("revision", "assignment"):
+            copy = deepcopy(self.bundle)
+            if field == "revision":
+                copy["brief"]["revision"] += 1
+            else:
+                copy["assignment"]["searches"][0] = "changed"
+            with self.assertRaisesRegex(ValueError, "stale"):
+                evaluate(copy, self.store, self.hash, final(), execution=True)
+        next(self.store.glob("*.raw")).write_bytes(b"tampered")
+        with self.assertRaisesRegex(ValueError, "snapshot"):
+            evaluate(self.bundle, self.store, self.hash, final(), execution=True)
+
+    def test_exhausted_shared_budget_blocks_copy(self):
+        for i in range(3):
+            self.assertTrue(claim(self.ledger, "story", "revision", i))
+        result = trial(self.bundle, self.store, self.out, replay(final(attach(LOC))), ledger=self.ledger)
+        self.assertEqual(result["status"], "resource_limit_reached")
+        self.assertIsNone(result["accepted_sha256"])
+        self.assertFalse((self.out / "review-01/candidate.json").exists())
+        with self.assertRaises(FileExistsError):
+            trial(self.bundle, self.store, self.out, replay(final()), ledger=self.ledger)
+
+    def test_revisions_cannot_reset_the_three_repair_limit(self):
+        drafts = [final(action(replacement=f"Reading {n}.")) for n in range(4)]
+        result = trial(self.bundle, self.store, self.out, replay(*drafts), ledger=self.ledger)
+        self.assertEqual([r.get("ticket") for r in result["history"]], [1, 2, 3, None])
+        self.assertEqual(result["status"], "resource_limit_reached")
+        self.assertIsNone(result["accepted_sha256"])
+
+    def test_duplicate_return_and_cycle_fail_closed(self):
+        def stale(label, inputs, schema, token):
+            return {"token": token, "execution": True, "id": "same-response",
+                    "final": final(attach(LOC)) if label == "review-01" else final()}
+        r = trial(self.bundle, self.store, self.out, stale, ledger=self.ledger)
+        self.assertEqual(r["status"], "incomplete")
+        self.assertIsNone(r["accepted_sha256"])
+        loop = replay(final(action(replacement="A new reading.")), final(action(replacement=READING)))
+        r = trial(self.bundle, self.store, self.root / "cycle", loop, ledger=self.ledger)
+        self.assertEqual(r["status"], "repeated_revision")
+        self.assertIsNone(r["accepted_sha256"])
+
+    def test_unverified_clearance_is_incomplete(self):
+        def failed(label, inputs, schema, token):
+            return {"token": token, "execution": False, "id": label, "final": final()}
+        result = trial(self.bundle, self.store, self.out, failed, ledger=self.ledger)
+        self.assertEqual(result["status"], "incomplete")
+        self.assertIsNone(result["accepted_sha256"])
