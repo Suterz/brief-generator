@@ -25,14 +25,14 @@ def proposal(loc, source):
             "warranted": True, "harmful": False}
 
 
-def example(*, citation=False, competing=False, bad_quote=False, clear=False, conflict=False):
+def example(*, citation=False, competing=False, bad_quote=False, clear=False, conflict=False, prose_only=False):
     user = fixture(citation)[0]
     jobs, roles = direct.jobs_for({"sample": user})
     answers = {r: CLEAR for r in roles["sample"]}
     if citation:
         answers["bindings"] = {**CLEAR, "findings": [
             {"location": loc, "source": "s2", "source_quote": READING, "reason": "The log is missing."}
-            for loc in (LOC, "facts/f2")]}
+            for loc in ((LOC,) if prose_only else (LOC, "facts/f2"))]}
         if conflict:
             answers["explanations"] = {**CLEAR, "findings": [
                 {"location": LOC, "replacement": READING, "source": "s2", "reason": "The citation is missing."}]}
@@ -61,7 +61,12 @@ def example(*, citation=False, competing=False, bad_quote=False, clear=False, co
         raw["explanations"].update(science="incorrect", evidence=False)
         raw["explanations"]["findings"][0].update(quality="unnecessary", warranted=False)
     elif citation:
-        result["citation_copy"] = citation_copy(user, result)
+        try:
+            result["citation_copy"] = citation_copy(user, result)
+        except ValueError as error:
+            if not prose_only:
+                raise
+            result["citation_error"] = str(error)
     record = {"case": "sample", "roles": list(tasks), "user_sha256": digest(user), "calls": calls, "result": result}
     record["unused_drafts"] = unused_drafts(record)
     note = {"primary_sha256": identity(digest(user), tasks, calls), "roles": raw, "writers": writers,

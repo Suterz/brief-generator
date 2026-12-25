@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 import json
 
-from analysis.diagnostic_grades import PIN, inventory, score_block, store
+from analysis.diagnostic_grades import PIN, inventory, raw_final, score_block, store
 from briefgen.contracts import digest, read
 from briefgen.runtime import sha
 from scripts.research_q8_crossover import CASES
@@ -150,6 +150,7 @@ def row(block, position, name, user, key, record, grade, score):
         "roles": roles, "proposals": proposals, "required": coverage, "edits": edits,
         "flags": flags(score, result, proposals, edits, roles, grade),
         "auxiliary": len(score["auxiliary_errors"]), "citation_copy": score["citation_copy"],
+        **({"citation_error": result["citation_error"]} if result.get("citation_error") else {}),
         "rereview_strict": score.get("rereview", {}).get("strict"), "disagreement": score.get("disagreement"),
         "calls": len(record["calls"]), "writer_count": len(grade["writers"]),
     }
@@ -349,9 +350,18 @@ def repeat_set(name, before, after, *, same_request):
             science = [first_grades[old]["roles"][role]["science"], next_grades[case]["roles"][role]["science"]]
             tasks = [r["result"]["initial"]["tasks"][role] for r in (previous, record)]
             targets = [[(v["kind"], v.get("location"), v.get("source")) for v in t["findings"]] for t in tasks]
+            # A validation error can erase a proposed location from both operational records.
+            # Count raw actions separately, retaining multiplicity, intent and optional sources.
+            submissions = [raw_final(call) for call in (a, b)]
+            same_intent = submissions[0][1] == submissions[1][1] != "incomplete"
+            raw_targets = [Counter((v["location"], v.get("source")) for v in items)
+                           for _, _, items in submissions]
+            locations = [Counter(v["location"] for v in items) for _, _, items in submissions]
             roles[role] = {"science": science, "same_final": a["final_sha256"] == b["final_sha256"],
                            "same_reasoning": a["reasoning_sha256"] == b["reasoning_sha256"],
                            "same_science": science[0] == science[1], "execution": [a["execution"], b["execution"]],
+                           "same_submitted_locations": same_intent and locations[0] == locations[1],
+                           "same_submitted_targets": same_intent and raw_targets[0] == raw_targets[1],
                            "same_targets": sorted(targets[0]) == sorted(targets[1]),
                            "verified": [t["verified"] for t in tasks],
                            "responses": [a["response_sha256"], b["response_sha256"]]}
@@ -361,7 +371,8 @@ def repeat_set(name, before, after, *, same_request):
                         "same_strict": scores[0]["strict"] == scores[1]["strict"]})
     all_roles = [v for r in matches for v in r["roles"].values()]
     return {"comparison": name, "same_request": same_request, "cases": len(matches), "calls": len(all_roles),
-            **{k: sum(r[k] for r in all_roles) for k in ("same_science", "same_targets", "same_final", "same_reasoning")},
+            **{k: sum(r[k] for r in all_roles) for k in ("same_science", "same_submitted_locations",
+                 "same_submitted_targets", "same_targets", "same_final", "same_reasoning")},
             **{k: sum(r[k] for r in matches) for k in ("same_disposition", "same_strict")}, "pairs": matches}
 
 

@@ -153,6 +153,21 @@ class OutcomesTests(TestCase):
             call["request_sha256"] += "-seed"
         self.assertEqual(repeat_set("seed", before, after, same_request=False)["calls"], 3)
 
+    def test_excluded_finding_and_clearance_differ_even_with_identical_operational_targets(self):
+        before = select_originals(scored(bad_quote=True))
+        after = select_originals(scored(clear=True))
+        for call in after[0]["sample"]["calls"].values():
+            call["raw_id"] += "-second"
+        result = repeat_set("repeat", before, after, same_request=True)
+        self.assertEqual((result["same_targets"], result["same_submitted_locations"],
+                          result["same_submitted_targets"]), (3, 2, 2))
+        answer = after[0]["sample"]["calls"]["recorded_facts"]
+        value = json.loads(before[0]["sample"]["calls"]["recorded_facts"]["final"])
+        value["findings"][0]["source"] = "changed"
+        answer["final"] = json.dumps(value)
+        result = repeat_set("repeat", before, after, same_request=True)
+        self.assertEqual((result["same_submitted_locations"], result["same_submitted_targets"]), (3, 2))
+
     def test_matched_contrasts_preserve_subject_and_seed(self):
         rows = []
         for block in ("premises-437", "premises-1437"):

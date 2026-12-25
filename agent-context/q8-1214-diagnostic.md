@@ -1,5 +1,40 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## 25 December · separating citation proposals from isolated reviews
+
+Can the reviewer identify every necessary local attachment and still
+fail to produce a copy? Compare its raw findings, exact witness spans,
+verified edits and the return from the frozen copy builder. Preserve
+the original labels in all tables.
+
+* In the first 21 historical readings, topics 09 and 14 are frozen as
+  accepted. Independent inspection finds four example locations missing
+  the plus-cover record in 09 and one introduction location missing the
+  gate-opening condition in 14. The binding reviewer supplied all five
+  exact witnesses. In both cases the underlying fact already cites the
+  source. The builder requires an explicit fact addition. Offline replay
+  of both first answers yielded `no explicit fact attachment for an
+  isolated copy`. Confirm against the completed study before sealing.
+* A scale fixture with only a conclusion attachment reproduced this
+  failure; including the fact addition produced the isolated copy. A
+  complete original review and a failed copy can therefore coexist.
+  The offline reports now give the exact error at each affected case
+  and separate the failure types. No score, target or reviewer changed.
+* A rejected draft and a clearance can leave identical recorded targets.
+  Compare the submitted locations and optional source choices separately.
+  Both seeded application runs agreed on 16/16 sets of locations and
+  12/16 with sources included. The earlier full shadow controls and
+  matched run agreed on 7/8 by each measure.
+
+Through historical 071, 70 responses and one canceled attempt
+reconciled. The 4,514 continuation safety samples up to that receipt
+showed no new stop. The two provisional false acceptances concern
+printing order and bending stress. At 11:42:13 UTC the explanation
+review of topic 02 assumed the comparison held the distance from the
+neutral axis fixed, even as the material moved. All 314 development
+tests, 23 analysis tests on the frozen modules and 150 published links
+passed. Continue unchanged.
+
 ## 25 December · failure accounting and first resumption evidence
 
 The workstation launched `q8-1214-diagnostic-resume-1-220b44f` under

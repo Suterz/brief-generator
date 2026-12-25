@@ -113,6 +113,14 @@ def resource_tables(account):
             "next responsibility. The missing answer cannot pass grounding, contract or fidelity checks; "
             "it supplies no evidence of a scientific, structural or recording error.",
         ]
+    if interruptions := r.get("interruptions"):
+        missing = sum(f["submitted_tokens"] for f in interruptions)
+        primary = account["groups"]["primary"]["prompt_tokens"]
+        charged = account["after"]["model_seconds"] - account["before"]["model_seconds"]
+        notes.append(f"Primary prompts: **{primary + missing:,} tokens submitted**, {primary:,} in returned usage. "
+                     f"Including follow-ups, {m['prompt_tokens'] + missing:,} tokens were submitted. "
+                     f"Measured call time was {m['call_seconds']:,.3f} s; the model budget charge was "
+                     f"**{charged:,.3f} s** including the interruption.")
     return notes + [
         table(["Calls", "Verified", "Prompt tokens", "Generated", "Reasoning", "Model seconds", "Median seconds"], [
             [f"{m['calls']:,}", m["execution_verified"], f"{m['prompt_tokens']:,}", f"{m['generated_tokens']:,}",
@@ -159,6 +167,9 @@ def exceptions(rows, grades):
             d = r["disagreement"]
             lines.append(f"Frozen positive. Independent check: `{d['source']}` continues the sentence at "
                          f"`{d['location']}`. Detected by the binding role: {'yes' if d['detected'] else 'no'}.")
+        if r.get("citation_error"):
+            lines.append(f"**Isolated copy failed:** {plain(r['citation_error'])}. "
+                         "The attachment proposal remains recorded. No fresh review of a corrected copy occurred.")
         for role, g in grade["roles"].items():
             observed = r["roles"][role]
             if (g["science"] != "correct" or not observed["grounded"] or not observed["faithful"]
@@ -188,6 +199,11 @@ def block_report(panel, grades, account):
         report.append("One application review per brief. The other responsibilities are outside this comparison. "
                       "Each subject occurs in four variants. Both seeds use the same messages and order.")
     report.extend(outcome_tables(panel["summary"]))
+    if panel["summary"]["issues"].get("citation_copy_failed"):
+        report.append("Dispositions and required locations use the frozen key. The review counts as complete "
+                      "once the assigned responses pass execution and validation. A citation proposal can "
+                      "pass that check even when construction of the isolated copy fails. The case notes "
+                      "identify those structural failures separately from scientific errors.")
     report += ["## Original reviews", "Each number links to the independent reading for that exact submission.",
                case_table(panel["originals"])]
     if panel["copies"]:
@@ -224,6 +240,29 @@ def block_report(panel, grades, account):
     return "\n\n".join(report) + "\n"
 
 
+def issue_table(report):
+    populations = [report["occurrences"], report["distinct_first"], report["matrix"]["all"]]
+    groups = [("Scientific error in a primary review", "scientific_error"),
+              ("Learner objective missed", "educational_gap"),
+              ("Material defect accepted", "false_material_acceptance"),
+              ("Harmful final edit", "harmful_final_edit"),
+              ("Required text target absent", "missing_material_target"),
+              ("Insufficient edit at a required text target", "inadequate_final_text"),
+              ("Citation repair required by key and unresolved", "citation_gap"),
+              ("Unnecessary text proposal", "unnecessary_text"),
+              ("Unnecessary citation proposal", "unnecessary_citation"),
+              ("Unsupported operative evidence", "unsupported_evidence"),
+              ("Recording failure", "recording_failure"),
+              ("Structural failure", "structural_failure"),
+              ("Isolated copy construction failed", "citation_copy_failed"),
+              ("Execution failure", "execution_failure"),
+              ("Incomplete disposition", "incomplete"),
+              ("Auxiliary inaccuracy", "auxiliary_inaccuracy")]
+    return table(["Cases with at least one occurrence", "Full banks", "Distinct first", "Application trials"],
+                 [[label, *(ratio(p["issues"].get(flag, 0), p["cases"]) for p in populations)]
+                  for label, flag in groups])
+
+
 def comparisons(report):
     cols = ("implicit", "explicit", "fixed", "conditional")
     pairs = report["pairs"]
@@ -241,6 +280,12 @@ def comparisons(report):
                                 ("Without previous full shadow controls", report["without_shadows"]),
                                 ("Additional valid briefs", report["unpaired_valid"]))]),
         "### Distinct first observations", *outcome_tables(report["distinct_first"]),
+        "### Where reviews failed", issue_table(report),
+        "Rows overlap. Each denominator includes the entire indicated set. Application trials include both "
+        "seeds. The frozen key determines required changes and false acceptances. Independent readings "
+        "determine scientific correctness and necessity. The case notes explain any disagreements. A missing "
+        "answer cannot pass strict review and supplies no scientific judgment to assess. An auxiliary "
+        "inaccuracy alone does not fail a case.",
         "### Which decisions were available?",
         table(["Citation additions", "Binding reviews", "Correct", "Proposed additions", "Unnecessary",
                "Unresolved", "Verified"], [
@@ -283,13 +328,19 @@ def comparisons(report):
         "matched and historical. The cross-topic comparison changes the seed. Every pair uses the same packet, "
         "render, tokenizer vector and model with a fresh completion identity.",
         table(["Comparison", "Same request", "Same disposition", "Same strict result", "Same role grade",
-               "Same targets", "Same final text", "Same reasoning hash"], [
+               "Same submitted locations", "Same locations and sources", "Same recorded targets",
+               "Same final text", "Same reasoning hash"], [
             [g["comparison"], "Yes" if g["same_request"] else "Seed changed",
              *(ratio(g[k], g["cases"]) for k in ("same_disposition", "same_strict")),
-             *(ratio(g[k], g["calls"]) for k in ("same_science", "same_targets", "same_final", "same_reasoning"))]
+             *(ratio(g[k], g["calls"]) for k in ("same_science", "same_submitted_locations",
+                                                 "same_submitted_targets", "same_targets", "same_final",
+                                                 "same_reasoning"))]
             for g in repeat]),
-        "The first two fractions use case pairs. The remaining fractions use role pairs. Agreement includes "
-        "repeated errors. These small designed sets do not estimate a population failure rate.",
+        "The first two fractions use case pairs. The remaining fractions use role pairs. Submitted locations "
+        "include excluded drafts and distinguish a clearance from a finding or an unresolved question. "
+        "The next column also requires the same source fields. Recorded targets compare the parser's "
+        "finding types, locations and sources. Two rejected drafts can leave identical empty records. "
+        "Agreement includes repeated errors. These small designed sets do not estimate a population failure rate.",
         "[Detailed comparisons](outcomes.json) · [Calls](calls.csv) · [Accounting](accounting.json).", LIMITATION]
     return "\n\n".join(comparisons) + "\n"
 

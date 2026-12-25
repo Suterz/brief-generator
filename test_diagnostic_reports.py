@@ -2,10 +2,14 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 from analysis.diagnostic_accounting import resource_totals, store_text
+from analysis.diagnostic_grades import assemble
 from analysis.diagnostic_outcomes import describe, responsibilities, summary
 from analysis.diagnostic_reports import block_report, comparisons, plain
+from briefgen.contracts import digest
+from test_diagnostic_grades import example
 from test_diagnostic_outcomes import binding_request, scored
 
 
@@ -35,12 +39,36 @@ class ReportsTests(TestCase):
         ledger["segments"][0]["failed_attempt"] = event
         ledger["resources"] = resource_totals(ledger["segments"])
         ledger["totals"]["timed_calls"] = 2
+        ledger.update(before={"model_seconds": 100}, after={"model_seconds": 116.5})
         data = scored(clear=True)
         report = block_report(describe("historical", data), data[3], ledger)
         self.assertIn("12 of 30 submitted tokens", report)
         self.assertIn("upper bound of 4.000 seconds", report)
         self.assertIn("2 timed calls", report)
+        self.assertIn("180 tokens submitted", report)
+        self.assertIn("150 in returned usage", report)
+        self.assertIn("16.500 s", report)
         self.assertIn("interruption-release.json", report)
+
+    def test_review_and_copy_failure_reported_separately_under_an_accepted_label(self):
+        study, users, key, notes = example(citation=True, prose_only=True)
+        record = study["records"]["sample"]
+        key["sample"]["expected"] = "accept"
+        study["config"]["key_sha256"] = digest(key)
+        study["order"] = list(record["calls"])
+        for role, call in record["calls"].items():
+            call["request_sha256"] = digest(role)
+        with patch.dict("scripts.research_q8_scoring.COUNTS", {"sample": (1, 0, 0, 3)}):
+            grades, scores = assemble(study, users, key, notes)
+        panel = describe("historical", (study, users, key, grades, scores))
+        row, = panel["originals"]
+        self.assertTrue(row["complete"] and row["science"])
+        self.assertFalse(row["strict"])
+        self.assertIn("structural_failure", row["flags"])
+        self.assertNotIn("execution_failure", row["flags"])
+        report = block_report(panel, grades, example_ledger())
+        self.assertIn("Isolated copy failed:** no explicit fact attachment for an isolated copy", report)
+        self.assertIn("No fresh review", report)
 
     def test_show_separate_exceptions_and_usage_without_rewriting_evidence(self):
         data = scored(clear=True)
@@ -73,8 +101,10 @@ class ReportsTests(TestCase):
             for axis in ("science", "matched", "strict")}}
         report = comparisons({"pairs": [], "repeatability": [], "occurrences": result,
                               "distinct_first": result, "without_shadows": result, "unpaired_valid": summary([]),
-                              "responsibilities": duties, "matrix": {"contrasts": contrast}})
+                              "responsibilities": duties, "matrix": {"contrasts": contrast, "all": summary([])}})
         self.assertIn("Distinct first | 1 | 3 | 1 | — | — | 1/1", report)
         self.assertIn("Add citation | 2 | 2 | 2", report)
         self.assertIn("Required by key | 1 | 1 | 1 | 0 | 0 | 1", report)
         self.assertIn("Implicit / explicit", report)
+        self.assertIn("Structural failure | 0/1 | 0/1 | —", report)
+        self.assertIn("Same submitted locations", report)
