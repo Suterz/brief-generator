@@ -1,5 +1,50 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## 25 December · canceled historical attempt 38
+
+The last exception reported a slow GPU shutdown. To distinguish that from
+the event that stopped inference, check the first exception, safety log,
+slot log, raw inputs, reservation and process identities together.
+
+* At 06:04:48.779 UTC process swap reached 1,118,440 KiB, above 1 GiB.
+  This is the sole monitor stop. No OOM kill occurred. An earlier rise
+  coincided with system maintenance; the cause of the final rise remains
+  unknown. The supervisor timed out waiting for PID 88965 after TERM and
+  KILL. A subsequent check found all three processes absent, all leases
+  available, 1 MiB GPU use and no compute clients. The stale owner record
+  is preserved in `historical/interruption-release.json`.
+* All 2,242 worker files agree on both hosts (index `e0831f00…b32f7ac5b`).
+  Each of 37 completed historical requests has matching prompt, answer,
+  charge, timing and slot release. The 38th reservation has the exact
+  wire body, input, 8,094-token native render and an independent upstream
+  vector match. Task 117414 reported prompt progress through 3,994 tokens,
+  then an explicit cancellation. No generation, answer, usage, ID, client
+  verification, settlement receipt or slot release was recorded.
+* The original worker refuses the interrupted server. A separate
+  `analysis.diagnostic_continuation` entry point accepts only this exact
+  incident archive and release proof. It records an execution failure,
+  keeping timing and usage absent. The upper bound from call 37's end
+  through the durable release observation at 06:08:15.795 is 251.169 s.
+  Charge this to both clocks. Token counters sum returned usage. The
+  first four blocks reproduce exactly. With 248 primary attempts and
+  24 conditional calls charged, 105,334.660 serving seconds remain.
+* The plain runner refused this evidence offline. The incident reader
+  reproduced head `cdbce58c…53383dd8` on both hosts. Intercepting capture
+  in an empty temporary directory yielded only reservation 039,
+  `brief-13.explanations`. Tests rejected a changed request, a repeated
+  attempt, a different safety event and a missing archive. All 309
+  development, 289 station and 18 pinned analysis tests passed.
+
+Proceed with the remaining 73 primaries and only the ordinary conditional
+actions. Retain the failure in every applicable denominator. The new
+worker keeps its recovery source beside the launch record. Serving,
+dispatch, workflow, parsing, resolution, scoring, time caps and safety
+limits still come from the clean `220b44f` checkout. No retry or
+qualification credit. Reproduce the complete study with `-m
+analysis.diagnostic_continuation --audit q8-1214-diagnostic-220b44f
+q8-1214-diagnostic-resume-1-220b44f` and the original archive, tokenizer
+and pin. Use `--check` instead of `--audit` to inspect the failed prefix.
+
 ## Missing assumptions · 16 applications twice
 
 The reviewer identified every missing input, including all eight
