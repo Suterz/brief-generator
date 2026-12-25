@@ -1,5 +1,7 @@
 """Test ledger reconciliation against the mock-server campaign and artificial sensors."""
 from dataclasses import asdict
+import csv
+from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +16,27 @@ import test_q8_diagnostic_baseline as fixture
 
 
 class AccountingTests(TestCase):
+    def test_enumerate_missing_telemetry_separately_from_the_conservative_charge(self):
+        with TemporaryDirectory() as root:
+            folder = Path(root)
+            save(folder / "sample.input.json", {"request": {"seed": 437, "temperature": 1.0}})
+            meter = accounting.transaction(folder, "sample", [], [])
+        audit = {key: None for key in ("contract", "raw_id", "rendered_sha256", "token_ids_sha256",
+                                     "response_sha256", "final_sha256", "reasoning_sha256")}
+        audit.update(execution=False, request_sha256=meter["request_sha256"], status="interrupted")
+        event = {"audit": audit, "api_usd": 0, "interruption": {"memory_within_bound": {"peak_rss_gib": 12}},
+                 "attempt": {"run": "test", "label": "sample", "block": "fixture", "position": 2}}
+        row = accounting.call_row(event, meter, "example", "role", "primary",
+                                  {"receipt": None, "failure_upper_seconds": 3, "failure_charge": "entry"})
+        normal = {"status": "complete", "receipt": "settlement", "wall_seconds": 1, "raw_id": "new"}
+        first, failed = csv.DictReader(StringIO(accounting.csv_text([normal, row])))
+        self.assertEqual(first["failure_upper_seconds"], "")
+        self.assertEqual((failed["status"], failed["peak_rss_gib"], failed["failure_upper_seconds"]),
+                         ("interrupted", "12", "3"))
+        for field in ("receipt", "raw_id", "wall_seconds", "prompt_tokens", "generated_tokens",
+                      "reasoning_state", "retokenized_final", "start_utc", "end_utc"):
+            self.assertEqual(failed[field], "")
+
     def test_sensors_include_startup_swap_motion_and_device_reserve(self):
         row = {"MemAvailable": 11 * 2**20, "SwapTotal": 4 * 2**20, "SwapFree": 3 * 2**20,
                "oom_kill": 7, "total_mib": 24564, "used_mib": 23400, "temperature_c": 62,

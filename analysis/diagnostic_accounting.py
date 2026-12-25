@@ -8,13 +8,14 @@ from io import StringIO
 import json
 from pathlib import Path
 
+from analysis import diagnostic_continuation as stopped
 from analysis.diagnostic_grades import PIN, REVISION, inventory, materials, store
 from briefgen.contracts import digest, read
 from briefgen.runtime import sha
 from scripts.research_q8_diagnostic_baseline import REPORT
 from scripts.research_q8_diagnostic_inventory import BLOCKS, LIMITS, SHARDS
 from scripts.research_q8_diagnostic_ledger import Budget, hazard
-from scripts.research_q8_metrics import summarize
+from scripts.research_q8_metrics import interval, memory, samples, summarize, transaction
 from scripts.research_q8_qualification import reference
 from scripts.research_q8_selection import fresh
 from scripts.research_q8_telemetry import server_tasks
@@ -35,20 +36,24 @@ def store_text(path, text, write):
 
 def csv_text(rows):
     buffer = StringIO(newline="")
-    writer = csv.DictWriter(buffer, fieldnames=list(rows[0]))
+    writer = csv.DictWriter(buffer, fieldnames=list(dict.fromkeys(k for row in rows for k in row)))
     writer.writeheader()
     writer.writerows(rows)
     return buffer.getvalue()
 
 
-def safety_summary(path, seal, pid):
+def safety_summary(path, seal, pid, *, interrupted=False):
     if sha(path) != seal["sha256"]:
         raise ValueError("safety log changed")
     samples = [json.loads(line) for line in path.read_text().splitlines()]
     if not samples or len(samples) != seal["samples"]:
         raise ValueError("missing safety readings")
     start, end = samples[0], samples[-1]
-    if any(row["hazard"] or hazard(row, start) or row.get("pid", pid) != pid for row in samples):
+    if interrupted:
+        stopped.verify_stop(samples, pid)
+        if seal.get("hazard") != end["hazard"]:
+            raise ValueError("unreported terminal hazard")
+    elif any(row["hazard"] or hazard(row, start) or row.get("pid", pid) != pid for row in samples):
         raise ValueError("unsafe or unidentified server in the monitor record")
     gaps = [right["epoch"] - left["epoch"] for left, right in zip(samples, samples[1:])]
     if any(gap < 0 for gap in gaps):
@@ -93,20 +98,45 @@ def reconcile(event, expected, meter, audit, budget):
     return {"previous": before["head"], "receipt": budget.head}
 
 
+def reconcile_stop(folder, event, expected, meter, audit, budget):
+    """An explicit failure charge, separate from the 37 normal settlements on that server."""
+    before = asdict(budget)
+    if (digest(event) != "89cf6102c5bb73fd0961b84be97886859dba4412c4a3666e790f9bc1e7da5b36"
+            or event["attempt"] != {**expected, "before": before} or event["audit"] != audit
+            or audit["execution"] or audit["raw_id"] is not None or audit["response_sha256"] is not None
+            or transaction(folder, stopped.STOP, [], []) != meter or meter["artifacts"] != event["files"]
+            or (folder / f"{stopped.POSITION:03}.receipt.json").exists()):
+        raise ValueError("unverified interruption, changed charge or invented answer")
+    detail = event["interruption"]
+    start, end = detail["earliest_start"], detail["confirmed_absent_by"]
+    gpu, host = samples(folder)
+    if (memory(interval(gpu, start, end), interval(host, start, end)) != detail["memory_within_bound"]
+            or event["wall_seconds"] != end - start or detail["returned_usage"] is not None):
+        raise ValueError("incorrect bounds for the failed attempt")
+    budget.settle(event)
+    return {"previous": before["head"], "receipt": None, "failure_charge": budget.head,
+            "failure_upper_seconds": end - start, "earliest_start_utc": iso(start),
+            "safety_stop_utc": iso(detail["stop_observed"]), "confirmed_absent_by_utc": iso(end),
+            "cause": detail["reason"], "submitted_prompt_tokens": detail["submitted_tokens"],
+            "last_logged_prompt_progress": detail["last_logged_prompt_progress"]}
+
+
 def call_row(event, meter, name, role, kind, chain):
     entry, audit = event["attempt"], event["audit"]
-    details = audit["completion_counts"]
+    failure = event.get("interruption")
+    details = {} if failure else audit["completion_counts"]
+    observed = failure["memory_within_bound"] if failure else meter["memory"]
     return {"block": entry["block"], "position": entry["position"], "worker": entry["run"], "case": name,
-            "role": role, "kind": kind, "label": entry["label"], "start_utc": iso(meter["started"]),
-            "end_utc": iso(meter["ended"]), "seed": meter["seed"], "temperature": meter["temperature"],
+            "role": role, "kind": kind, "label": entry["label"], "start_utc": None if failure else iso(meter["started"]),
+            "end_utc": None if failure else iso(meter["ended"]), "seed": meter["seed"], "temperature": meter["temperature"],
             "execution": audit["execution"], "contract": audit["contract"], "status": audit["status"],
             "finish": meter["finish_reason"], "truncated": meter["server_truncated"],
-            "reasoning_state": audit["reasoning_state"], "reasoning_basis": meter["reasoning_basis"],
+            "reasoning_state": None if failure else audit["reasoning_state"], "reasoning_basis": meter["reasoning_basis"],
             **{k: meter[k] for k in ("wall_seconds", "prompt_ms", "generation_ms", "reserved_headroom",
                                       "prompt_tokens", "generated_tokens", "reasoning_tokens")},
-            "retokenized_final": details["final"], "retokenized_reasoning": details["reasoning"],
-            "framing": details["framing"], "reencoding_difference": details["difference"],
-            **meter["memory"], "api_usd": event["api_usd"], **chain,
+            "retokenized_final": details.get("final"), "retokenized_reasoning": details.get("reasoning"),
+            "framing": details.get("framing"), "reencoding_difference": details.get("difference"),
+            **observed, "api_usd": event["api_usd"], **chain,
             **{k: audit[k] for k in ("raw_id", "request_sha256", "rendered_sha256", "token_ids_sha256",
                                       "response_sha256", "final_sha256", "reasoning_sha256")}}
 
@@ -122,31 +152,48 @@ def account_block(archive, study, manifest, budget, sessions, ids):
         run, session, logs = segment["run"], segment["session"], segment["measurements"]
         folder = archive / run / "panel" / name
         batch = [calls[l][3] for l in segment["order"]]
+        failure = segment.get("failed_attempt")
+        interrupted = run == stopped.ORIGINAL and name == stopped.BLOCK
+        if interrupted != bool(failure):
+            raise ValueError("unexpected or absent interruption")
         new = fresh(sessions, ids, session, batch)
-        if (len(new) != len(batch) or session["model_sha256"] != sessions[-1]["model_sha256"]
+        if (len(new) != len(batch) - int(interrupted) or session["model_sha256"] != sessions[-1]["model_sha256"]
                 or segment["mapping"]["snapshots_sha256"] != SHARDS or logs["api_usd"] != 0
                 or logs["revision"] != REVISION):
             raise ValueError("missing completion or changed model, budget or checkout")
         ids.update(new)
         sessions.append(session)
-        tasks = server_tasks(folder / "model.log", logs["requests"], logs["session_sha256"]["model.log"])
-        if tasks != logs["server_tasks"] or tasks["issues"] or tasks["released"] != len(batch):
+        if interrupted:
+            proof = stopped.incident(archive)
+            start = logs["requests"][segment["order"][-2]]["ended"]
+            if (segment["order"] != expected["order"][:stopped.POSITION] or segment["recovered"]
+                    or session["end"] != proof["check_ended"] or session["release_sha256"] != stopped.RELEASE
+                    or failure["interruption"]["earliest_start"] != start):
+                raise ValueError("changed incident chronology")
+            tasks = stopped.slot_evidence(folder, logs, start)
+        else:
+            tasks = server_tasks(folder / "model.log", logs["requests"], logs["session_sha256"]["model.log"])
+        if (tasks != logs["server_tasks"] or tasks["issues"] != ([stopped.ISSUE] if interrupted else [])
+                or tasks["released"] != len(new)):
             raise ValueError("unreconciled slot log")
-        sensors = safety_summary(folder.parent / (name + ".safety.jsonl"), logs["safety"], session["pid"])
+        sensors = safety_summary(folder.parent / (name + ".safety.jsonl"), logs["safety"], session["pid"],
+                                 interrupted=interrupted)
         recovered = {event["attempt"]["label"]: event for event in segment["recovered"]}
         for label in segment["order"]:
             i = len(ordered)
             case, role, kind, audit = calls[label]
             meter = logs["requests"][label]
             path = folder / f"{i + 1:03}.receipt.json"
-            event = read(path) if path.is_file() else recovered.pop(label)
+            canceled = interrupted and label == stopped.STOP
+            event = failure if canceled else read(path) if path.is_file() else recovered.pop(label)
             reserved = {"run": run, "block": name, "position": i + 1, "label": label,
                         "kind": "primary" if kind == "primary" else "conditional",
                         "request_sha256": audit["request_sha256"]}
             if (study["order"][i] != label or event["attempt"] != read(folder / f"{i + 1:03}.attempt.json")
                     or meter != totals["requests"][label] or (label in expected["renders"]) != (kind == "primary")):
                 raise ValueError("out-of-order call, altered reservation or incorrect role")
-            chain = reconcile(event, reserved, meter, audit, budget)
+            chain = (reconcile_stop(folder, event, reserved, meter, audit, budget) if canceled
+                     else reconcile(event, reserved, meter, audit, budget))
             measurements.append(meter)
             ordered.append(call_row(event, meter, case, role, kind, chain))
         budget.close(session)
@@ -155,9 +202,12 @@ def account_block(archive, study, manifest, budget, sessions, ids):
         segments.append({"run": run, "session": session, "mapping_sha256": digest(segment["mapping"]),
                          "startup_seconds": logs["load_seconds"], "elapsed_seconds": session["end"] - session["start"],
                          "server_tasks": tasks, "server_memory": logs["server_memory"], "sensors": sensors,
-                         "recovered": len(segment["recovered"])})
+                          "recovered": len(segment["recovered"])})
+        if failure:
+            segments[-1]["failed_attempt"] = failure
     primary = [r for r in ordered if r["kind"] == "primary"]
-    if ([r["label"] for r in primary] != expected["order"] or sum(r["prompt_tokens"] for r in primary)
+    if ([r["label"] for r in primary] != expected["order"]
+            or sum(r.get("submitted_prompt_tokens", r["prompt_tokens"]) for r in primary)
             != expected["prompt_tokens"] or summarize(measurements) != totals["summary"]
             or asdict(budget) != read(archive / segments[-1]["run"] / (name + ".complete.json"))["budget"]):
         raise ValueError("incorrect primary denominator, totals or budget")
@@ -173,7 +223,7 @@ def account_block(archive, study, manifest, budget, sessions, ids):
 def resource_totals(segments):
     safety = [row["sensors"] for row in segments]
     memory = [row["server_memory"] for row in segments]
-    return {
+    result = {
         "servers": len(segments), "startup_seconds": sum(s["startup_seconds"] for s in segments),
         "loads_and_calls_seconds": sum(s["elapsed_seconds"] for s in segments),
         "slot_log": {k: sum(s["server_tasks"][k] for s in segments) for k in
@@ -195,6 +245,12 @@ def resource_totals(segments):
         "max_additional_host_swap_gib": max(s["max_additional_host_swap_gib"] for s in safety),
         **{k: sum(s[k] for s in safety) for k in ("swap_in_pages", "swap_out_pages", "oom_kills")},
     }
+    for segment in segments:
+        if event := segment.get("failed_attempt"):
+            result.setdefault("interruptions", []).append({
+                "worker": segment["run"], "label": event["attempt"]["label"], "position": event["attempt"]["position"],
+                "charge_sha256": digest(event), "upper_seconds": event["wall_seconds"], **event["interruption"]})
+    return result
 
 
 def reconcile_campaign(archive, *, through=None, write=False):
@@ -218,16 +274,18 @@ def reconcile_campaign(archive, *, through=None, write=False):
             return ledger
     workers = list(dict.fromkeys(s["run"] for s in segments))
     finish = read(archive / workers[-1] / "panel/complete.json")
+    generated = sum(c["raw_id"] is not None for c in calls)
     if (finish["pin"] != PIN or finish["budget"] != asdict(budget) or finish["qualification_credit"]
             or finish["workers"] != workers or budget.primary != LIMITS["primary"]
             or budget.remaining() < 0 or budget.conditional > LIMITS["conditional"] or budget.api_usd
             or finish["studies"] != {b: row["study_sha256"] for b, row in blocks.items()}
-            or len(ids) != len(prior["raw_ids"]) + len(calls)):
+            or len(ids) != len(prior["raw_ids"]) + generated
+            or generated + sum("failure_charge" in c for c in calls) != len(calls)):
         raise ValueError("inconsistent final campaign accounting")
     result = {"campaign": finish, "limits": LIMITS, "remaining_seconds": budget.remaining(),
               "accounting_sha256": {n: digest(b) for n, b in blocks.items()}, "calls_sha256": digest(calls),
               "attempts": dict(Counter(r["kind"] for r in calls)), "totals": summarize(meters),
-              "fresh_ids": len(calls), "excluded_prior_ids": len(prior["raw_ids"]), "resources": resource_totals(segments)}
+              "fresh_ids": generated, "excluded_prior_ids": len(prior["raw_ids"]), "resources": resource_totals(segments)}
     store(root / "accounting.json", result, write)
     store_text(root / "calls.csv", csv_text(calls), write)
     return result

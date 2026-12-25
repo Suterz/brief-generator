@@ -1,5 +1,32 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## 25 December · failure accounting and first resumption evidence
+
+The workstation launched `q8-1214-diagnostic-resume-1-220b44f` under
+supervisor 105966 with a new server, PID 105980. Its first reservation,
+039, has the expected ledger head, spend and request SHA `ebd301d8…ec0ba6`.
+The pre-start sample showed 1 MiB of GPU use, 62,923,072 KiB available
+RAM, zero OOM kills and a temperature of 40 °C. The archived continuation
+source is `5b5ca0d118086a83290d568e952825413a2399f1e278a9c1e83173780abee154`.
+
+To test whether reporting could mistake a missing answer for a bad
+judgment, pass the actual interrupted segment through offline accounting.
+All 38 charges, the 37 identities and the closed serving interval
+reconciled. Cutting the failure charge by one second failed. The partial
+study still failed its primary denominator. A fictional interrupted
+review failed execution and strict assessment, while an invalid witness
+remained a structural error. In the CSV a canceled request has no
+response ID, receipt, token usage or client timing. Its failure charge,
+time bounds, last prompt progress, submitted size and 44 GPU and 16 host
+samples are separate.
+
+The four published reports and all 150 links reproduced. All 312
+development tests and 21 pinned analysis tests passed. The first 11
+historical readings are provisional: the unsupported order at topic 16
+was accepted, while a preference for a mix of chronologies in topic 13
+was distinguished from a mandatory condition. Keep the original labels
+and assess each independent discrepancy in the final report.
+
 ## 25 December · canceled historical attempt 38
 
 The last exception reported a slow GPU shutdown. To distinguish that from

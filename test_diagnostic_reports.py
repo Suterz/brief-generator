@@ -27,6 +27,21 @@ def example_ledger():
 
 
 class ReportsTests(TestCase):
+    def test_an_interruption_is_identified_without_reporting_invented_usage(self):
+        ledger = example_ledger()
+        event = {"attempt": {"position": 2, "label": "sample.facts"}, "wall_seconds": 4,
+                 "interruption": {"task": 7, "stop_observed": 500, "last_logged_prompt_progress": 12,
+                                  "submitted_tokens": 30}}
+        ledger["segments"][0]["failed_attempt"] = event
+        ledger["resources"] = resource_totals(ledger["segments"])
+        ledger["totals"]["timed_calls"] = 2
+        data = scored(clear=True)
+        report = block_report(describe("historical", data), data[3], ledger)
+        self.assertIn("12 of 30 submitted tokens", report)
+        self.assertIn("upper bound of 4.000 seconds", report)
+        self.assertIn("2 timed calls", report)
+        self.assertIn("interruption-release.json", report)
+
     def test_show_separate_exceptions_and_usage_without_rewriting_evidence(self):
         data = scored(clear=True)
         report = block_report(describe("matched", data), data[3], example_ledger())

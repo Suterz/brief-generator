@@ -4,12 +4,13 @@ import json
 from unittest import TestCase
 from unittest.mock import patch
 
-from analysis.diagnostic_grades import assemble
+from analysis.diagnostic_grades import assemble, identity
 from analysis.diagnostic_outcomes import (
     binding_choices, contrasts, describe, distinct_first, repeat_set, responsibilities, select_originals,
 )
 from briefgen.contracts import digest
 from scripts.research_q8_direct import schema_for
+from scripts.research_q8_resolution import resolve
 from test_diagnostic_grades import example
 from test_q8_resolution import LOC
 
@@ -39,6 +40,29 @@ def binding_request(data, row):
 
 
 class OutcomesTests(TestCase):
+    def test_no_submitted_answer_fails_strict_without_inventing_a_scientific_or_recording_error(self):
+        study, users, key, notes = example(clear=True)
+        record, note = study["records"]["sample"], notes["sample"]
+        key["sample"]["expected"] = "accept"
+        study["config"]["key_sha256"] = digest(key)
+        study["order"] = list(record["calls"])
+        for role, call in record["calls"].items():
+            call["request_sha256"] = digest(role)
+        record["calls"]["recorded_facts"].update(execution=False, contract=None, final=None, response_sha256=None)
+        tasks = record["result"]["initial"]["tasks"]
+        tasks["recorded_facts"] = {"status": "interrupted", "verified": False, "findings": []}
+        record["result"] = resolve(users["sample"], tasks, study["config"]["arm"], self.fail, write_single=False)
+        note["roles"]["recorded_facts"].update(science="incomplete", submitted="incomplete", premises=False,
+                                             evidence=False, faithful=False, basis="No response.")
+        note["primary_sha256"] = identity(digest(users["sample"]), tasks, record["calls"])
+        with patch.dict("scripts.research_q8_scoring.COUNTS", {"sample": (1, 0, 0, 3)}):
+            data = assemble(study, users, key, notes)
+        summary = describe("historical", (study, users, key, *data))["summary"]
+        self.assertEqual(summary["science"], {"incomplete": 1, "correct": 2})
+        self.assertEqual(summary["issues"], {"incomplete": 1, "execution_failure": 1})
+        self.assertEqual(summary["axes"]["faithful"], 0)
+        self.assertEqual(summary["strict"], 0)
+
     def test_separate_binding_choices_from_role_correctness_and_material_overlap(self):
         for options, owners, writers, usable in [
                 ({"competing": True}, ["explanations", "recorded_facts"], 1, 1),

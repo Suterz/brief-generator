@@ -3,7 +3,7 @@ import argparse
 from html import escape
 from pathlib import Path
 
-from analysis.diagnostic_accounting import reconcile_campaign, store_text
+from analysis.diagnostic_accounting import iso, reconcile_campaign, store_text
 from analysis.diagnostic_grades import PIN, REVISION, inventory, score_block
 from analysis.diagnostic_outcomes import DECISIONS, MATRIX, analyze, describe
 from briefgen.contracts import digest, read
@@ -51,7 +51,8 @@ def outcome_tables(totals):
     roles = totals["roles"]
     return [
         f"**{axes['strict']}/{n} strict** · {axes['matched']}/{n} correct dispositions · "
-        f"{totals['science'].get('correct', 0)}/{totals['primary']} scientifically correct primary answers.",
+        f"{totals['science'].get('correct', 0)}/{totals['primary']} scientifically correct primary "
+        + ("judgments across attempts." if totals["issues"].get("execution_failure") else "answers."),
         table(["Required", "Cases", *DECISION.values(), "Strict"], [
             [DECISION[k], group["n"], *(group["actual"].get(a, 0) for a in DECISION), group["strict"]]
             for k, group in classes.items() if group["n"]]),
@@ -95,7 +96,24 @@ def outcome_tables(totals):
 def resource_tables(account):
     m, r = account["totals"], account["resources"]
     slot = r["slot_log"]
-    return [
+    notes = []
+    for failure in r.get("interruptions", []):
+        notes += [
+            f"**Execution failure at historical call {failure['position']} · `{failure['label']}`.** "
+            f"At {iso(failure['stop_observed'])} process swap exceeded 1 GiB. The server canceled task "
+            f"{failure['task']} during prompt processing. It last reported {failure['last_logged_prompt_progress']:,} "
+            f"of {failure['submitted_tokens']:,} submitted tokens. No response, completion ID, token usage, "
+            "reasoning, timing or slot release was returned. The original reservation remains unsealed. "
+            "This review stays incomplete and receives no strict credit. No finding can be inferred.",
+            f"The table counts every attempt. The timing and token columns cover {m['timed_calls']} timed "
+            f"calls. A separate upper bound of {failure['upper_seconds']:,.3f} seconds covers the preceding "
+            "response through the saved confirmation that the processes were gone. The budget includes "
+            "that interval in both model time and serving time. The latter is an upper bound. Memory for "
+            "the failed call covers available samples in that interval. The continuation began with the "
+            "next responsibility. The missing answer cannot pass grounding, contract or fidelity checks; "
+            "it supplies no evidence of a scientific, structural or recording error.",
+        ]
+    return notes + [
         table(["Calls", "Verified", "Prompt tokens", "Generated", "Reasoning", "Model seconds", "Median seconds"], [
             [f"{m['calls']:,}", m["execution_verified"], f"{m['prompt_tokens']:,}", f"{m['generated_tokens']:,}",
              f"{m['reasoning_tokens']:,}", f"{m['call_seconds']:,.3f}", f"{m['median_seconds']:,.3f}"]]),
@@ -197,7 +215,11 @@ def block_report(panel, grades, account):
         path = f"../../../{segment['run']}/panel"
         report.append(f"`{segment['run']}`: [Runtime]({path}/{b}/runtime.json) · "
                       f"[Server log]({path}/{b}/model.log) · [Safety samples]({path}/{b}.safety.jsonl) · "
-                      f"[Host memory]({path}/{b}/host-memory.jsonl) · [GPU memory]({path}/{b}/gpu-memory.csv).")
+                       f"[Host memory]({path}/{b}/host-memory.jsonl) · [GPU memory]({path}/{b}/gpu-memory.csv).")
+        if event := segment.get("failed_attempt"):
+            position = event["attempt"]["position"]
+            report.append(f"[Reservation]({path}/{b}/{position:03}.attempt.json) · "
+                          f"[Failure log]({path}/../run.log) · [Process and lease check](interruption-release.json).")
     report += [f"Study `{account['study_sha256']}` · Scores `{panel['scores_sha256']}`.", LIMITATION]
     return "\n\n".join(report) + "\n"
 

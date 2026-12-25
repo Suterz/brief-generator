@@ -97,19 +97,25 @@ def flags(score, result, proposals, edits, roles, reading):
     invalid_record = (any(r["execution"] and (r["contract"] != "pass" or not r["verified"]) for r in roles.values())
                       or bool(result.get("validation_error")) or bool(result.get("citation_error"))
                       or any(e["method"] == "writer" and not e["verified"] and reading["writers"][e["label"]][
-                          "science"] != "incomplete" for e in result["edits"].values()))
+                           "science"] != "incomplete" for e in result["edits"].values()))
+    # Strict grounding and fidelity require every answer. Attribute a particular error
+    # only to a submission that exists, even when an adjacent responsibility failed.
+    answered = [r for r in roles.values() if r["execution"]] + [
+        r for r in reading["writers"].values() if r["response_sha256"] is not None]
+    recording_error = not score["faithful"] and (score["execution"] or any(
+        not r["faithful"] or not r.get("fields", {}).get("exact", True) for r in answered))
     markers = {
         "scientific_error": any(r["science"] == "incorrect" for r in roles.values()),
         "writer_error": any(g["science"] == "incorrect" for g in reading["writers"].values()),
         "educational_gap": not score["educational"],
-        "premise_error": not reading["premises"],
-        "incompatible_contrast": not reading["compatible"],
+        "premise_error": any(not r["premises"] for r in answered),
+        "incompatible_contrast": any(not r["compatible"] for r in answered),
         "false_material_acceptance": expected == material and actual == "accept",
         "harmful_proposal": any(p["harmful"] for p in proposals),
         "harmful_final_edit": any(e["harmful"] for e in edits.values()),
         "false_citation_acceptance": expected == citation and actual == "accept",
         "citation_gap": binding_gap,
-        "unsupported_evidence": not reading["evidence"],
+        "unsupported_evidence": any(not r["evidence"] for r in answered),
         "unnecessary_finding": score["unnecessary"],
         "unnecessary_citation": any(p["kind"] == "citation" and not p["warranted"] for p in proposals),
         "unnecessary_text": any(p["kind"] == "text" and not p["warranted"] for p in proposals),
@@ -123,7 +129,7 @@ def flags(score, result, proposals, edits, roles, reading):
         "citation_copy_failed": bool(result.get("citation_error")),
         "unresolved": actual == "withhold", "incomplete": actual == "incomplete",
         "structural_failure": invalid_record or (score["execution"] and not score["complete"]),
-        "execution_failure": not score["execution"], "recording_failure": not score["faithful"],
+        "execution_failure": not score["execution"], "recording_failure": recording_error,
         "auxiliary_inaccuracy": bool(score["auxiliary_errors"]),
     }
     return [name for name, present in markers.items() if present]
