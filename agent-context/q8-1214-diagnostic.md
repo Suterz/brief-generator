@@ -1,5 +1,33 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## 25 December · distinguishing individual and combined validation failures
+
+Do all proposals in a rejected answer fail the field checks? The parser
+stops at the first error, so the recorded list alone cannot answer this.
+After independent reading, check each original item in isolation with
+the frozen `finding` function. Compare any parsed fields with the
+recorded ones. Preserve the original exclusion, decision and score.
+`findings.csv` in the combined publication traces each proposal, including
+any omitted from the operational list, to its assessment and actual use.
+
+* Across four completed blocks, the 86 proposals comprised ten invalid
+  text actions (seven duplicated the original wording), eight verified
+  attachments lost in combination, twenty sole edits and 48 proposals
+  sent to 24 writers. All ten invalid actions named sources outside their
+  target's authorization.
+* At 13:01:52 UTC historical 072 reported six factual findings. The first
+  used an unauthorized source for a text action at `facts/f4`. The third
+  and fifth have the same problem. The second, fourth and sixth pass the
+  individual field checks. None reached the parser's output. A different
+  assigned role was separately canceled in 073. Neither the individual
+  checks nor the execution failure settle scientific merit.
+* A fictional scale answer reproduced loss of a second, individually
+  valid item after a bad witness. A separate example reproduced loss of
+  two verified attachments in combination. The tests checked competing
+  proposals, changed grades and unchanged input records. All 325 tests
+  and 34 pinned analysis checks passed. The four completed reports and
+  150 links reproduced.
+
 ## 25 December · reconciliation through historical 073
 
 Partial generation could be counted twice or mistaken for a submission.

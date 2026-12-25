@@ -3,7 +3,8 @@ import argparse
 from html import escape
 from pathlib import Path
 
-from analysis.diagnostic_accounting import iso, reconcile_campaign, store_text
+from analysis.diagnostic_accounting import csv_text, iso, reconcile_campaign, store_text
+from analysis.diagnostic_findings import findings, flow
 from analysis.diagnostic_grades import PIN, REVISION, inventory, score_block
 from analysis.diagnostic_outcomes import DECISIONS, MATRIX, analyze, describe
 from briefgen.contracts import digest, read
@@ -279,7 +280,7 @@ def issue_table(report):
                   for label, flag in groups])
 
 
-def comparisons(report):
+def comparisons(report, submitted=()):
     cols = ("implicit", "explicit", "fixed", "conditional")
     pairs = report["pairs"]
     contrasts = report["matrix"]["contrasts"]
@@ -321,6 +322,18 @@ def comparisons(report):
         "Each required material location appears once, grouped by all roles that submitted a text change "
         "there, including excluded drafts. Overlap alone establishes neither correctness nor independent "
         "corroboration. Only competing validated drafts can invoke a writer.",
+        "### What happened to the proposed changes?",
+        table(["Block", "Round", "Proposal", "Invalid item", "Role rejected", "Combined review", "Sole", "To writer",
+               "Attachment"], [
+            [block, "Copy" if copy else "Original", kind, *values]
+            for block, copy, kind, *values in flow(submitted)]),
+        "Each [submitted finding](findings.csv) appears once, including repeats. The first three columns of "
+        "counts identify exclusions. An invalid item fails the frozen field checks in isolation. A rejected "
+        "role had a finding that passes those checks but the whole answer failed validation. Combined review "
+        "counts verified findings that never reached a target. The last three columns count proposals that "
+        "reached a target. Several proposals can lead to one writer call. An attachment can still fail to "
+        "produce an isolated copy. The offline check also examines items after a parser error; it changes "
+        "no decisions or grades.",
         "## Matched pairs",
         f"Both members passed strictly in **{sum(p['both'] for p in pairs)}/{len(pairs)}** pairs. "
         "The remaining positives have no matched defect.",
@@ -366,6 +379,7 @@ def publish(archive, *, block=None, write=False):
     root = archive / "reports-1214" / REPORT
     account = reconcile_campaign(archive, through=block, write=write)
     report = analyze(archive, block=block, write=write)
+    submitted = []
     for name in [block] if block else BLOCKS:
         data = score_block(archive, name, manifest)
         panel = describe(name, data)
@@ -375,11 +389,14 @@ def publish(archive, *, block=None, write=False):
                 digest(accounting) != (digest(account) if block else account["accounting_sha256"][name])):
             raise ValueError("inconsistent report inputs")
         store_text(root / name / "report.md", block_report(panel, data[3], accounting), write)
+        if not block:
+            submitted.extend(findings(panel, data))
         print(name, panel["summary"]["strict"], "strict of", panel["summary"]["cases"], digest(panel))
     if not block:
         if report["pin"] != PIN or report["qualification_credit"] != 0:
             raise ValueError("unexpected protocol")
-        store_text(root / "comparisons.md", comparisons(report), write)
+        store_text(root / "findings.csv", csv_text(submitted), write)
+        store_text(root / "comparisons.md", comparisons(report, submitted), write)
         print("Combined outcomes", digest(report), "accounting", digest(account))
 
 

@@ -25,7 +25,8 @@ def proposal(loc, source):
             "warranted": True, "harmful": False}
 
 
-def example(*, citation=False, competing=False, bad_quote=False, clear=False, conflict=False, prose_only=False):
+def example(*, citation=False, competing=False, bad_quote=False, clear=False, conflict=False, prose_only=False,
+            extra_facts=()):
     user = fixture(citation)[0]
     jobs, roles = direct.jobs_for({"sample": user})
     answers = {r: CLEAR for r in roles["sample"]}
@@ -38,7 +39,7 @@ def example(*, citation=False, competing=False, bad_quote=False, clear=False, co
                 {"location": LOC, "replacement": READING, "source": "s2", "reason": "The citation is missing."}]}
     elif not clear:
         item = {**CLAIM, "source_quote": "Not in the log."} if bad_quote else CLAIM
-        answers["recorded_facts"] = {**CLEAR, "findings": [item]}
+        answers["recorded_facts"] = {**CLEAR, "findings": [item, *extra_facts]}
         if competing:
             answers["explanations"] = {**CLEAR, "findings": [
                 {"location": LOC, "replacement": "It read 50.", "source": "s1", "reason": "The reading is wrong."}]}
