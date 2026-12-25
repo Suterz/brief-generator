@@ -26,6 +26,19 @@ from scripts.research_q8_integrated import MODEL, WEIGHTS, baseline, originals
 FIXTURES = "50e3901ce635e7f1082963f1ab03ff7e70252d345d07b5e439d90063362adeb4"
 
 
+def fixture_input(root, bundle, retrieval, revision):
+    """Start an independent test from the pinned artifact, never from the archived job."""
+    source = root / "input"
+    source.mkdir()
+    first_write(source / "bundle.json", bundle)
+    snapshots = source / "retrieval"
+    snapshots.symlink_to(retrieval.resolve(strict=True), target_is_directory=True)
+    saved = read(source / "bundle.json")
+    if bind(saved, snapshots).revision != revision:
+        raise ValueError("isolated fixture lost its source bindings")
+    return saved, snapshots
+
+
 def transport(folder, profile, tokenizer, items, comparisons):
     """Use a temporary capture folder. Do not mix test replies with workstation receipts."""
     for name in ("runtime.json", "loaded.json", "native-probes.json", "environment.json"):
@@ -93,9 +106,10 @@ def check(archive, source, tokenizer):
         for comparisons in (False, True):
             with TemporaryDirectory() as temp:
                 out = Path(temp) / "trial"
+                saved, snapshots = fixture_input(Path(temp), bundle, path / "retrieval", original.revision)
                 send = transport(Path(temp), profile, tokenizer, changes, comparisons)
                 invoke = workflow.q8_reviewer(tokenizer, send, seed=437, prior_ids=prior)
-                result = workflow.trial(bundle, path / "retrieval", out, invoke,
+                result = workflow.trial(saved, snapshots, out, invoke,
                                         ledger=out / "repair-ledger.sqlite3", comparisons=comparisons)
                 verify_budget(result["repair_budget"], result)
                 if (result["status"] != "accept" or result["qualification_credit"] or result["release"]

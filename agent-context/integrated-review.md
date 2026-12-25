@@ -1,5 +1,23 @@
 # Integrated reviewer research
 
+## 25 December · distinguish a test copy from a continued job
+
+At 23:11 UTC the workstation replay at `9381dd6` stopped with “no durable
+repair budget for the previous stage.” The local historical copies contain
+the evidence but no ledgers. The source machine still has 13 old SQLite
+ledgers with 17 revision tickets and no saved ceiling. Their inventory
+digest (variant, topic, file hash, count) was `f0d6feee…e6839b96`.
+Direct `prepare --web --draft-from` on topic 18 correctly refused the
+unbound history. Leave that restriction in place.
+
+The offline transport test now imports just the authenticated bundle and
+its snapshots into a disposable fixture. It verifies the same revision
+before testing. No approval or allowance transfers. The 90 request records
+are identical to v1 (`f73424a3…bd96f9cf`); use a new `--out` named
+`integrated-transport-v2.json`, report digest `74926490…ba7bcef2`.
+The new regression test also checks that a spent legacy ledger stays
+byte-identical. 394 tests passed locally.
+
 ## 25 December · verify the Q8 request through an isolated web revision
 
 At 23:05 UTC the research trial accepted a test reply after the caller

@@ -252,6 +252,24 @@ class WorkflowTests(TestCase):
         self.assertTrue((self.out / "review-02/return.json").exists())
         self.assertFalse((self.out / "outcome.json").exists())
 
+    def test_an_offline_fixture_does_not_continue_a_historical_job(self):
+        from analysis.integrated_transport import fixture_input
+
+        archived = self.store.parent / "repair-ledger.sqlite3"
+        claim(archived, "historical", "revise", 2)
+        before = archived.read_bytes()
+        with self.assertRaisesRegex(ValueError, "no durable repair budget"):
+            trial(self.bundle, self.store, self.root / "unsafe", self.fail, ledger=self.ledger)
+        revision = bind(self.bundle, self.store)
+        bundle, snapshots = fixture_input(self.root, self.bundle, self.store, revision.revision)
+        result = trial(bundle, snapshots, self.out, replay(final(attach(LOC)), final()))
+        self.assertEqual(result["status"], "accept")
+        self.assertFalse(result["release"])
+        self.assertEqual(archived.read_bytes(), before)
+        self.assertNotEqual(str(archived), result["repair_budget"]["ledger"])
+        self.assertEqual(len(result["repair_history"]), 1)
+        self.assertEqual((snapshots.parent / "bundle.json").read_bytes(), (self.store.parent / "bundle.json").read_bytes())
+
     def test_revisions_cannot_reset_the_three_repair_limit(self):
         drafts = [final(action(replacement=f"Reading {n}.")) for n in range(4)]
         result = trial(self.bundle, self.store, self.out, replay(*drafts), ledger=self.ledger)
