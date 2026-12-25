@@ -98,29 +98,41 @@ def resource_tables(account):
     slot = r["slot_log"]
     notes = []
     for failure in r.get("interruptions", []):
-        notes += [
+        generation = failure.get("last_logged_generation_progress")
+        phase = "generation" if generation is not None else "prompt processing"
+        progress = (f" The last generation progress message reported {generation:,} tokens. "
+                    "This partial count is excluded from returned usage." if generation is not None else "")
+        notes.append(
             f"**Execution failure at historical call {failure['position']} · `{failure['label']}`.** "
             f"At {iso(failure['stop_observed'])} process swap exceeded 1 GiB. The server canceled task "
-            f"{failure['task']} during prompt processing. It last reported {failure['last_logged_prompt_progress']:,} "
-            f"of {failure['submitted_tokens']:,} submitted tokens. No response, completion ID, token usage, "
-            "reasoning, timing or slot release was returned. The original reservation remains unsealed. "
-            "This review stays incomplete and receives no strict credit. No finding can be inferred.",
-            f"The table counts every attempt. The timing and token columns cover {m['timed_calls']} timed "
-            f"calls. A separate upper bound of {failure['upper_seconds']:,.3f} seconds covers the preceding "
-            "response through the saved confirmation that the processes were gone. The budget includes "
-            "that interval in both model time and serving time. The latter is an upper bound. Memory for "
-            "the failed call covers available samples in that interval. The continuation began with the "
-            "next responsibility. The missing answer cannot pass grounding, contract or fidelity checks; "
-            "it supplies no evidence of a scientific, structural or recording error.",
-        ]
+            f"{failure['task']} during {phase}. Its last prompt progress message reported "
+            f"{failure['last_logged_prompt_progress']:,} of {failure['submitted_tokens']:,} submitted tokens."
+            f"{progress} A separate upper bound of {failure['upper_seconds']:,.3f} seconds covers the interval "
+            "from the preceding response through the saved confirmation that the processes were gone.")
     if interruptions := r.get("interruptions"):
         missing = sum(f["submitted_tokens"] for f in interruptions)
         primary = account["groups"]["primary"]["prompt_tokens"]
         charged = account["after"]["model_seconds"] - account["before"]["model_seconds"]
+        notes.append(f"The table counts every attempt. Timing and returned token counts cover {m['timed_calls']} timed "
+                     "calls. Canceled requests have no answer, completion ID, usage, reasoning text, measured call "
+                     "time, settlement receipt or slot release. Each charge covers the full upper bound on both "
+                     "clocks, with memory samples from that interval. The next server began with the next "
+                     "responsibility. Missing answers stay incomplete and cannot pass strict review. They supply "
+                     "no evidence of scientific, structural or recording errors.")
         notes.append(f"Primary prompts: **{primary + missing:,} tokens submitted**, {primary:,} in returned usage. "
                      f"Including follow-ups, {m['prompt_tokens'] + missing:,} tokens were submitted. "
                      f"Measured call time was {m['call_seconds']:,.3f} s; the model budget charge was "
-                     f"**{charged:,.3f} s** including the interruption.")
+                     f"**{charged:,.3f} s** including all failure charges.")
+    if any(s.get("checkpoint") for s in account["segments"]):
+        notes.append("After the second stop, each new session ended after 18 settled calls or four hours "
+                     "of settled call time, whichever came first, or on completion. A call already in progress "
+                     "could finish. Each checkpoint preceded the next reservation. All original safety limits "
+                     "remained in force.")
+        notes.append(table(["Worker", "Attempts", "Releases", "Serving seconds", "Peak process swap¹", "End"], [
+            [f"`{s['run']}`", s["server_tasks"]["launches"], s["server_tasks"]["released"],
+             f"{s['elapsed_seconds']:,.3f}", f"{s['sensors']['peak_process_swap_gib']:.4f} GiB",
+             "Safety stop" if s.get("failed_attempt") else "Checkpoint" if s.get("checkpoint") else "Completion"]
+            for s in account["segments"]]))
     return notes + [
         table(["Calls", "Verified", "Prompt tokens", "Generated", "Reasoning", "Model seconds", "Median seconds"], [
             [f"{m['calls']:,}", m["execution_verified"], f"{m['prompt_tokens']:,}", f"{m['generated_tokens']:,}",
@@ -234,8 +246,12 @@ def block_report(panel, grades, account):
                        f"[Host memory]({path}/{b}/host-memory.jsonl) · [GPU memory]({path}/{b}/gpu-memory.csv).")
         if event := segment.get("failed_attempt"):
             position = event["attempt"]["position"]
+            proof = "interruption-073-release.json" if position == 73 else "interruption-release.json"
             report.append(f"[Reservation]({path}/{b}/{position:03}.attempt.json) · "
-                          f"[Failure log]({path}/../run.log) · [Process and lease check](interruption-release.json).")
+                          f"[Failure log]({path}/../run.log) · [Process and lease check]({proof}).")
+        if checkpoint := segment.get("checkpoint"):
+            report.append(f"[Verified checkpoint]({path}/checkpoint.json) · Next request: "
+                          f"{checkpoint['next_position']} · `{checkpoint['next']}`.")
     report += [f"Study `{account['study_sha256']}` · Scores `{panel['scores_sha256']}`.", LIMITATION]
     return "\n\n".join(report) + "\n"
 

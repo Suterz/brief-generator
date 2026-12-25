@@ -31,6 +31,33 @@ def example_ledger():
 
 
 class ReportsTests(TestCase):
+    def test_both_phases_and_the_following_checkpoint_remain_distinct(self):
+        ledger = example_ledger()
+        shared = ledger["segments"][0]
+        ledger["segments"] = []
+        for position in (38, 73):
+            failure = {"attempt": {"position": position, "label": "example.role"}, "wall_seconds": 4,
+                       "interruption": {"task": position, "stop_observed": 500, "last_logged_prompt_progress": 12,
+                                        "submitted_tokens": 30}}
+            if position == 73:
+                failure["interruption"]["last_logged_generation_progress"] = 48
+            ledger["segments"].append({**shared, "failed_attempt": failure})
+        ledger["segments"].extend([{**shared, "checkpoint": {"next": "example.bindings", "next_position": 92}},
+                                   shared])
+        ledger["resources"] = resource_totals(ledger["segments"])
+        ledger["totals"]["timed_calls"] = 1
+        ledger.update(before={"model_seconds": 0}, after={"model_seconds": 20.5})
+        data = scored(clear=True)
+        report = block_report(describe("historical", data), data[3], ledger)
+        self.assertEqual(report.count("during prompt processing"), 1)
+        self.assertEqual(report.count("during generation"), 1)
+        self.assertIn("reported 48 tokens", report)
+        self.assertIn("210 tokens submitted", report)
+        self.assertIn("150 in returned usage", report)
+        self.assertIn("20.500 s", report)
+        for file in ("interruption-release.json", "interruption-073-release.json", "checkpoint.json"):
+            self.assertEqual(report.count(file), 1)
+
     def test_an_interruption_is_identified_without_reporting_invented_usage(self):
         ledger = example_ledger()
         event = {"attempt": {"position": 2, "label": "sample.facts"}, "wall_seconds": 4,

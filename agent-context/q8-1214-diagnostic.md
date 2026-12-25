@@ -1,5 +1,26 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## 25 December · reconciliation through historical 073
+
+Partial generation could be counted twice or mistaken for a submission.
+The offline accounting check now requires the exact two failure charges
+and their individual release proofs. It verifies the timing and release
+of the other 71 historical requests. For each interruption, shortening
+its charge by one second or supplying 4,863 generated tokens failed the
+check. A partial study still failed its primary denominator. The CSV
+keeps server progress separate from usage. Through 073 there are 305
+fresh completion IDs, 858,829 returned prompt tokens, 349,152 generated
+and 286,250 reasoning tokens. All 322 development tests and 31 analysis
+tests against the pinned modules passed. The four completed reports and
+their 150 links reproduced unchanged.
+
+At 13:29:36 UTC a new server (PID 119585, supervisor 119571) started
+with 62,943,716 KiB RAM available, 1 MiB GPU use and no OOM kills. The
+first reservation was 074 with head `1868a964…005c2eb3` and request
+`2b13fd6e…be26abba`. The deployed second recovery reader is
+`410f64808361e4aef5902050339917df1da39892f50ca40a4711c083efb65433`.
+Verify every new worker against this version and its predecessor chain.
+
 ## 25 December · second stop and a limit on session length
 
 At 13:21:22.429 UTC the last of 5,135 samples showed 1,277,076 KiB of
