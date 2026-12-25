@@ -212,6 +212,8 @@ class Revision:
             for name in names:
                 missing = attachments.get(loc, set()) - set().union(*native[name].values())
                 if missing:
+                    if len(names) > 1:
+                        raise ValueError(f"{loc}: ambiguous local citation after splitting the assertion")
                     local[name] = {"sources": sorted(missing), "target_sha256": targets[name].identity(name)}
         if any(offsets[path] != len(names) for path, names in by_field.items()):
             raise ValueError("unaccounted claim after editing")

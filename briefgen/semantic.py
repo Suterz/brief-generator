@@ -7,7 +7,7 @@ import shutil
 
 from .browser import passage_preview, research
 from .contracts import ID, WEB_BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
-from .repair_budget import claim
+from .repair_budget import claim, repair_limit
 from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
 
 SYNTH = SKILLS / "synthesize"
@@ -181,6 +181,7 @@ def bundle_for(request, assignment, pack, brief):
 def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None,
         source_checkpoint=None, partial_evidence=None, completed_evidence=None,
         candidate_reviewer=None, frozen_research=False):
+    limit = repair_limit()
     if frozen_research and (previous is None or source_checkpoint is not None):
         raise ValueError("frozen repair requires an existing bundle and no research checkpoint")
     if candidate_reviewer is None:
@@ -227,7 +228,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
     history = []
     reviewed = {}
     reconsidered = set()
-    for attempt in range(1, int(os.getenv("BRIEFGEN_REPAIR_LIMIT", "3")) + 3):
+    for attempt in range(1, limit + 3):
         packet = packet_for(out, request, assignment, pack, research_revision=research_revision)
         label = f"{attempt:02}"
         save(out / f"content-brief-{label}.json", brief)

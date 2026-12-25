@@ -1,5 +1,30 @@
 # Integrated reviewer research
 
+## 25 December · failures at the correction boundary
+
+Prediction: a bad calculation or missing metadata should block the copy
+while leaving every readable proposal available for inspection. Three
+zero-denominator cases raised uncaught arithmetic errors. Four malformed
+response envelopes lost all per-item records. A citation on a replacement
+split across two sentences passed the research parser, then failed during
+web persistence. The common revision step now blocks that ambiguous split.
+The reviewer records valid neighbors and the exact failed action even on
+invalid envelopes. It refuses malformed responses and applies no partial
+change. Duplicate JSON keys remain ambiguous and block decoding.
+
+A second test set `BRIEFGEN_REPAIR_LIMIT=4`: the shared ledger issued
+four tickets. Centralized the ceiling of three, permitting lower values.
+The `briefgen prepare --web` CLI with a deliberately unavailable model
+root used to reach model selection for an invalid limit. It now stops on
+the configuration error for −1 and 4, while 0, 1 and 3 reach model
+selection. Concurrent claims, shared ledger exhaustion and idempotent
+resume still pass. No model was invoked in this test.
+
+Both published revision fixture sets replayed unchanged. The seven
+panels have identical request, prompt and token hashes before and after
+these checks. 369 tests passed. The initial worker and its scorer stay
+on their original execution rules. These tests confer no semantic credit.
+
 ## 25 December · subsequent development panels prepared offline
 
 Prediction: if the ownership change works, the four sound but undercited

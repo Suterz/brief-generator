@@ -12,6 +12,7 @@ from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, DERIVATION
                         check_brief, check_literal_transfer, choices, cite_measured_values, digest, index, measured_values, obj, read, reject_echoed_transfer,
                         request_input, save, seq,
                         stated_percentages, validate, verify_snapshots)
+from .repair_budget import repair_limit
 from .runtime import Calls
 
 SKILLS = Path(__file__).resolve().parents[1] / "skills"
@@ -742,6 +743,7 @@ def remove_invented_exclusions(request, assignment):
 
 def prepare(args):
     if getattr(args, "web", False):
+        repair_limit()
         root = args.tandem_root.resolve()
         call = Calls.for_tandem(args.out, root, args.lease)
         with call.tandem(root):

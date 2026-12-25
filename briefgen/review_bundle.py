@@ -71,12 +71,7 @@ def evaluate(bundle, retrieval, bundle_sha256, final, *, execution):
     else:
         copy["schema_version"] = "BriefBundle/1"
         copy.pop("claim_citations", None)
-    # A single local citation must not spread across newly introduced independent assertions.
-    split = [loc for loc, names in change["lineage"].items()
-             if len(names) > 1 and any(name in local for name in names)]
     try:
-        if split:
-            raise ValueError(f"ambiguous local citation after splitting {split}")
         if bind(copy, retrieval).revision != change["revision"]:
             raise ValueError("persisted evidence map differs from reviewed candidate")
     except ValueError as error:

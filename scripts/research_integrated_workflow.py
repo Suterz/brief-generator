@@ -3,16 +3,14 @@ import os
 from pathlib import Path
 
 from briefgen.contracts import digest, read, save
-from briefgen.repair_budget import LIMIT, claim
+from briefgen.repair_budget import claim, repair_limit
 from briefgen.review_bundle import bind, evaluate
 from briefgen.reviewer_integrated import messages, schema_for
 
 
 def trial(bundle, retrieval, out, invoke, *, ledger=None):
     """The caller owns execution authentication; this trial has no power to publish a brief."""
-    limit = int(os.environ.get("BRIEFGEN_REPAIR_LIMIT", LIMIT))
-    if not 0 <= limit <= LIMIT:
-        raise ValueError("cannot raise the shared three-repair ceiling")
+    limit = repair_limit()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     ledger = ledger or Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", out / "repair-ledger.sqlite3"))
     seen, responses, history = set(), set(), []

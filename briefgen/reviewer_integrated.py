@@ -3,7 +3,7 @@ from collections import Counter
 import json
 import re
 
-from .contracts import check_equation, digest, obj, validate
+from .contracts import TEXT as BRIEF_TEXT, check_equation, digest, obj, validate
 from .evidence_refs import resolve_quote
 
 
@@ -125,7 +125,7 @@ def validate_item(revision, item, schema):
     elif "calculation" in item:
         raise ValueError("a calculation cannot replace prose")
     elif "replacement" in item:
-        text = item["replacement"]
+        text = validate(BRIEF_TEXT, item["replacement"])
         if (not text.strip() or text != text.strip() or text.split() == target.value.split()
                 or text.strip(' `"“”') in revision.targets
                 or re.match(r"(?i)^(?:replace|rewrite|revise|delete|edit|change) (?:the |this |that |at )", text)):
@@ -142,15 +142,24 @@ def decide(revision, final, *, execution):
     schema = schema_for(revision)
     try:
         answer = json.loads(final, object_pairs_hook=unique, parse_constant=invalid)
-        envelope = obj(basis=TEXT, findings=array({}), unresolved=array(TEXT))
-        validate(envelope, answer)
     except (TypeError, ValueError) as error:
         result["errors"].append(str(error))
         return result
-    result.update(basis=answer["basis"], unresolved=answer["unresolved"])
-    if not answer["basis"].strip() or any(not q.strip() for q in answer["unresolved"]):
-        result["errors"].append("blank clearance or question")
-    items = answer["findings"]
+    # Invalid metadata blocks the whole transaction, including a clearance.
+    # Keep assessing any unambiguous list of submitted actions for the audit.
+    try:
+        validate(obj(basis=TEXT, findings=array({}), unresolved=array(TEXT)), answer)
+    except ValueError as error:
+        result["errors"].append(str(error))
+    else:
+        if not answer["basis"].strip() or any(not q.strip() for q in answer["unresolved"]):
+            result["errors"].append("blank clearance or question")
+    if not isinstance(answer, dict):
+        return result
+    result.update({k: answer[k] for k in ("basis", "unresolved") if k in answer})
+    items = answer.get("findings")
+    if not isinstance(items, list):
+        return result
     counts = Counter(item["location"] for item in items if isinstance(item, dict)
                      and isinstance(item.get("location"), str))
     for i, item in enumerate(items):
@@ -161,7 +170,7 @@ def decide(revision, final, *, execution):
             if counts[item["location"]] != 1:
                 raise ValueError("conflicting actions: combine findings for one location")
             row["valid"] = True
-        except ValueError as error:
+        except (ValueError, ArithmeticError) as error:
             row["error"] = str(error)
             result["errors"].append(f"findings/{i}: {error}")
     if result["errors"]:
@@ -173,7 +182,7 @@ def decide(revision, final, *, execution):
     else:
         try:
             result["candidate"] = revision.apply(revision.revision, items)
-        except ValueError as error:
+        except (ValueError, ArithmeticError) as error:
             result["errors"].append(str(error))
             return result
         material = any("replacement" in item or "calculation" in item for item in items)

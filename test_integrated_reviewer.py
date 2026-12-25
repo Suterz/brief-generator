@@ -89,12 +89,43 @@ class IntegratedTests(TestCase):
         v = revision(True)
         for bad in (action(), action(replacement=READING), action(replacement="Replace the wording."),
                     action(replacement=LOC), action(grounds=["s2"], replacement="Changed."),
-                    action(add_evidence=[{"source": "s2", "quote": "missing"}]), {}, None):
+                    action(add_evidence=[{"source": "s2", "quote": "missing"}]),
+                    action(replacement="A" * 3001), {}, None):
             r = review(v, attach("facts/f2"), bad)
             self.assertEqual(r["decision"], "incomplete")
             self.assertEqual([row["valid"] for row in r["items"]], [True, False])
             self.assertNotIn("candidate", r)
         self.assertTrue(all(not i["valid"] for i in review(v, attach(LOC), attach(LOC))["items"]))
+
+    def test_readable_actions_survive_an_invalid_envelope(self):
+        v = revision(True)
+        items = [attach(LOC), action("facts/f2")]
+        valid = {"basis": "A source is missing.", "findings": items, "unresolved": []}
+        for metadata in ({"basis": None}, {"basis": ""}, {"unresolved": None}, {"extra": 0}):
+            r = decide(v, json.dumps({**valid, **metadata}), execution=True)
+            self.assertEqual(r["decision"], "incomplete")
+            self.assertEqual([item["submitted"] for item in r["items"]], items)
+            self.assertEqual([item["valid"] for item in r["items"]], [True, False])
+            self.assertNotIn("candidate", r)
+
+    def test_undefined_arithmetic_fails_only_the_item_and_blocks_the_copy(self):
+        p = revision(True).packet
+        p["complete_brief"]["derivations"] = [{"id": "c", "expression": "7*6", "result": "42", "operands": ["s1"]}]
+        v = rebuild(p)
+        for expression, value in (("1/0", "50"), ("0^-1", "50"), ("25*2", "1/0")):
+            edit = action("derivations/c", calculation={"expression": expression, "result": value, "operands": ["s1"]})
+            r = review(v, attach("facts/f2"), edit, attach(LOC))
+            self.assertEqual(r["decision"], "incomplete")
+            self.assertEqual([row["valid"] for row in r["items"]], [True, False, True])
+            self.assertEqual(r["items"][1]["submitted"], edit)
+            self.assertNotIn("candidate", r)
+
+    def test_local_citation_cannot_be_copied_to_two_assertions(self):
+        v = revision(True)
+        r = review(v, {**attach(LOC), "replacement": "The reading was 50. The scale was calibrated."})
+        self.assertEqual(r["decision"], "incomplete")
+        self.assertIn("ambiguous local citation", r["errors"][0])
+        self.assertNotIn("candidate", r)
 
     def test_incomplete_execution_and_withholding(self):
         v = revision()
