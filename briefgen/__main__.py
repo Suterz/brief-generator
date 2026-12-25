@@ -1,11 +1,13 @@
 """Public brief preparation CLI."""
 import argparse
 import fcntl
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 from .contracts import digest, read, request_input, save
+from .repair_budget import bind_budget, repair_settings, ticket_history, verify_budget
 from .workflow import Stop, confirm_live, prepare, repair_prose
 
 
@@ -52,7 +54,7 @@ def main():
         terminal = args.out / "terminal.json"
         request_sha = digest(request_input(args.input, args.text))
         handoff = read(args.repair_handoff) if args.repair_handoff else None
-        from .semantic import saved_draft, saved_research
+        from .semantic import require_legacy_bundle, saved_draft, saved_research
 
         if args.draft_from:
             try:
@@ -70,15 +72,18 @@ def main():
             if (saved["request_sha256"] != request_sha or saved.get("feedback_sha256") != feedback_sha
                     or saved.get("web", False) != args.web):
                 parser.error("request changed; use a new run directory")
-            if saved["status"] == "accepted" and args.web:
-                from .semantic import require_legacy_bundle
-
-                bundle = read(args.out / "bundle.json")
-                if saved["bundle_sha256"] != digest(bundle):
-                    parser.error("saved approval no longer matches the brief")
+            if args.web:
                 try:
-                    require_legacy_bundle(bundle)
-                except ValueError as error:
+                    if saved["status"] == "accepted":
+                        bundle = read(args.out / "bundle.json")
+                        if saved["bundle_sha256"] != digest(bundle):
+                            parser.error("saved approval no longer matches the brief")
+                        require_legacy_bundle(bundle)
+                    if saved["status"] == "accepted" or "repair_budget" in saved:
+                        verify_budget(repair_settings(args.out), saved)
+                        if saved.get("review_profile") != (os.getenv("BRIEFGEN_REVIEW_PROFILE") or None):
+                            parser.error("reviewer changed; use a new run directory")
+                except (ValueError, OSError, KeyError) as error:
                     parser.error(str(error))
             if saved["status"] == "accepted" and not args.web:
                 try:
@@ -90,8 +95,17 @@ def main():
                     return
             print(terminal.read_text(), end="")
             return
+        web_config = {}
         try:
+            if args.web:
+                if args.prior_run:
+                    require_legacy_bundle(read(args.prior_run / "bundle.json"))
+                budget = bind_budget(args.out, source=args.prior_run or args.research_from or args.draft_from,
+                                     returning=bool(args.prior_run))
+                web_config = {"repair_budget": budget, "review_profile": os.getenv("BRIEFGEN_REVIEW_PROFILE") or None}
             bundle = repair_prose(args, handoff, request_sha) if handoff else prepare(args)
+            if args.web:
+                require_legacy_bundle(bundle)
             save(args.out / "bundle.json", bundle)
             result = {"status": "accepted", "bundle_sha256": digest(bundle)}
         except Stop as error:
@@ -102,7 +116,9 @@ def main():
                 status = "resource_limit_reached" if "exhausted its token budget" in str(error) or (
                     "exceeds the available context" in str(error)) else "infrastructure_error"
             result = {"status": status, "reason": str(error)}
-        save(terminal, {**result, "request_sha256": request_sha, "feedback_sha256": feedback_sha,
+        if web_config:
+            web_config["repair_history"] = ticket_history(budget)
+        save(terminal, {**result, **web_config, "request_sha256": request_sha, "feedback_sha256": feedback_sha,
                         **({"web": True} if args.web else {})})
         print(terminal.read_text(), end="")
 

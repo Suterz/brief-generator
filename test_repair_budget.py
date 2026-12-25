@@ -1,14 +1,24 @@
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from briefgen.repair_budget import claim
+from briefgen import __main__ as cli
+from briefgen.contracts import digest, read, save
+from briefgen.repair_budget import (
+    ENVIRONMENT_KEY, bind_budget, claim, repair_settings, ticket_history, verify_budget,
+)
 from briefgen.semantic import run
 from briefgen.workflow import prepare
+from scripts import staged_web_job
+from scripts.evaluate_brief_workflow import evaluation_limit
+from scripts.research_benchmark import make_bundle
 
 
 class RepairBudgetTests(unittest.TestCase):
@@ -50,3 +60,104 @@ class RepairBudgetTests(unittest.TestCase):
             tickets = workers.map(lambda n: claim(ledger, "first", f"operation-{n // 2}", 2), range(12))
             seen = list(tickets)
             self.assertEqual(sorted(n for n in seen if n is not None), [1, 1, 2, 2, 3, 3])
+
+    def test_a_spent_ceiling_cannot_be_raised_in_a_later_process(self):
+        with TemporaryDirectory() as root, patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "1"}):
+            os.environ.pop(ENVIRONMENT_KEY, None)
+            out = Path(root)
+            budget = bind_budget(out)
+            ledger = Path(budget["ledger"])
+            self.assertEqual(evaluation_limit(), 1)
+            self.assertEqual(claim(ledger, "brief", "revise", 2), 1)
+            with patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "3"}):
+                self.assertIsNone(claim(ledger, "story", "rewrite", 2))
+                self.assertEqual(claim(ledger, "brief", "revise", 2), 1)
+                with self.assertRaisesRegex(ValueError, "budget changed"):
+                    bind_budget(out)
+            with patch.dict(os.environ, {ENVIRONMENT_KEY: str(out / "another.sqlite3")}):
+                with self.assertRaisesRegex(ValueError, "budget changed"):
+                    repair_settings(out)
+                with self.assertRaisesRegex(ValueError, "per-case"):
+                    evaluation_limit()
+
+    def test_handoff_carries_the_original_ledger_and_checks_its_prefix(self):
+        with TemporaryDirectory() as root, patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "3"}):
+            os.environ.pop(ENVIRONMENT_KEY, None)
+            out = Path(root)
+            settings = bind_budget(out)
+            ledger = Path(settings["ledger"])
+            self.assertEqual(claim(ledger, "brief", "revise", 2), 1)
+            receipt = {"repair_budget": settings, "repair_history": ticket_history(settings)}
+            save(out / "terminal.json", receipt)
+            after = out / "handoff"
+            after.mkdir()
+            self.assertEqual(bind_budget(after, source=out, returning=True), settings)
+            self.assertEqual(repair_settings(after), settings)
+            self.assertEqual(claim(ledger, "next", "revise", 3), 2)
+            verify_budget(settings, receipt)
+            ledger.unlink()
+            with self.assertRaisesRegex(ValueError, "prior tickets"):
+                verify_budget(settings, receipt)
+            self.assertFalse(ledger.exists())
+            self.assertEqual(claim(ledger, "other", "revise", 2), 1)
+            with self.assertRaisesRegex(ValueError, "prior tickets"):
+                bind_budget(after, source=out, returning=True)
+
+    def test_public_web_receipt_survives_return_without_resetting_the_ledger(self):
+        with TemporaryDirectory() as root, patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "1"}):
+            os.environ.pop(ENVIRONMENT_KEY, None)
+            os.environ.pop("BRIEFGEN_REVIEW_PROFILE", None)
+            out = Path(root) / "brief"
+            original = make_bundle(out, ("display", "fact", "What does it say?",
+                                   "It reads 7.", "It reads 7.", "It reads 8.", "Record."), True)
+            request = Path(root) / "request.json"
+            save(request, original["request"])
+            ledger = out / "repair-ledger.sqlite3"
+            first = ["briefgen", "prepare", str(request), "--web", "--out", str(out)]
+            with patch.object(sys, "argv", first), patch.object(cli, "prepare", return_value=original) as prepare_job, \
+                    redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(claim(ledger, "brief", "revise", 2), 1)
+                cli.main()
+                receipt = read(out / "terminal.json")
+                verify_budget(repair_settings(out), receipt)
+                self.assertEqual(len(receipt["repair_history"]), 1)
+                cli.main()
+                prepare_job.assert_called_once()
+                for change in ({"BRIEFGEN_REPAIR_LIMIT": "3"}, {ENVIRONMENT_KEY: str(out / "other.sqlite")},
+                               {"BRIEFGEN_REVIEW_PROFILE": "integrated"}):
+                    with patch.dict(os.environ, change), self.assertRaises(SystemExit):
+                        cli.main()
+                self.assertEqual(receipt, read(out / "terminal.json"))
+            rejection = out / "return.json"
+            save(rejection, {"status": "brief_repair_required", "bundle_sha256": digest(original),
+                             "findings": [{"kind": "test"}]})
+            other = out / "next"
+
+            def return_to_brief(args):
+                self.assertEqual(repair_settings(args.out), receipt["repair_budget"])
+                self.assertIsNone(claim(Path(repair_settings(args.out)["ledger"]), "second", "revise", 3))
+                raise cli.Stop("resource_limit_reached", "shared content repair limit")
+
+            args = [*first[:-1], str(other), "--prior-run", str(out), "--rejection", str(rejection)]
+            with patch.object(sys, "argv", args), patch.object(cli, "prepare", side_effect=return_to_brief), \
+                    redirect_stdout(io.StringIO()):
+                cli.main()
+            self.assertEqual(read(other / "terminal.json")["status"], "resource_limit_reached")
+            self.assertFalse((other / "repair-ledger.sqlite3").exists())
+
+    def test_staged_wrapper_keeps_the_supplied_ledger(self):
+        with TemporaryDirectory() as root:
+            out = Path(root)
+            ledger = out / "caller.sqlite3"
+            args = SimpleNamespace(input=out / "input.json", out=out, text=False, lab=out)
+            save(args.input, {"question": "Which reading?"})
+            with patch.dict(os.environ, {ENVIRONMENT_KEY: str(ledger), "BRIEFGEN_REPAIR_LIMIT": "1"}), \
+                    patch.object(staged_web_job, "candidate_configuration", return_value={"repair_limit": 1}), \
+                    patch.object(staged_web_job, "process", return_value={"status": "interrupted"}) as launch, \
+                    redirect_stdout(io.StringIO()):
+                self.assertEqual(claim(ledger, "prior", "revise", 2), 1)
+                staged_web_job.run(args)
+                path = Path(launch.call_args.args[-1][ENVIRONMENT_KEY])
+                self.assertEqual(path, ledger)
+                self.assertIsNone(claim(path, "another", "revise", 2))
+                self.assertEqual(read(out / "job-configuration.json")["repair_budget"], repair_settings(out))

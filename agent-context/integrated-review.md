@@ -1,5 +1,31 @@
 # Integrated reviewer research
 
+## 25 December · carry one budget across public web stages
+
+At 22:54 UTC, the staged wrapper supplied its own ledger even with a
+caller-specified one. After a brief had spent the only ticket, this gave
+the next stage another ticket. At 22:55 a second experiment raised the
+limit on the same ledger and got ticket two. A public approval lacked
+the budget expected by Story Generator `ebfda34`, and a CLI resume with
+a different path and limit printed the previous acceptance.
+
+Preserve the ledger and ceiling with the job, keep the smallest ceiling
+seen inside the transaction, and bind the ordered tickets in the terminal
+receipt. Later tickets may extend that history. Replacing or removing a
+spent ledger blocks handoff. An intake return requires a recorded budget.
+The historical evaluation scripts keep separate ledgers per case and
+refuse a single external job ledger. They keep a smaller configured
+limit and require the same setting for validation.
+
+With a scripted review call, `briefgen prepare --web --draft-from`
+and resume preserved the exact bundles for 08, 12 and 18. The inputs
+were temporary draft directories reconstructed from the verified
+bundles. The story stage received ticket one on 08 and no ticket on
+12 or 18 after an upstream spend. Test digest `1122b68a…3ab56576`.
+Changing the supplied ledger or increasing the limit blocked resume.
+Limits −1 and 4 stopped before model selection. Tests: 386 brief and
+122 story. The three frozen request lists still match. No inference.
+
 ## 25 December · legacy web intake and returned briefs
 
 Prediction: an old consumer that extracts the content alone can lose a

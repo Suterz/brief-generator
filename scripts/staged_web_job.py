@@ -10,7 +10,7 @@ import sys
 import time
 
 from briefgen.contracts import digest, read, request_input, save
-from briefgen.repair_budget import repair_limit
+from briefgen.repair_budget import ENVIRONMENT_KEY, bind_budget, repair_limit, verify_budget
 from briefgen.runtime import sha, tandem_context
 from briefgen.semantic import saved_research
 
@@ -79,6 +79,7 @@ def candidate_configuration(lab):
     if subprocess.check_output(["git", "-C", repo, "status", "--porcelain"], text=True).strip():
         raise SystemExit(f"staging requires a clean checkout: {repo}")
     config = {"repair_limit": repair_limit(),
+              "review_profile": os.getenv("BRIEFGEN_REVIEW_PROFILE") or None,
               "context_tokens": tandem_context(),
               "brief_model_manifest_sha256": sha(lab / "models/deepseek/pinned-files.json"),
               "brief_runtime_sha256": sha(lab / "runtime/tandem/bin/llama-server"),
@@ -114,7 +115,9 @@ def run(args):
             research_source = prior
             config["research_source"] = str(prior)
             config["research_checkpoint_sha256"] = digest(saved_research(prior, request_hash))
-    budget = candidate["repair_limit"]
+    settings = bind_budget(out, source=draft_source or research_source)
+    config["repair_budget"] = settings
+    budget = settings["limit"]
     pin = out / "job-configuration.json"
     if pin.exists() and read(pin) != config:
         raise SystemExit("staged job configuration changed; use a new run directory")
@@ -122,7 +125,7 @@ def run(args):
     elapsed = out / "elapsed.json"
     initial = read(elapsed)["seconds"] if elapsed.exists() else 0
     started = time.monotonic()
-    env = {**os.environ, "BRIEFGEN_REPAIR_LEDGER": str(out / "repair-ledger.sqlite3")}
+    env = {**os.environ, ENVIRONMENT_KEY: settings["ledger"]}
     base = ["-m", "briefgen", "prepare", args.input, "--web", "--tandem-root", args.lab]
     if args.text:
         base += ["--text"]
@@ -145,6 +148,7 @@ def run(args):
         if terminal["status"] != "accepted":
             result = terminal
             break
+        verify_budget(settings, terminal)
         bundle = stage / "bundle.json"
         if (not bundle.is_file() or digest(read(bundle)) != terminal["bundle_sha256"]
                 or terminal["request_sha256"] != request_hash):

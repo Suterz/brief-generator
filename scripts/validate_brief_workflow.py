@@ -1,13 +1,11 @@
 """Evaluate the sealed claim controls through the qualified brief repair workflow."""
 import argparse
 from hashlib import sha256
-import os
 from pathlib import Path
 
 from briefgen import semantic
 from briefgen.contracts import check_brief, digest, read, save, verify_snapshots
 from briefgen.educational_quality import evaluation_policy
-from briefgen.repair_budget import ENVIRONMENT_KEY, LIMIT
 from briefgen.reviewer_v8 import reviewer_fingerprint
 from briefgen.runtime import Calls, sha
 from scripts import evaluate_brief_workflow as workflow
@@ -25,7 +23,7 @@ def verify_full_run(directory, cases, policy):
             or config.get("workflow_sha256") != sha(Path(workflow.__file__))
             or config.get("audit_skill_sha256") != sha(workflow.AUDIT_SKILL)
             or config.get("repair_sha256") != workflow.repair_fingerprint()
-            or config.get("repair_limit") != LIMIT
+            or config.get("repair_limit") != workflow.evaluation_limit()
             or report.get("config_sha256") != digest(config) or set(config["cases"]) != labels
             or not report["passed"] or not report["complete"] or set(report["cases"]) != labels
             or not all(workflow.clear_correct_release(row) for row in report["cases"].values())
@@ -108,8 +106,6 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     (out / "fixtures").mkdir()
-    os.environ.pop(ENVIRONMENT_KEY, None)
-    os.environ["BRIEFGEN_REPAIR_LIMIT"] = str(LIMIT)
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     outcomes = {}
     with Calls.for_tandem(out, args.tandem_root, lease).tandem(args.tandem_root) as call:

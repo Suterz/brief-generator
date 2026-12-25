@@ -45,6 +45,14 @@ On the staging workstation `bash scripts/staged-web-brief.sh request.json
 for informal caller notes. `terminal.json` is brief generation;
 `intake/intake-outcome.json` is the storyteller's decision.
 
+Web jobs allow at most three content repairs across the brief and story.
+Set `BRIEFGEN_REPAIR_LIMIT` to 0–3 to lower the allowance and
+`BRIEFGEN_REPAIR_LEDGER` to share an existing job ledger. Otherwise the
+job uses `repair-ledger.sqlite3` under its output directory. Keep the job
+directory, ledger, reviewer and settings intact through handoff or resume.
+An intake return needs the prior stage's recorded budget. Importing a
+legacy draft for a new review does not transfer an old approval.
+
 For informal caller notes use `prepare notes.txt --text`. The public
 storyteller command accepts the same notes with `run notes.txt --topic-request`.
 The original notes and the normalized assignment are both retained.

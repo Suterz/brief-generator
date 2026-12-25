@@ -8,7 +8,7 @@ import shutil
 from .browser import passage_preview, research
 from .contracts import ID, WEB_BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
 from .educational_quality import check_bundle
-from .repair_budget import claim, repair_limit
+from .repair_budget import claim, repair_settings
 from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
 
 SYNTH = SKILLS / "synthesize"
@@ -189,7 +189,8 @@ def require_legacy_bundle(bundle):
 def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None,
         source_checkpoint=None, partial_evidence=None, completed_evidence=None,
         candidate_reviewer=None, frozen_research=False):
-    limit = repair_limit()
+    budget = repair_settings(out)
+    limit = budget["limit"]
     if previous is not None:
         require_legacy_bundle(previous)
     if frozen_research and (previous is None or source_checkpoint is not None):
@@ -209,7 +210,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
                 if result["decision"] not in {"accept", "reject", "repair"}:
                     raise Stop(result["decision"], "The brief review could not establish a content verdict.")
                 return result["findings"]
-    ledger = Path(os.environ.get("BRIEFGEN_REPAIR_LEDGER", str(out / "repair-ledger.sqlite3")))
+    ledger = Path(budget["ledger"])
     inspection = {"independent_inspection": feedback} if previous and not rejection and feedback else {}
     if previous:
         pack, brief = previous["evidence"], previous["brief"]

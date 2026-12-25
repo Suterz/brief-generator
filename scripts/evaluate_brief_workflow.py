@@ -6,10 +6,10 @@ from pathlib import Path
 import re
 import sqlite3
 
-from briefgen import semantic
+from briefgen import repair_budget, semantic
 from briefgen.contracts import TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
 from briefgen.educational_quality import check_bundle, evaluation_policy, expected_decision
-from briefgen.repair_budget import ENVIRONMENT_KEY, LIMIT
+from briefgen.repair_budget import ENVIRONMENT_KEY, repair_limit
 from briefgen.reviewer_dual import claim_groups, claim_packet, claim_rows
 from briefgen.reviewer_v8 import _synth, review_bundle, reviewer_fingerprint
 from briefgen.runtime import Calls, sha
@@ -22,7 +22,8 @@ COVERAGE = obj(status=choices("clear", "materially_unclear", "uncertain"), reaso
 
 
 def repair_fingerprint():
-    files = (Path(semantic.__file__), _synth() / "semantic-repair.md", _synth() / "semantic-patch.md")
+    files = (Path(semantic.__file__), Path(repair_budget.__file__),
+             _synth() / "semantic-repair.md", _synth() / "semantic-patch.md")
     return digest({path.name: sha(path) for path in files})
 
 
@@ -257,6 +258,12 @@ def pending_cases(previous, candidates, benchmark_hash, policy_hash):
     return unresolved, digest(summary)
 
 
+def evaluation_limit():
+    if ENVIRONMENT_KEY in os.environ:
+        raise ValueError("workflow evaluation requires independent per-case ledgers")
+    return repair_limit()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("cases", "root", "tandem-root", "out"):
@@ -289,10 +296,9 @@ def main():
             parser.error("no unresolved cases in the previous run; a fresh full run uses no selection flag")
     if not selected or only - {topic for cohort in cases.values() for topic in cohort}:
         parser.error("selection contains no cases or unknown cases")
+    limit = evaluation_limit()
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    os.environ.pop(ENVIRONMENT_KEY, None)
-    os.environ["BRIEFGEN_REPAIR_LIMIT"] = str(LIMIT)
     lease = Path.home() / "ai/storyboard-build/v2/gpu.lock"
     with Calls.for_tandem(out, args.tandem_root, lease).tandem(args.tandem_root) as call:
         config = {"schema_version": "AutonomousBriefEvaluation/1", "model": call.identity,
@@ -300,7 +306,7 @@ def main():
                   "evaluation_policy_sha256": digest(policy),
                   "benchmarks_sha256": digest(cases), "workflow_sha256": sha(Path(__file__)),
                   "audit_skill_sha256": sha(AUDIT_SKILL), "repair_sha256": repair_fingerprint(),
-                  "repair_limit": LIMIT,
+                  "repair_limit": limit,
                   "root": str(args.root.resolve()), "cases": [label for label, _, _ in selected]}
         if previous_hash:
             config["retry_from_summary_sha256"] = previous_hash

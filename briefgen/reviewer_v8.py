@@ -45,7 +45,7 @@ def reviewer_fingerprint(profile):
         raise ValueError(f"unknown reviewer profile: {profile}")
     files = [f"briefgen/{name}.py" for name in names] + skills
     if profile == "educational":
-        files.extend(("briefgen/educational_quality.py", "briefgen/semantic.py",
+        files.extend(("briefgen/educational_quality.py", "briefgen/semantic.py", "briefgen/repair_budget.py",
                       "benchmarks/educational-quality-v1.json", "skills/synthesize/semantic-repair.md",
                       "skills/synthesize/semantic-patch.md"))
     return digest({"profile": profile, "files": {name: _skill_sha(name) for name in files}})
