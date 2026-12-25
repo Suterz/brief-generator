@@ -1,5 +1,24 @@
 # Integrated reviewer research
 
+## 25 December · legacy web intake and returned briefs
+
+Prediction: an old consumer that extracts the content alone can lose a
+statement citation even after the story qualification reader has been
+fixed. At 22:54 UTC the rain-gauge `BriefBundle/2` reached model selection
+in `briefgen.story_intake` and the legacy repair planner via a simulated
+intake return. Neither path supplied the additional citation. A public
+resume also trusted the old approval without checking the delivered file.
+
+Withhold incompatible versions before model selection. The two CLIs
+withheld both the actual v2 copy and the same copy labeled v1. A plain
+v1 reached the deliberately unavailable model. The draft import refused
+the v2 input and a changed delivery blocked resume. All 33 active originals
+and four v1 adjusted controls remained compatible. All five local-evidence
+copies require the statement-aware reader. `integrated` remains unavailable
+as a public profile. Tests: 382 passed. Ordered requests for `science`,
+`science-relations` and `authoring` remained identical to their freezes.
+Story Generator `ebfda34` separately passed 122 tests on both hosts.
+
 ## 25 December · separate first-draft readings from the intervention
 
 Prediction: for a fixed submitted answer, removing summaries or moving

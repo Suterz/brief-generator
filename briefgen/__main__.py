@@ -54,7 +54,12 @@ def main():
         handoff = read(args.repair_handoff) if args.repair_handoff else None
         from .semantic import saved_draft, saved_research
 
-        feedback_sha = (digest({"draft": saved_draft(args.draft_from, request_sha),
+        if args.draft_from:
+            try:
+                draft = saved_draft(args.draft_from, request_sha)
+            except (ValueError, OSError, KeyError) as error:
+                parser.error(f"cannot import the supplied web draft: {error}")
+        feedback_sha = (digest({"draft": draft,
                                  "inspection": read(args.feedback) if args.feedback else None}) if args.draft_from else
                         digest(saved_research(args.research_from, request_sha)) if args.research_from else
                         digest({"rejection": read(args.rejection), "prior": read(args.prior_run / "bundle.json")})
@@ -65,6 +70,16 @@ def main():
             if (saved["request_sha256"] != request_sha or saved.get("feedback_sha256") != feedback_sha
                     or saved.get("web", False) != args.web):
                 parser.error("request changed; use a new run directory")
+            if saved["status"] == "accepted" and args.web:
+                from .semantic import require_legacy_bundle
+
+                bundle = read(args.out / "bundle.json")
+                if saved["bundle_sha256"] != digest(bundle):
+                    parser.error("saved approval no longer matches the brief")
+                try:
+                    require_legacy_bundle(bundle)
+                except ValueError as error:
+                    parser.error(str(error))
             if saved["status"] == "accepted" and not args.web:
                 try:
                     confirm_live(Path(handoff["research_directory"]) if handoff else args.out)

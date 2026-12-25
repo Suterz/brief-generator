@@ -2,14 +2,18 @@ from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
+from briefgen import semantic, story_intake
 from briefgen.contracts import digest, read, save
 from briefgen.repair_budget import claim
 from briefgen.review_bundle import bind, evaluate
 from briefgen.reviewer_integrated import messages
+from briefgen.workflow import prepare, Stop
 from scripts.research_benchmark import make_bundle
 from scripts.research_integrated_workflow import trial
 from test_integrated_reviewer import action, attach
@@ -149,6 +153,33 @@ class WorkflowTests(TestCase):
         next(self.store.glob("*.raw")).write_bytes(b"tampered")
         with self.assertRaisesRegex(ValueError, "snapshot"):
             evaluate(self.bundle, self.store, self.hash, final(), execution=True)
+
+    def test_legacy_web_stages_withhold_before_losing_a_statement_citation(self):
+        source = self.store.parent
+        _, copy = evaluate(self.bundle, self.store, self.hash, final(attach(LOC)), execution=True)
+        args = SimpleNamespace(web=True, prior_run=source)
+        for damaged in (copy, {**copy, "schema_version": "BriefBundle/1"},
+                        {**self.bundle, "schema_version": "BriefBundle/2"}):
+            save(source / "bundle.json", damaged)
+            for action in (lambda: prepare(args),
+                           lambda: semantic.respond_to_intake(args, self.fail, damaged["request"]),
+                           lambda: semantic.saved_draft(source, digest(damaged["request"])),
+                           lambda: semantic.run(self.out, self.fail, {}, {}, [], previous=damaged)):
+                with self.assertRaises(Stop) as stopped:
+                    action()
+                self.assertEqual(stopped.exception.status, "unsupported_brief_version")
+            with patch.object(sys, "argv", ["story_intake", str(source / "bundle.json"), "--out", str(self.out),
+                                           "--tandem-root", str(self.root)]), \
+                    patch.object(story_intake.Calls, "for_tandem") as model:
+                story_intake.main()
+                model.assert_not_called()
+            status = read(self.out / "intake-outcome.json")
+            self.assertEqual(status["bundle_sha256"], digest(damaged))
+            self.assertEqual(status["status"], "unsupported_brief_version")
+        semantic.require_legacy_bundle(self.bundle)
+        with patch.dict(os.environ, {"BRIEFGEN_REVIEW_PROFILE": "integrated"}):
+            with self.assertRaisesRegex(ValueError, "unknown reviewer profile"):
+                prepare(SimpleNamespace(web=True))
 
     def test_bundle_key_order_cannot_change_a_prompt(self):
         other = deepcopy(self.bundle)

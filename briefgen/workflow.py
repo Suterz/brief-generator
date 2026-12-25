@@ -752,6 +752,14 @@ def remove_invented_exclusions(request, assignment):
 def prepare(args):
     if getattr(args, "web", False):
         repair_limit()
+        from .reviewer_v8 import REVIEW_PROFILES
+        from .semantic import require_legacy_bundle
+
+        profile = os.getenv("BRIEFGEN_REVIEW_PROFILE")
+        if profile and profile not in REVIEW_PROFILES:
+            raise ValueError(f"unknown reviewer profile: {profile}")
+        if getattr(args, "prior_run", None):
+            require_legacy_bundle(read(args.prior_run / "bundle.json"))
         root = args.tandem_root.resolve()
         call = Calls.for_tandem(args.out, root, args.lease)
         with call.tandem(root):

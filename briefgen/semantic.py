@@ -7,6 +7,7 @@ import shutil
 
 from .browser import passage_preview, research
 from .contracts import ID, WEB_BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
+from .educational_quality import check_bundle
 from .repair_budget import claim, repair_limit
 from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
 
@@ -178,10 +179,19 @@ def bundle_for(request, assignment, pack, brief):
             "assignment": assignment, "evidence": pack, "brief": brief}
 
 
+def require_legacy_bundle(bundle):
+    """The v1 planner and intake both project away any statement-level citations."""
+    check_bundle(bundle)
+    if bundle.get("schema_version", "BriefBundle/1") != "BriefBundle/1" or "claim_citations" in bundle:
+        raise Stop("unsupported_brief_version", "This web workflow cannot preserve statement citations.")
+
+
 def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None,
         source_checkpoint=None, partial_evidence=None, completed_evidence=None,
         candidate_reviewer=None, frozen_research=False):
     limit = repair_limit()
+    if previous is not None:
+        require_legacy_bundle(previous)
     if frozen_research and (previous is None or source_checkpoint is not None):
         raise ValueError("frozen repair requires an existing bundle and no research checkpoint")
     if candidate_reviewer is None:
@@ -340,6 +350,8 @@ def field_text(content, path):
 
 
 def saved_draft(source, request_hash):
+    if (source / "bundle.json").is_file():
+        require_legacy_bundle(read(source / "bundle.json"))
     draft = read(max(source.glob("content-brief-*.json")))
     if draft["request_sha256"] != request_hash:
         raise ValueError("saved draft does not bind to the original request")
@@ -455,6 +467,7 @@ def resume_draft(args, call, request):
 
 def respond_to_intake(args, call, incoming):
     previous = read(args.prior_run / "bundle.json")
+    require_legacy_bundle(previous)
     terminal = read(args.prior_run / "terminal.json")
     rejection = read(args.rejection)
     binding = digest(previous)

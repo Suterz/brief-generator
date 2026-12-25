@@ -4,7 +4,8 @@ from pathlib import Path
 
 from .contracts import CONCISE_CRITIQUE, check_brief, digest, obj, read, save, verify_snapshots
 from .runtime import Calls
-from .semantic import SYNTH, prompt_passage
+from .semantic import SYNTH, prompt_passage, require_legacy_bundle
+from .workflow import Stop
 
 
 def main():
@@ -15,9 +16,10 @@ def main():
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     bundle = read(args.bundle)
-    request, brief, evidence = (bundle[key] for key in ("request", "brief", "evidence"))
     result = {"bundle_sha256": digest(bundle)}
     try:
+        require_legacy_bundle(bundle)
+        request, brief, evidence = (bundle[key] for key in ("request", "brief", "evidence"))
         verify_snapshots(evidence, args.bundle.parent / "retrieval")
         check_brief(request, evidence, brief, mechanical_only=True)
         if digest(bundle["assignment"]) != evidence["assignment_sha256"]:
@@ -36,6 +38,8 @@ def main():
                           obj(**CONCISE_CRITIQUE["properties"]), 1000)
             result.update(intake, model=call.identity)
         result["status"] = "brief_repair_required" if result["findings"] else "accepted"
+    except Stop as error:
+        result.update(status=error.status, reason=str(error))
     except (OSError, ValueError, KeyError, RuntimeError) as error:
         result.update(status="infrastructure_error", reason=str(error))
     save(args.out / "intake-outcome.json", result)
