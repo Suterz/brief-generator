@@ -1,5 +1,42 @@
 # Integrated reviewer research
 
+## 25 December · memory during the earlier cancellations
+
+Test two explanations: a surge in committed allocations, or reclaim of
+anonymous pages while the file cache grows. `analysis.integrated_memory`
+authenticated the nine v3 sessions and aligned 36,891 process samples and
+23,395 safety samples with the archived host statistics. In the two
+ten-minute intervals containing the first process swap reading above
+256 MiB, the system counters changed as follows (KiB):
+
+| UTC crossing | Hours since first host sample | Committed | Resident anonymous | File cache | Available |
+|---|---:|---:|---:|---:|---:|
+| 05:51:37 | 7.803 | +552 | −609,940 | +561,808 | +608,496 |
+| 13:02:48 | 6.847 | +212 | −569,192 | +523,128 | +559,236 |
+
+Both intervals have background reclaim, no direct scans and a close
+exchange between resident anonymous pages and cache. The measurements
+favor reclaim. Host counters cannot identify the owner of the cached
+pages, the trigger, or short-lived allocations inside each interval.
+The two events span the loader and system library update. All nine
+inference library sets matched. All six pairs of identical diagnostic
+requests at seed 437 span that update, so their divergent answers cannot
+isolate its effect. Record the complete library sets in future comparisons.
+
+Maximum process swap in the first four hours was 148,024 KiB in the
+post-load samples, 166,004 KiB including the independent startup monitor.
+Keep the 18-call/four-hour checkpoints and all stop thresholds. Future
+samples separate mapped and anonymous memory, committed process data,
+page scans, reclaim and refaults. No workstation settings changed.
+Tested the collector against real `/proc`, a synthetic process exit and
+separate startup and steady-state peaks; 360 tests passed. The untouched
+first experiment uses the earlier sampling code.
+
+Reproduce with `python3 -B -m analysis.integrated_memory --archive
+<receipts> --out <receipts>/reports-1214/integrated-memory-v1/replay.json`.
+The neighboring `system.json` includes the original `sadf` command. Report
+digest `e87bcc3ab65bcb06c8d6bc4e5481a684d7f5382b895b3851c51a29daa47b0ee4`.
+
 ## 25 December · prospective historical adjudication
 
 Prediction: at least one defect in the new definitions would be invisible

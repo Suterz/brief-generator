@@ -90,38 +90,48 @@ def frozen_cases(root, manifest, topics):
     return packets, key
 
 
+def memory_snapshot(runtime_pid=None, proc=Path("/proc")):
+    """Separate private allocations, mapped files and kernel reclaim in the existing sample."""
+    values = {}
+    for source, fields in (
+        ("meminfo", {"MemTotal", "MemAvailable", "MemFree", "SwapTotal", "SwapFree", "SwapCached",
+                     "Cached", "AnonPages", "Active(anon)", "Inactive(anon)", "Active(file)", "Inactive(file)"}),
+        ("vmstat", {"pswpin", "pswpout", "pgmajfault", "pgscan_kswapd", "pgscan_direct",
+                    "pgsteal_anon", "pgsteal_file", "workingset_refault_anon", "workingset_refault_file"}),
+    ):
+        for line in (proc / source).read_text().splitlines():
+            name, value, *_ = line.split()
+            if name.rstrip(":") in fields:
+                values[name.rstrip(":")] = int(value)
+    if runtime_pid is not None:
+        process = proc / str(runtime_pid)
+        for name, fields in (
+            ("status", {"VmRSS", "VmHWM", "VmSwap", "RssAnon", "RssFile", "RssShmem", "VmData", "VmPin"}),
+            ("smaps_rollup", {"Pss", "Pss_Anon", "Pss_File", "Pss_Shmem", "SwapPss", "Private_Dirty"}),
+        ):
+            try:
+                lines = (process / name).read_text().splitlines()
+            except OSError:
+                continue
+            for line in lines:
+                field, separator, value = line.partition(":")
+                if separator and field in fields:
+                    values[field] = int(value.split()[0])
+        try:
+            stat = (process / "stat").read_text().rsplit(")", 1)[1].split()
+            values["process_major_faults"] = int(stat[9])
+        except OSError:
+            pass
+    return values
+
+
 @contextmanager
 def host_memory(out, runtime_pid=None):
     stopped = threading.Event()
     def record():
         with (out / "host-memory.jsonl").open("w") as stream:
             while not stopped.is_set():
-                values = {}
-                for line in Path("/proc/meminfo").read_text().splitlines():
-                    field, value = line.split(":", 1)
-                    if field in {"MemTotal", "MemAvailable", "SwapTotal", "SwapFree"}:
-                        values[field] = int(value.split()[0])
-                for line in Path("/proc/vmstat").read_text().splitlines():
-                    field, value = line.split()
-                    if field in {"pswpin", "pswpout", "pgmajfault"}:
-                        values[field] = int(value)
-                if runtime_pid is not None:
-                    process = Path(f"/proc/{runtime_pid}")
-                    for name, fields in (("status", {"VmRSS", "VmHWM", "VmSwap"}),
-                                         ("smaps_rollup", {"Pss"})):
-                        try:
-                            lines = (process / name).read_text().splitlines()
-                        except OSError:
-                            continue
-                        for line in lines:
-                            field, separator, value = line.partition(":")
-                            if separator and field in fields:
-                                values[field] = int(value.split()[0])
-                    try:
-                        stat = (process / "stat").read_text().rsplit(")", 1)[1].split()
-                        values["process_major_faults"] = int(stat[9])
-                    except OSError:
-                        pass
+                values = memory_snapshot(runtime_pid)
                 print(json.dumps({"epoch": time.time(), **values}), file=stream, flush=True)
                 stopped.wait(2)
     worker = threading.Thread(target=record)
