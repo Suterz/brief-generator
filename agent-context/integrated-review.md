@@ -1,5 +1,27 @@
 # Integrated reviewer research
 
+## 25 December · attachment order isolated
+
+With the 66 requests and grammars unchanged from `2752765`, serialize
+each test attachment as `quote, source`. All decoded replies are equal;
+11,894 have identical bytes. The 14 changed replies (seven per schema)
+now pass through EOS. Both schemas allow all 13 correction sets, including
+the two combined text-and-citation actions. The grouped form alone
+excludes all 2,187 unbound ground choices. It admits empty lists, so
+the reviewer could still omit a premise or choose an irrelevant one.
+The original schema supports the necessary actions in native order.
+Keep it for the frozen comparisons. Keep grouping in reserve for an
+observed problem with the choice of grounds.
+
+This candidate names the nested pair `claim.address` and `claim.grounds`
+so the address comes first. Across the 133 unsealed historical, matched,
+development, classroom and transfer inputs, its prompt cost rises from
+341,503 to 358,194 tokens (+28 to +682 per request), maximum 9,243.
+`integrated-grammar-v2` replayed 663,339 test tokens, digest
+`56319498…1eb3f4fd`. V1 is still replayable at `2752765`. Native CPU
+test time including setup 18.38 s, peak child RSS 317,048 KiB. Tests:
+397 passed. No changes to model sampling, scoring or the public profile.
+
 ## 25 December · native emission of authorized evidence
 
 Prediction: grouping the assertion address with the IDs permitted there

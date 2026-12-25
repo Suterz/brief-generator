@@ -51,6 +51,9 @@ def reply(items, grouped):
         row = deepcopy(item)
         loc, grounds, reason = (row.pop(k) for k in ("location", "grounds", "reason"))
         target = {"claim": {"address": loc, "grounds": grounds}} if grouped else {"grounds": grounds, "location": loc}
+        if "add_evidence" in row:
+            # The canonical request puts quote before source inside the nested object.
+            row["add_evidence"] = [dict(sorted(cite.items())) for cite in row["add_evidence"]]
         rows.append({**target, "reason": reason, **dict(sorted(row.items()))})
     result = {"basis": "Fixture.", "findings": rows, "unresolved": []}
     return "fixture</think>```json\n" + json.dumps(result, ensure_ascii=False, separators=(",", ":")) + "\n```"

@@ -39,3 +39,12 @@ class GrammarTests(TestCase):
         self.assertEqual(list(claim), ["address", "grounds"])
         self.assertEqual({**grouped, "location": claim["address"], "grounds": claim["grounds"]}, original)
         self.assertEqual(item, original)
+
+    def test_the_same_attachment_decodes_identically_in_native_member_order(self):
+        item = attach(LOC)
+        self.assertEqual(list(item["add_evidence"][0]), ["source", "quote"])
+        for grouped in (False, True):
+            sent = answer(item, grouped)["findings"][0]
+            self.assertEqual(list(sent["add_evidence"][0]), ["quote", "source"])
+            self.assertEqual(item["add_evidence"], sent["add_evidence"])
+        self.assertEqual(list(item["add_evidence"][0]), ["source", "quote"])
