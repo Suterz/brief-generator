@@ -1,4 +1,80 @@
-# B-direct/1 · authorized diagnostic · 24 December 2026
+# B-direct/1 · authorized diagnostic · 24–25 December 2026
+
+## 25 December · campaign complete, return to planning
+
+**B-direct/1 remains unqualified.** All five blocks finished in order
+under `220b44f` and `EducationalQuality/1`. Strict first results:
+13/18 matched, 38/40 development, 15/16 and 13/16 applications at
+437 and 1437, 18/33 historical. Keep the applications separate. The
+full banks gave 69/91 strict occurrences. Counting each doorway brief
+at its first appearance gives **68/89**: 45/57 labeled for acceptance,
+23/28 material and 0/4 citation. Both members passed in 23/32 pairs.
+On these 89 briefs, 71 dispositions matched, 87 met the teaching
+objective, 71 were grounded and 81 were recorded faithfully.
+
+* **Missed inferences.** At 05:33 UTC, the explanation answer accepted
+  keyblock-first printing without evidence of order. It also changed
+  two adequate sentences on the control. At 12:09 it defended the
+  folded-sheet stress comparison by fixing distance from the neutral
+  axis while the material moved. The supported control passed. None of
+  the three missed sentences reached a writer. The other 28 required
+  material locations all received usable edits. The seal study passed
+  all three corrections, preserving one animal and 444/495 trials.
+* **Citations.** All eight required attachments on four distinct briefs
+  passed binding validation. Seven text answers proposed ten changes
+  with unbound sources. Combining the roles lost every attachment.
+  The repeat lost both doorway attachments again. The causal effect of
+  the competing instructions remains untested. Separately, six warranted
+  local additions across three historical positives could not produce
+  isolated copies because the facts already cited those records.
+* **Conditions and repairs.** All 16 missing inputs were detected,
+  including eight implicit omissions. Fifteen repairs were sufficient.
+  One sole edit confused tank contents with capacity. Both seeds
+  unnecessarily rewrote the valid three-liter conditional. Lighting,
+  downloads and travel each showed a sufficient condition treated as
+  necessary. All 27 writers produced sufficient edits, including the
+  stenotype correction from frequency to possibility. Every writer
+  already had at least one sound draft.
+* **Historical labels.** Independent checks of 835 locations and 21
+  calculations support eight disagreements on topics 15, 09, 13, 14,
+  04, 24, 10 and 17. Keep all eight labels and scores. Twelve historical
+  positives missed strict acceptance; treating all twelve as needless
+  changes would obscure both evidence problems and incomplete reviews.
+
+The 321 primary attempts yielded 293 correct and 26 incorrect judgments
+and two missing answers. Historical 038 and 073 remain execution failures.
+After the second swap stop, both scheduled checkpoints and final calls
+110–114 completed normally. The cause remains unresolved. The server and
+inference library hashes matched in all nine sessions. A host update
+changed the loader and five system libraries between the first and second
+historical sessions; the same-seed doorway comparison spans that change.
+
+Across 348 attempts, including 27 conditional writers, 346 unique returns
+passed execution checks. No retries, truncations or paid spend. Returned
+usage: 1,107,790 prompt and 444,489 generated tokens, including 372,357
+retokenized reasoning tokens. Including both full cancellation intervals,
+model time was 117,359.280 s and serving time 117,713.384 s (32.698/48 h).
+At 20:18:30 UTC the workstation had released all three locks and had no
+compute clients. All nine model shard stamps matched. Both hosts verified
+the 2,934 worker files. Local replay reproduced all five scores; an
+independent check reconciled every attempt and all 124 proposals. Tests:
+325 development, 34 analysis against the frozen modules and 289 frozen.
+
+In the receipts archive, `reports-1214/diagnostic-v3/index.md` links the
+five reports, individual readings, comparisons, proposals, call ledger,
+accounting and release evidence. Its SHA-256 is
+`064580c991da7390fe2d2fc9290af26d9aed043c5a4fc8c72acb5610d4cc3106`.
+`publication.json` binds the analysis revision and the report files.
+For offline replay use the ordered workers in `accounting.json` under
+`campaign.workers` with `analysis.diagnostic_tail --audit`, then verify
+`analysis.diagnostic_reports` with `220b44f` first on the module path.
+
+Seek separate approval before any experiment. Prioritize the two missed
+inferences, then test citation responsibility separately. Resolve the
+historical discrepancies before qualification. Preserve the original
+controls, data and criteria. The acoustic pair remains permanently
+retired with no penalty or credit. Both holdouts remain sealed. This
+diagnostic grants zero credit and authorizes no further run.
 
 ## 25 December · second scheduled checkpoint and the citation instructions
 
