@@ -1,5 +1,44 @@
 # Integrated reviewer research
 
+## 25 December · isolate errors introduced before review
+
+The archived synthesis packet for 02 includes a browser note giving the
+stress proportionality as M/I, although the passage includes the location
+factor. Three of five 05 notes put the 444/495 series in the plural.
+Neither 16 nor 28 has any notes. On 28 the text following `d5-4-57` in
+the navigation preview includes exactly the continuation at `d5-4-58`.
+Comparable boundaries occur in 14 and 15. These observations identify
+possible causes. They cannot establish the effect of removing a note
+or moving a preview.
+
+`scripts.research_integrated_author` authenticated nine original synthesis
+requests against the saved document snapshots and reproduced the source
+quotes, neighbors, request and assignment requirements. Use the current
+web synthesis skill and numbered schema in **both** arms of each pair.
+The archived 02 schema required an example and transfer. Skills also vary
+across the old runs, which used IQ2, temperature zero and 3,100 completion
+tokens. Comparisons to those old outputs cannot isolate an intervention.
+
+* First remove only the browser notes, retaining gaps. Predict fewer
+  unsupported claims about stress and trial scope on 02 and 05, with
+  intact payload and survey explanations on 08 and 12. The two empty-note
+  controls must have identical request bytes and run only once.
+* Separately move the same neighboring text into `navigation_only`, with
+  the same skill, schema and notes. Predict better citation boundaries
+  on 28 (parallel projection), 14 (upper gates) and 15 (committees) while
+  preserving the first-firing explanation on 18. Share identical controls.
+* Independently read the authored briefs and their evidence before any
+  review. For adoption require corrected failures, accurate and complete
+  answers on the controls and no new failure. Measure exact locations,
+  support, missing explanations, execution, time and tokens. A sound
+  control and sound treatment leave the causal question open. Keep all
+  results separate from reviewer performance.
+
+Offline preflight `reports-1214/integrated-authoring-v1/preflight.json`,
+digest `b779bcf8f2556bdd1d56e87756fd99e8d54129aa322a76ffbb68ba14f5311cd1`:
+17 distinct requests, 72,781 prompt tokens, maximum 8,137. No inference.
+354 tests passed, including changed sources and silent normalization.
+
 ## 25 December · transfer controls frozen before reading the initial finals
 
 Prediction: a general reviewer will preserve the same good inference when
