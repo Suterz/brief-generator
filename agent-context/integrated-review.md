@@ -1,5 +1,38 @@
 # Integrated reviewer research
 
+## 25 December · separate first-draft readings from the intervention
+
+Prediction: for a fixed submitted answer, removing summaries or moving
+adjacent text must leave the assessment packet identical. Using the nine
+archived first attempts on the 17 prepared inputs yielded nine distinct
+views and all 29 exact excerpts, digest `f444bfe0…57bd779a`. A search
+for extraneous metadata found `research_open_gaps` in the tower draft's
+own scope field. Preserve the author's exact submission, including such
+references. The browser's actual notes and adjacent text stay out of the
+source fields. This is a test of the reader, with no new model calls.
+
+From the generating checkout use `python3 -B -m
+analysis.integrated_authorship next <worker> --archive <receipts>
+--tokenizer <tokenizer>` with the analysis checkout and tokenizer library
+on `PYTHONPATH`. `next` shows a single draft. `record --note <file>` uses
+the same worker and paths. The first round presents one submission per
+topic. The order within each pair depends on the masked submissions.
+Each assessment names the view digest, science, support and teaching
+(`pass`, `fail` or `incomplete`), basis and issues. Name the exact field,
+affected axes, reason and evidence (`source`, `quote`); use an empty
+evidence list for an absence. `score` requires all readings before the
+join. It reports reconstruction separately, reconciles costs, and counts
+shared controls once. Development: 381 tests passed. All four new tests
+also passed against `fccdd9f`.
+
+Story Generator `8891993` on `iteration/quality-30-claim-evidence`
+reconstructed the same five corrected controls and nine local citations,
+rejecting nine stale targets. A scripted round reached the saved story
+and independent audit after correcting the cue checker argument order.
+Both hosts passed 118 story tests using Brief Generator `24e70ce`.
+The renderer path withholds the new format. No live generation, reviewer
+qualification, or public release followed.
+
 ## 25 December · citations at the handoff
 
 At 22:34 UTC, an offline comparison at Story Generator `06e5af9`
