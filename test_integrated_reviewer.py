@@ -4,7 +4,7 @@ from unittest import TestCase
 
 from briefgen.contracts import digest
 from briefgen.review_revision import Revision, inventory, origins_for
-from briefgen.reviewer_integrated import decide, evidence_witness, messages, schema_for
+from briefgen.reviewer_integrated import COMPARISONS, SUMMARY, decide, evidence_witness, messages, schema_for
 from scripts.research_q8_integrated import PANELS, boundary
 from test_q8_resolution import LOC, READING, fixture
 
@@ -62,6 +62,31 @@ class IntegratedTests(TestCase):
         v.content["facts"][0]["scope"] = "different"
         with self.assertRaisesRegex(ValueError, "stale"):
             v.apply(v.revision, [edit])
+
+    def test_comparison_changes_only_the_basis(self):
+        self.assertEqual(PANELS["science-relations"], PANELS["science"])
+        v = revision(True)
+        pair = messages(v, comparisons=True)
+        pair[0]["content"] = pair[0]["content"].replace(COMPARISONS, SUMMARY)
+        self.assertEqual(pair, messages(v))
+        shape = deepcopy(schema_for(v, comparisons=True))
+        shape["properties"]["basis"] = schema_for(v)["properties"]["basis"]
+        self.assertEqual(shape, schema_for(v))
+        items = [attach("facts/f2"), attach(LOC)]
+        row = {"asserted": "The recorded reading is 50.", "established": "Only s2 gives the reading.",
+               "impact": "The teacher needs that passage at both assertions."}
+        answer = {"basis": [row], "findings": items, "unresolved": []}
+        final = json.dumps(answer)
+        paired = decide(v, final, execution=True, comparisons=True)
+        self.assertEqual(paired["basis"], [row])
+        self.assertEqual(paired["candidate"], review(v, *items)["candidate"])
+        self.assertEqual(paired["decision"], "citation_repair")
+        self.assertEqual(decide(v, final, execution=True)["decision"], "incomplete")
+        for basis in ([], "Supported.", [{**row, "asserted": "  "}], [{"asserted": "Only one field"}]):
+            invalid = decide(v, json.dumps({**answer, "basis": basis}), execution=True, comparisons=True)
+            self.assertEqual(invalid["decision"], "incomplete")
+            self.assertEqual([r["submitted"] for r in invalid["items"]], items)
+            self.assertNotIn("candidate", invalid)
 
     def test_native_citation_propagation_and_frozen_text(self):
         v = revision(True)

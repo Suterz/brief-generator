@@ -1,5 +1,49 @@
 # Integrated reviewer research
 
+## 25 December · design after the first submitted printing review
+
+At 22:15:34 UTC the first submission at `82497d9` (`81fb64c5…4aed805b`)
+identified the unsupported printing sequence at `conclusion[0]`. Its draft
+removes the chronology and retains the block functions. It also proposes
+seven other edits and leaves two questions open. The source describes
+ordinary separate color blocks and an occasional exception. The answer
+infers a problem with one layer per impression from two colors on one
+block while acknowledging that the number of impressions is unspecified.
+The fact f6 proposal also uses an unbound source. The full objective is
+achievable without resolving either question. The submitted final alone
+precludes a strict pass. The receipt reports 6,522 reasoning tokens and
+a natural stop, 7,708 generated tokens, 1,824.888 seconds. Retain the
+other first attempts and finish the assessment before dispatch.
+
+Prediction: requiring an explicit comparison of the relationship taught
+and the relationship supported, with its consequence for the learner,
+will preserve a sound simplification while identifying unsupported order
+and unwarranted comparisons. Failure on the same distinction would weaken
+this explanation. In `science-relations` replace the unstructured basis
+only. The input messages supplied by the user are byte-identical, as are
+the action schemas, sampling settings and order. Offline rendering gives
+25,513 prompt tokens, an increment of 134 per call, with at least 5,152
+tokens of headroom after the completion reserve. The experimental requests
+have ordered digest `792755bf…b32b62e9`. See `integrated-rubric.md`.
+
+Evidence for the design, with limits:
+
+* [Zheng et al., Table 4](https://aclanthology.org/2025.emnlp-main.558.pdf)
+  report 65.25 average ROC-AUC for a method that checks event order on
+  generated English narratives, versus 56.63 for the strongest previous
+  fine-grained results. Our printing passages leave the order open, so a
+  sorter based on source order would be inappropriate.
+* [Zhong et al., §6](https://aclanthology.org/2026.findings-aacl.141.pdf)
+  report 32 versus 11 missing logical relationships in decompositions of
+  summaries. [Metropolitansky and Larson, Table 4](https://aclanthology.org/2025.acl-long.348.pdf)
+  report 99.0% entailment of extracted claims and 83.7% element coverage
+  macro F1. Retain the original text and score missing relationships
+  separately from correctness of submitted ones.
+* [Jeong et al., §4.4 and limitations](https://aclanthology.org/2026.emnlp-main.2193.pdf)
+  found assumption diagnosis useful on explicit logic tasks, with errors
+  from inferred premises still possible. Their multi-call procedure and
+  reported scores do not establish a benefit on a single brief review.
+
 ## 25 December · measuring actions and actual revisions separately
 
 Prediction: a single fact attachment could give all three expected

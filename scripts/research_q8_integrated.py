@@ -62,6 +62,7 @@ PANELS = {
     "classroom-repeat": (1437, 12, [("premises-1437", i) for i in range(1, 17)]),
     "transfer": (437, 18, [("transfer", i) for i in range(1, 27)]),
 }
+PANELS["science-relations"] = PANELS["science"]
 
 
 def baseline(archive):
@@ -130,11 +131,13 @@ def authored(root, positions):
 def prepare(archive, tokenizer, panel):
     root, manifest, ids = baseline(archive)
     seed, hours, positions = PANELS[panel]
+    comparisons = panel == "science-relations"
     jobs, renders, sources = {}, {}, {}
     cases = authored(root, positions) if panel == "transfer" else originals(root, manifest, positions)
     for i, (ref, revision) in enumerate(cases, 1):
         label = f"review-{i:03}"
-        messages, schema = reviewer.messages(revision), reviewer.schema_for(revision)
+        messages = reviewer.messages(revision, comparisons=comparisons)
+        schema = reviewer.schema_for(revision, comparisons=comparisons)
         request = body(messages, schema=schema, seed=seed)
         if any(Path(ref["case"]).name in m["content"] or label in m["content"] for m in messages):
             raise ValueError("exposed case label")
@@ -150,6 +153,8 @@ def prepare(archive, tokenizer, panel):
                "checkpoint_calls": 18, "checkpoint_seconds": 4 * 3600}
     if panel == "transfer":
         config["transfer"] = TRANSFER
+    if comparisons:
+        config["basis"] = "comparisons"
     inventory = {"config": config, "order": list(jobs), "renders": renders, "sources": sources}
     return inventory, jobs, ids
 
@@ -226,7 +231,8 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
         audits[label] = audit
         ids.add(audit["raw_id"])
         message = read(folder / f"{label}.response.json")["choices"][0]["message"]
-        decision = reviewer.decide(revision, message.get("content") or "", execution=audit["execution"])
+        decision = reviewer.decide(revision, message.get("content") or "", execution=audit["execution"],
+                                   comparisons=config.get("basis") == "comparisons")
         decision_path = folder / (label + ".decision.json")
         event["decision_sha256"] = digest(decision)
         budget.settle(event)

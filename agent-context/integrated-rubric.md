@@ -52,6 +52,24 @@ Distinguish scientific error, representation, drafting, missing review
 coverage, and runtime exhaustion before selecting a controlled comparison.
 After two failed interventions on the same problem, revisit the approach.
 
+## Comparison of asserted and established relationships
+
+`science-relations` uses the same eight briefs in the same order and the
+same execution limits. The only request change replaces the free-text
+`basis` instruction and field with a list of short comparisons: `asserted`,
+`established`, `impact`. Keep the same full learner packet, action schema
+and independent scoring criteria. No additional semantic call. Compare
+the two first attempts per input; neither can replace the other.
+
+Check the comparisons against the actual text and sources. In particular:
+did the answer narrow the claim by assuming a premise, turn an illustration
+into a universal, overlook a step, or treat a detail as necessary to the
+objective? Record unsupported premises and contrasts, mismatches with the
+actions and any insufficient repair separately. An objection in a comparison
+without its necessary action still fails. A complete run requires 8/8 strict,
+all five corrections and all four controls preserved. Check the effects of
+parser changes separately on the same actions. Report tokens and duration.
+
 ## Subsequent unsealed development screens
 
 Use the same reading rules, one attempt per input, zero paid spend and
