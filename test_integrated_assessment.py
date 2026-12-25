@@ -3,6 +3,7 @@ import json
 from unittest import TestCase
 
 from analysis.integrated_assessment import exact_copy, obligations, score
+from analysis.integrated_report import changes, trace
 from briefgen.contracts import digest
 from briefgen.reviewer_integrated import decide
 from test_integrated_reviewer import action, attach, revision
@@ -48,6 +49,44 @@ class AssessmentTests(TestCase):
         self.assertFalse(row["repair"])
         self.assertFalse(row["strict"])
         self.assertEqual(row["harmful"], 1)
+
+    def test_inheritance_does_not_earn_credit_for_an_omitted_finding(self):
+        brief, key, audit, text, _, notes, identity = self.sample(True)
+        data = json.loads(text)
+        data["findings"].pop()
+        notes["actions"].pop()
+        text = json.dumps(data)
+        audit.update(final_sha256=digest(text))
+        decision = decide(brief, text, execution=True)
+        row = score(brief, key, audit, text, decision, notes, identity)
+        old = {"required": {loc: {"usable": False} for loc in row["required"]}}
+        measured = trace(brief, text, decision, row, old)
+        self.assertFalse(row["strict"])
+        self.assertTrue(measured["same_assertions"])
+        self.assertEqual(measured["counts"]["effects"], 3)
+        self.assertEqual(measured["counts"]["citation_required"], 2)
+        self.assertEqual(measured["counts"]["original_explicit"], 1)
+        self.assertEqual(measured["counts"]["original_usable"], 1)
+        self.assertEqual(measured["counts"]["prior_usable"], 0)
+        self.assertFalse(measured["required"][LOC]["explicit"])
+        decision["candidate"]["authorization_changes"].pop(LOC)
+        with self.assertRaisesRegex(ValueError, "reported evidence"):
+            changes(brief, decision["candidate"])
+
+    def test_rejected_neighbor_is_retained_but_no_usable_edit_survives(self):
+        brief, _, _, text, _, notes, _ = self.sample(True)
+        data = json.loads(text)
+        data["findings"][1]["add_evidence"][0]["quote"] = "Not the recorded value."
+        notes["actions"][1]["quality"] = "insufficient"
+        text = json.dumps(data)
+        decision = decide(brief, text, execution=True)
+        grade = {"harmful": 0, "expected": "citation_repair", "reading": notes,
+                 "required": {loc: {"material": False, "sources": ["s2"]} for loc in ("facts/f2", LOC)},
+                 "usable_required": []}
+        counts = trace(brief, text, decision, grade)["counts"]
+        self.assertEqual((counts["retained"], counts["valid"], counts["effects"]), (2, 1, 0))
+        self.assertEqual((counts["citation_explicit"], counts["citation_sufficient"], counts["citation_usable"]),
+                         (2, 1, 0))
 
     def test_incomplete_readings_and_stale_finals_are_rejected(self):
         for damage in ("proposal", "response", "identity", "science"):

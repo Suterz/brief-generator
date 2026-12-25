@@ -1,5 +1,27 @@
 # Integrated reviewer research
 
+## 25 December · measuring actions and actual revisions separately
+
+Prediction: a single fact attachment could give all three expected
+evidence changes in a compact example while omitting the second necessary
+finding. The independent scale example confirmed this: one of two
+locations was explicitly addressed and all three inherited the evidence.
+An invalid witness in a second proposal kept both proposals readable,
+with one valid item and zero actual effects. Both cases failed strict
+review. Neither affects the benchmark.
+
+`analysis.integrated_report` reads the scored first attempts, joins
+the previous outcomes by packet identity and compares the authorizations
+in the resulting copies. It leaves the scientific and strict grading
+rules unchanged. On the original eight inputs, the published calls
+sum to 102,495 prompt and 62,672 generated tokens. The full five-block
+ledger gives 117,359.280 seconds including the two interruption charges.
+Run with the generating checkout first on the module path, followed by
+the CPU tokenizer library and the analysis checkout. Put `notes.json`
+and `scores.json` under `reports-1214/<worker>/`, then use `python3 -B
+-m analysis.integrated_report <worker> --archive <receipts> --tokenizer
+<tokenizer> --write`. Omit `--write` for verification.
+
 ## 25 December · failures at the correction boundary
 
 Prediction: a bad calculation or missing metadata should block the copy

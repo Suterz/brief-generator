@@ -279,14 +279,15 @@ def publication(archive, worker, cases, notes):
         if sha(folder / path) != report[path]:
             raise ValueError("changed prior comparison")
         before = read(folder / path)["originals"][source["position"] - 1]
-        if before["name"] != name:
+        if before["name"] != name or before["brief_sha256"] != source["original_sha256"]:
             raise ValueError("wrong prior comparison")
         matching = [row for row in calls if (row["block"], row["case"]) == (block, name)]
         if not matching:
             raise ValueError("missing comparable prior calls")
         old += before["strict"]
         count += len(matching)
-        cost += sum(float(row["wall_seconds"]) for row in matching)
+        # The two earlier interrupted attempts have an audited upper charge and no response timing.
+        cost += sum(float(row["wall_seconds"] or row["failure_upper_seconds"]) for row in matching)
         records[label] = {"source": source, "baseline_strict": before["strict"], **result}
     receipt = read(archive / worker / "panel/complete.json")
     return {"worker": worker, "complete_sha256": digest(receipt), "assessment_code": sha(Path(__file__)),
