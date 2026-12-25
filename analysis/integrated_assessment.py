@@ -1,7 +1,8 @@
 """Offline independent assessment. Run with the generating checkout first on sys.path.
 
-`finals` exposes only submitted answers. `revisions` exposes the resulting changes.
-`score` binds the independent reading to the exact response and each action by hash.
+`finals` exposes only submitted answers. `revisions` checks each independent
+reading before exposing the resulting changes. `score` verifies that only
+the recording-fidelity assessment was added after that inspection.
 The generator imports none of this module or its keys.
 """
 import argparse
@@ -25,7 +26,7 @@ from scripts.research_q8_scoring import PROJECTION_MAP, SIMPLE, required
 
 AXES = ("execution", "schema", "structural", "science", "grounded", "educational", "preserved",
         "faithful", "matched", "targets", "repair", "restraint", "strict")
-FLAGS = ("premises", "compatible", "evidence", "educational", "preserved", "faithful")
+FLAGS = ("premises", "compatible", "evidence", "educational", "preserved")
 QUALITIES = ("sufficient", "insufficient", "unnecessary", "editorial", "incomplete")
 
 
@@ -81,8 +82,9 @@ def receipt_identity(source, audit, decision):
                    "final_sha256": audit["final_sha256"], "decision_sha256": digest(decision)})
 
 
-def verify_reading(reading, identity, items, execution):
-    if (reading["identity"] != identity or not reading["basis"].strip()
+def verify_reading(reading, identity, final_sha256, items, execution):
+    if (reading["identity"] != identity or reading.get("final_sha256") != final_sha256
+            or not reading["basis"].strip()
             or reading["science"] not in {"correct", "incorrect", "unresolved", "incomplete"}
             or not execution and reading["science"] != "incomplete"
             or any(type(reading.get(k)) is not bool for k in FLAGS)
@@ -91,11 +93,33 @@ def verify_reading(reading, identity, items, execution):
             or len(reading["actions"]) != len(items)):
         raise ValueError("missing or mismatched independent review")
     for note, item in zip(reading["actions"], items, strict=True):
-        if (note["item_sha256"] != digest(item) or not note["basis"].strip()
+        loc = item.get("location") if isinstance(item, dict) else None
+        if (note["item_sha256"] != digest(item) or "location" not in note or note["location"] != loc
+                or not note["basis"].strip()
                 or note["quality"] not in QUALITIES or type(note["harmful"]) is not bool
                 or type(note["warranted"]) is not bool or note["quality"] == "sufficient"
                 and (note["harmful"] or not note["warranted"])):
             raise ValueError("each submitted action requires an independent, consistent reading")
+
+
+def link_readings(cases, folder):
+    """Bind first readings in submitted order. Never infer fidelity from the parser."""
+    paths = {p.stem: p for p in folder.glob("*.json")}
+    if set(paths) != {row[0] for row in cases}:
+        raise ValueError("record all and only the independent readings before inspecting revisions")
+    notes = {}
+    for label, _, _, text, _, audit, identity in cases:
+        note = json.loads(paths[label].read_text(), object_pairs_hook=distinct_members, parse_constant=invalid_constant)
+        items = proposals(raw(text))
+        if ("identity" in note or "faithful" in note or any("item_sha256" in a for a in note["actions"])
+                or digest(text) != audit["final_sha256"] or len(note["actions"]) != len(items)):
+            raise ValueError(f"{label}: expected an independent assessment of every proposed action")
+        note["identity"] = identity
+        for action, item in zip(note["actions"], items, strict=True):
+            action["item_sha256"] = digest(item)
+        verify_reading(note, identity, audit["final_sha256"], items, audit["execution"])
+        notes[label] = note
+    return notes
 
 
 def exact_record(revision, answer, decision):
@@ -195,7 +219,9 @@ def score(revision, key, audit, text, decision, reading, identity):
         raise ValueError("different submitted final")
     answer = raw(text)
     items = proposals(answer)
-    verify_reading(reading, identity, items, audit["execution"])
+    verify_reading(reading, identity, audit["final_sha256"], items, audit["execution"])
+    if type(reading.get("faithful")) is not bool:
+        raise ValueError("missing recording-fidelity assessment")
     options, proposed = target_options(key), {}
     for item in items:
         if shape := action_shape(item):
@@ -251,8 +277,9 @@ def publication(archive, worker, cases, notes):
     report = read(folder / "publication.json")["reports"]
     with (folder / "calls.csv").open() as stream:
         calls = list(csv.DictReader(stream))
-    if set(notes) != {c[0] for c in cases}:
-        raise ValueError("missing or extra graded cases")
+    original = link_readings(cases, archive / "reports-1214" / worker / "independent")
+    if {label: {k: v for k, v in note.items() if k != "faithful"} for label, note in notes.items()} != original:
+        raise ValueError("independent assessments changed after reading the finals")
     records, totals, old, cost, count = {}, Counter(), 0, 0, 0
     authored = any(c[1]["block"] == "transfer" for c in cases)
     if authored:
@@ -320,6 +347,9 @@ def main():
             first_write(args.out, report)
         print(digest(report), report["totals"], report["baseline"])
         return
+    if args.mode == "revisions":
+        notes = link_readings(cases, args.archive / "reports-1214" / args.worker / "independent")
+        print("Independent readings with receipt and action identities:", digest(notes))
     for label, source, revision, text, decision, _, identity in cases:
         print(label, source["block"], source["position"], identity)
         if args.mode == "finals":

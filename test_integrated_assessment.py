@@ -1,10 +1,12 @@
 from copy import deepcopy
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 
-from analysis.integrated_assessment import exact_copy, obligations, score
+from analysis.integrated_assessment import exact_copy, link_readings, obligations, score
 from analysis.integrated_report import changes, trace
-from briefgen.contracts import digest
+from briefgen.contracts import digest, save
 from briefgen.reviewer_integrated import decide
 from test_integrated_reviewer import action, attach, revision
 from test_q8_resolution import LOC, READING
@@ -18,10 +20,12 @@ class AssessmentTests(TestCase):
                "category": "citation" if citation else "fact"}
         text = json.dumps({"basis": "Compare the reported reading of 50.", "findings": items, "unresolved": []})
         decision = decide(brief, text, execution=True)
-        note = {"identity": "review", "science": "correct", "premises": True, "compatible": True,
+        note = {"identity": "review", "final_sha256": digest(text),
+                "science": "correct", "premises": True, "compatible": True,
                 "evidence": True, "educational": True, "faithful": True, "preserved": True,
                 "basis": "The only cited reading is 50.", "auxiliary_errors": [],
-                "actions": [{"item_sha256": digest(item), "quality": "sufficient", "harmful": False,
+                "actions": [{"location": item["location"], "item_sha256": digest(item),
+                             "quality": "sufficient", "harmful": False,
                              "warranted": True, "basis": "Supplies the correct reading."} for item in items]}
         audit = {"final_sha256": digest(text), "execution": True, "contract": "pass"}
         return brief, key, audit, text, decision, note, "review"
@@ -57,6 +61,7 @@ class AssessmentTests(TestCase):
         notes["actions"].pop()
         text = json.dumps(data)
         audit.update(final_sha256=digest(text))
+        notes.update(final_sha256=digest(text))
         decision = decide(brief, text, execution=True)
         row = score(brief, key, audit, text, decision, notes, identity)
         old = {"required": {loc: {"usable": False} for loc in row["required"]}}
@@ -89,7 +94,7 @@ class AssessmentTests(TestCase):
                          (2, 1, 0))
 
     def test_incomplete_readings_and_stale_finals_are_rejected(self):
-        for damage in ("proposal", "response", "identity", "science"):
+        for damage in ("proposal", "response", "identity", "science", "reading", "location"):
             sample = self.sample(True)
             if damage == "proposal":
                 sample[-2]["actions"].pop()
@@ -97,10 +102,39 @@ class AssessmentTests(TestCase):
                 sample[2]["final_sha256"] = "different"
             elif damage == "identity":
                 sample[-2]["identity"] = "different"
+            elif damage == "reading":
+                sample[-2]["final_sha256"] = "0" * 64
+            elif damage == "location":
+                sample[-2]["actions"][0]["location"] = "introduction[0]"
             else:
                 sample[2]["execution"] = False
             with self.assertRaises(ValueError):
                 score(*sample)
+
+    def test_first_readings_are_bound_before_recording_fidelity(self):
+        brief, key, audit, text, decision, note, identity = self.sample(True)
+        cases = [("review-001", {}, brief, text, decision, audit, identity)]
+        original = deepcopy(note)
+        del original["identity"], original["faithful"]
+        for item in original["actions"]:
+            del item["item_sha256"]
+        with TemporaryDirectory() as td:
+            folder = Path(td)
+            path = folder / "review-001.json"
+            with self.assertRaisesRegex(ValueError, "record all"):
+                link_readings(cases, folder)
+            save(path, original)
+            linked = link_readings(cases, folder)["review-001"]
+            self.assertNotIn("faithful", linked)
+            with self.assertRaisesRegex(ValueError, "fidelity"):
+                score(brief, key, audit, text, decision, linked, identity)
+            self.assertEqual({**linked, "faithful": True}, note)
+            self.assertEqual(json.loads(path.read_text()), original)
+            for changed in ({"faithful": True}, {"actions": original["actions"][::-1]},
+                            {"final_sha256": "0" * 64}, {"actions": []}):
+                save(path, {**original, **changed})
+                with self.assertRaises(ValueError):
+                    link_readings(cases, folder)
 
     def test_unrelated_revision_change_or_missing_witness_disqualifies(self):
         sample = self.sample(True)

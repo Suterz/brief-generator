@@ -5,7 +5,12 @@ import csv
 from datetime import datetime, timezone
 from pathlib import Path
 
-from analysis import integrated_assessment as grading
+if __package__:
+    from . import integrated_assessment as grading
+else:
+    # From a generating checkout, use this directory on PYTHONPATH to
+    # keep both offline modules together even if it has an older analysis/.
+    import integrated_assessment as grading
 from briefgen.contracts import digest, read
 from briefgen.review_revision import Revision
 from briefgen.runtime import sha

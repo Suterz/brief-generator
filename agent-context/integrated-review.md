@@ -1,5 +1,38 @@
 # Integrated reviewer research
 
+## 25 December · independent readings and the printing counterpart
+
+At 23:22:47 UTC `review-005` (`aa92e5a3…c12e4893`) proposed eight
+changes to the supported printing control. It ran to a natural stop
+after 4,216 reasoning tokens. Seven of the eight locations match those
+in `review-001`, including the same unauthorized `d3-1-3` at `facts/f6`.
+The control also attracted an order question despite its removal of
+the sequence from the conclusion and scope. The assignment asks about
+order; the visitor needs to understand registration and transfer. The
+draft changes to `steps/3[1]` and `conclusion[2]` turn an optional way
+of sharing a block into a claim about transfer per impression. At
+23:24:55 the sixth submission correctly reversed the two dated events.
+The first six independent readings cover all 20 proposed actions.
+Finish the two outstanding submissions before evaluating the parser.
+
+Prediction: a manually joined assessment can have correct receipt and
+item digests but contradict an earlier reading. At `d4fe90a` an injected
+stale final digest and a different location in the reading still gave
+strict credit on the scale fixture. `revisions` now checks the original
+`independent/<label>.json` files against the submitted texts and every
+location in order. `link_readings` supplies the receipt and item digests.
+After inspecting the decisions and copies, add just `faithful` to each
+linked reading for `notes.json`. Publication verifies the original
+readings. This changes no model input, decision or scientific criterion.
+The stale, swapped, missing and premature assessments now fail. Tests:
+398 development, seven assessment tests against each generating checkout.
+
+Run `python3 -B -m integrated_assessment` and `python3 -B -m
+integrated_report` from the generating checkout, with the tokenizer
+library and the **analysis directory** of the assessment checkout on
+`PYTHONPATH`. This keeps the same assessment code when the generating
+checkout already contains an earlier `analysis` directory.
+
 ## 25 December · attachment order isolated
 
 With the 66 requests and grammars unchanged from `2752765`, serialize
