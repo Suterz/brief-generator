@@ -5,8 +5,9 @@ qualified. A bundle with local citations uses an explicit new version and
 requires a reader that understands claim-level evidence.
 """
 from copy import deepcopy
+import json
 
-from .contracts import ASSIGNMENT, check_brief, digest, validate, verify_snapshots
+from .contracts import ASSIGNMENT, canonical, check_brief, digest, validate, verify_snapshots
 from .educational_quality import check_bundle
 from .review_revision import Revision, inventory, origins_for
 from .reviewer_integrated import decide
@@ -17,6 +18,9 @@ FIELDS = {"schema_version", "workflow", "request", "assignment", "evidence", "br
 
 def bind(bundle, retrieval):
     """Authenticate the original evidence and rebuild every dependency from the persisted artifact."""
+    # The reviewer presents the excerpts in document order with each quote last.
+    # Normalize the caller's objects just as saving and loading the bundle does.
+    bundle = json.loads(canonical(bundle))
     check_bundle(bundle)
     if bundle["workflow"] != "semantic-web-v1":
         raise ValueError("expected a web brief")

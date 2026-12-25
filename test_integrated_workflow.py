@@ -9,6 +9,7 @@ from unittest.mock import patch
 from briefgen.contracts import digest, read, save
 from briefgen.repair_budget import claim
 from briefgen.review_bundle import bind, evaluate
+from briefgen.reviewer_integrated import messages
 from scripts.research_benchmark import make_bundle
 from scripts.research_integrated_workflow import trial
 from test_integrated_reviewer import action, attach
@@ -96,6 +97,16 @@ class WorkflowTests(TestCase):
         next(self.store.glob("*.raw")).write_bytes(b"tampered")
         with self.assertRaisesRegex(ValueError, "snapshot"):
             evaluate(self.bundle, self.store, self.hash, final(), execution=True)
+
+    def test_bundle_key_order_cannot_change_a_prompt(self):
+        other = deepcopy(self.bundle)
+        other["request"] = dict(reversed(list(other["request"].items())))
+        fact = other["brief"]["content"]["facts"][0]
+        other["brief"]["content"]["facts"][0] = dict(reversed(list(fact.items())))
+        same = bind(read(self.root / "original/bundle.json"), self.store)
+        reordered = bind(other, self.store)
+        self.assertEqual(reordered.revision, same.revision)
+        self.assertEqual(messages(reordered), messages(same))
 
     def test_exhausted_shared_budget_blocks_copy(self):
         for i in range(3):

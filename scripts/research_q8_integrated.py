@@ -11,6 +11,7 @@ import time
 
 from briefgen.contracts import digest, read
 from briefgen.educational_quality import ACTIVE_SHA, ACTIVE_MANIFEST, check_manifest
+from briefgen.review_bundle import bind
 from briefgen.review_revision import Revision
 from briefgen import reviewer_integrated as reviewer
 from briefgen.runtime import process_identity, sha
@@ -37,12 +38,29 @@ PUBLICATION = "c798e10fb0fd30b12c6b3049ea410e9e2aab3708b2adce7514726655a353069b"
 WEIGHTS = "efa1bace068c06824ca5bcf22a328e40bdb4063179c4a82c433fc46f131d965b"
 INSTALL = "q8-install-1214-a51f315"
 RUBRIC = REPO / "agent-context/integrated-rubric.md"
+TRANSFER = "60494715e4674c0f96e1ab84244ea539496e4c54d048c17090f6b8165020a426"
+INITIAL_REQUESTS = "b9f7f77a866af47e71faaf99e630df36d60037f562120425acf271eef898ee8e"
 PANELS = {
     # Seed, serving hours and one-based positions in the published order, never label order.
     "science": (437, 10, [
         ("historical", 10), ("historical", 21), ("development", 19), ("matched", 7),
         ("historical", 16), ("development", 14), ("historical", 2), ("matched", 9),
     ]),
+    "citations": (437, 10, [
+        ("matched", 1), ("matched", 10), ("development", 20), ("matched", 16),
+        ("matched", 2), ("matched", 3), ("development", 3), ("matched", 18),
+    ]),
+    "scope": (437, 10, [
+        ("historical", 8), ("matched", 11), ("development", 13), ("development", 18),
+        ("historical", 14), ("matched", 15), ("development", 16), ("development", 5),
+    ]),
+    "conditions": (437, 6, [
+        ("matched", 4), ("development", 40), ("matched", 13),
+        ("matched", 5), ("matched", 17), ("development", 17),
+    ]),
+    "classroom": (437, 12, [("premises-437", i) for i in range(1, 17)]),
+    "classroom-repeat": (1437, 12, [("premises-1437", i) for i in range(1, 17)]),
+    "transfer": (437, 18, [("transfer", i) for i in range(1, 27)]),
 }
 
 
@@ -89,11 +107,32 @@ def originals(root, manifest, positions):
             Revision(check_packet(user), legacy=True)
 
 
+def authored(root, positions):
+    """Dispatch only the fixed unsealed lessons, in the same form as a persisted web brief."""
+    folder = root.parent / "integrated-transfer-v1"
+    manifest = read(folder / "manifest.json")
+    if digest(manifest) != TRANSFER or positions != [("transfer", i) for i in range(1, 27)]:
+        raise ValueError("unexpected transfer inventory or order")
+    packets = read(folder / "packets.json")
+    if digest(packets) != manifest["inputs"]:
+        raise ValueError("changed transfer packets")
+    for block, pos in positions:
+        name = f"sample-{pos:02}"
+        path = folder / "bundles" / name
+        if sha(path / "bundle.json") != manifest["files"][f"bundles/{name}/bundle.json"]:
+            raise ValueError("changed transfer bundle")
+        rev = bind(read(path / "bundle.json"), path / "retrieval")
+        if rev.packet != packets[name]:
+            raise ValueError("transfer packet disagrees with source")
+        yield {"block": block, "position": pos, "case": name, "original_sha256": rev.revision}, rev
+
+
 def prepare(archive, tokenizer, panel):
     root, manifest, ids = baseline(archive)
     seed, hours, positions = PANELS[panel]
     jobs, renders, sources = {}, {}, {}
-    for i, (ref, revision) in enumerate(originals(root, manifest, positions), 1):
+    cases = authored(root, positions) if panel == "transfer" else originals(root, manifest, positions)
+    for i, (ref, revision) in enumerate(cases, 1):
         label = f"review-{i:03}"
         messages, schema = reviewer.messages(revision), reviewer.schema_for(revision)
         request = body(messages, schema=schema, seed=seed)
@@ -107,8 +146,10 @@ def prepare(archive, tokenizer, panel):
     config = {"protocol": PROTOCOL, "panel": panel, "seed": seed, "model": MODEL, "model_sha256": WEIGHTS,
               "publication_sha256": PUBLICATION, "inventory": BASE, "implementation": implementation(),
               "rubric_sha256": sha(RUBRIC), "active_manifest": ACTIVE_SHA, "retries": 0, "api_usd": 0,
-              "max_calls": len(positions), "max_seconds": hours * 3600, "qualification_credit": 0,
-              "checkpoint_calls": 18, "checkpoint_seconds": 4 * 3600}
+               "max_calls": len(positions), "max_seconds": hours * 3600, "qualification_credit": 0,
+               "checkpoint_calls": 18, "checkpoint_seconds": 4 * 3600}
+    if panel == "transfer":
+        config["transfer"] = TRANSFER
     inventory = {"config": config, "order": list(jobs), "renders": renders, "sources": sources}
     return inventory, jobs, ids
 
@@ -246,6 +287,9 @@ def run(archive, worker, prepared, tokenizer, *, live):
     spec = launch(archive, worker, inventory, live=live)
     out = worker / "panel"
     if live:
+        requests = [inventory["renders"][name]["request_sha256"] for name in inventory["order"]]
+        if digest(requests) == INITIAL_REQUESTS:
+            raise ValueError("the initial scientific screen is reserved at 82497d9")
         out.mkdir()
         first_write(out / "experiment.json", spec)
         # Persistent first-dispatch guard, independent of a particular worker's process lifetime.

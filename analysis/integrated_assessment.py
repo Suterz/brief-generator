@@ -55,11 +55,25 @@ def action_shape(item):
 
 def obligations(key):
     """Preserve v3 obligations and count new independently asserting fields separately."""
+    if "alternative_locations" in key:
+        citations, edits = key["citations"], set(key["material"])
+        return {loc: {"material": loc in edits, "sources": sorted(citations.get(loc, []))}
+                for loc in sorted(edits | citations.keys())}
     legacy = required(key)
     expanded = {}
     if key.get("topic") == "28" and key["expected"] == "citation_repair":
         expanded["terms/2"] = ["d5-4-58"]
     return {loc: {"material": not refs, "sources": refs} for loc, refs in {**legacy, **expanded}.items()}
+
+
+def target_options(key):
+    wanted = obligations(key)
+    choices = [wanted]
+    for loc in key.get("alternative_locations", []):
+        if len(wanted) != 1 or key["expected"] != "material_correction":
+            raise ValueError("an alternate address must replace exactly one teaching link")
+        choices.append({loc: next(iter(wanted.values()))})
+    return choices
 
 
 def receipt_identity(source, audit, decision):
@@ -144,6 +158,22 @@ def exact_copy(rev, decision, key):
         get(expected, path[:-1])[path[-1]] = "".join([*parts, before[cursor:]])
     if result.content != expected:
         return False
+    if "alternative_locations" in key:
+        # The authored probes change only local sources or the expression and
+        # result of an existing calculation. All operand bindings stay fixed.
+        if any(a["operands"] != b["operands"] for a, b in zip(
+                rev.content["derivations"], result.content["derivations"], strict=True)):
+            return False
+        additions = key["citations"]
+        if (rev.local or {k: v["sources"] for k, v in result.local.items()} != additions or
+                candidate["authorization_changes"] != {
+                    loc: {"added": ids, "removed": []} for loc, ids in additions.items()}):
+            return False
+        for loc, ids in additions.items():
+            if (candidate["lineage"].get(loc) != [loc]
+                    or result.authorized(loc) != rev.authorized(loc) | set(ids)):
+                return False
+        return key["expected"] != "citation_repair" or result.targets == rev.targets
     if key["expected"] == "citation_repair":
         # These four controls require native fact links. Include scope/definition inheritance.
         door = key.get("topic") == "28"
@@ -166,10 +196,11 @@ def score(revision, key, audit, text, decision, reading, identity):
     answer = raw(text)
     items = proposals(answer)
     verify_reading(reading, identity, items, audit["execution"])
-    wanted, proposed = obligations(key), {}
+    options, proposed = target_options(key), {}
     for item in items:
         if shape := action_shape(item):
             proposed[item["location"]] = shape
+    wanted = next((choice for choice in options if choice == proposed), options[0])
     exact = exact_record(revision, answer, decision)
     structural = audit["execution"] and audit["contract"] == "pass" and not decision["errors"] and exact
     copy_ok = structural and exact_copy(revision, decision, key)
@@ -221,13 +252,29 @@ def publication(archive, worker, cases, notes):
     if set(notes) != {c[0] for c in cases}:
         raise ValueError("missing or extra graded cases")
     records, totals, old, cost, count = {}, Counter(), 0, 0, 0
+    authored = any(c[1]["block"] == "transfer" for c in cases)
+    if authored:
+        if not all(c[1]["block"] == "transfer" for c in cases):
+            raise ValueError("do not pool new and previously graded cases")
+        transfer = root.parent / "integrated-transfer-v1"
+        freeze = read(transfer / "manifest.json")
+        keys = read(transfer / "grading-key.json")
+        check_active_key(keys)
+        if (digest(freeze) != experiment.TRANSFER or digest(keys) != freeze["keys"] or
+                sorted(c[1]["case"] for c in cases) != sorted(keys)):
+            raise ValueError("changed transfer assessment")
     for label, source, revision, text, decision, audit, identity in cases:
         block, name = source["block"], source["case"]
-        keys = read(root / block / "grading-key.json")
-        check_active_key(keys)
-        if digest(keys) != manifest["blocks"][block]["config"]["key_sha256"]:
-            raise ValueError("changed key")
+        if not authored:
+            keys = read(root / block / "grading-key.json")
+            check_active_key(keys)
+            if digest(keys) != manifest["blocks"][block]["config"]["key_sha256"]:
+                raise ValueError("changed key")
         result = score(revision, keys[name], audit, text, decision, notes[label], identity)
+        totals.update({k: int(result[k]) for k in AXES})
+        if authored:
+            records[label] = {"source": source, "baseline_strict": None, **result}
+            continue
         path = block + "/outcomes.json"
         if sha(folder / path) != report[path]:
             raise ValueError("changed prior comparison")
@@ -241,10 +288,9 @@ def publication(archive, worker, cases, notes):
         count += len(matching)
         cost += sum(float(row["wall_seconds"]) for row in matching)
         records[label] = {"source": source, "baseline_strict": before["strict"], **result}
-        totals.update({k: int(result[k]) for k in AXES})
     receipt = read(archive / worker / "panel/complete.json")
     return {"worker": worker, "complete_sha256": digest(receipt), "assessment_code": sha(Path(__file__)),
-            "totals": dict(totals), "baseline": {"strict": old, "calls": count, "seconds": cost},
+            "totals": dict(totals), "baseline": None if authored else {"strict": old, "calls": count, "seconds": cost},
             "budget": receipt["budget"], "qualification_credit": 0, "records": records}
 
 

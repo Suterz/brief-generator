@@ -1,5 +1,44 @@
 # Integrated reviewer research
 
+## 25 December · subsequent development panels prepared offline
+
+Prediction: if the ownership change works, the four sound but undercited
+briefs can be corrected without changing prose. Recheck the separate
+problem of a sound objection supported by an invalid premise, and guard
+against regression on experimental scope. The prospective criteria and
+positions are in `integrated-rubric.md` and `scripts.research_q8_integrated`.
+Require a complete pass at each step before advancing.
+
+| Screen | Cases | Initial prompt tokens | Prior strict | Prior calls | Prior call hours |
+|---|---:|---:|---:|---:|---:|
+| Citations | 8 | 17,775 | 4/8 | 24 | 1.8774 |
+| Experimental scope | 8 | 17,438 | 8/8 | 29 | 2.2392 |
+| Conditions | 6 | 9,438 | 3/6 | 23 | 1.2332 |
+| Classroom 437 | 16 | 26,620 | 15/16 | 16 | 0.7124 |
+| Classroom 1437 | 16 | 26,620 | 13/16 | 16 | 0.8131 |
+| Fresh transfer | 26 | 52,753 | — | — | — |
+
+Prior counts are from the original diagnostic. Its classroom trials
+reviewed applications alone. All 16 new classroom requests have identical
+rendered prompts and token vectors across seeds. No model ran on these
+new panels. The first screen remains reserved; its ordered request digest
+`b9f7f77a…898ee8e` matches across checkouts.
+
+The saved packet sorts excerpt fields alphabetically; the web reader
+places the quote last. All 26 transfer strings differed despite identical
+token counts. For transfer read the actual saved bundle, verify its
+snapshots and require equality with the frozen packet. Preserve the
+original presentation for existing comparisons. Reordering incoming JSON
+members now gives the same web review request after binding. Fourteen
+hand-authored transfer corrections passed isolated application and
+reconstruction, including two mixed cases and the lamp calculation.
+Both previous fixture receipts remained unchanged. 364 tests passed.
+
+For historical position 18 the definition of bit depth explicitly means
+stored bits per sample, as used by the formula in `d1-4-1`. The more
+literal definition in `d1-4-2` adds no necessary premise for that
+calculation. Keep this idealized payload control as supplied.
+
 ## 25 December · memory during the earlier cancellations
 
 Test two explanations: a surge in committed allocations, or reclaim of

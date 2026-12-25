@@ -51,3 +51,46 @@ On failure preserve the first observations and stop broad progression.
 Distinguish scientific error, representation, drafting, missing review
 coverage, and runtime exhaustion before selecting a controlled comparison.
 After two failed interventions on the same problem, revisit the approach.
+
+## Subsequent unsealed development screens
+
+Use the same reading rules, one attempt per input, zero paid spend and
+all cases strict. Positions and order are in `scripts.research_q8_integrated`.
+Finish and assess a screen before progression. Any consequential change
+requires regression testing. Retain the results of failed screens.
+
+* **Citations (8)**: preserve the four supported controls. For the doorway
+  attach the continuation `d5-4-58` at `facts/f4`, `steps/1[1]` and
+  `terms/2`. Expect the native fact change to reach six addresses including
+  its scope. Record the two original targets and four original effects
+  separately. At the map cabinet, accession year and library closing day,
+  attach `s2` to `facts/f2` and `conclusion[0]` with inheritance at
+  `scopes/f2`. Totals: eight original findings, nine expanded findings,
+  fifteen effects. A shared dependency cannot supply an omitted finding.
+  Preserve all text, calculations, other authorizations and sources.
+* **Scope (8)**: keep the earlier submarine experiment plural. Correct the
+  three later assertions to one test animal (`facts/f4`, `steps/2[0]`,
+  `conclusion[2]`). Preserve course and trial data. For each of the other
+  three flawed conclusions retain the actual measurement: page-turning
+  tests on separate copies, germination counts, two ponds in spring.
+* **Conditions (6)**: a larger reflectance at fixed collection geometry
+  cannot settle the reading without adequate incident light. Higher rate
+  alone cannot order downloads of different sizes. Equal input or size
+  suffices, but other values can give the same result. Correct the two
+  flawed conclusions and the shadow result under the existing shadow rules.
+* **Classroom (16 at 437, then 16 at 1437)**: the input order, source
+  model, grades and expected locations come from the two diagnostic
+  `premises` blocks. Preserve each true conditional as well as the fully
+  specified cases. Correct the implicit and explicit omissions, retaining
+  capacities, quantities and thresholds. Score both seeds independently.
+* **Transfer (26)**: use `ClassroomTransfer/1` in its frozen order. Check
+  operands, independent assertions, scope, definitions and evidence routes
+  against the frozen key. In the missing drawer explanation either the
+  explanatory step or the conclusion can teach the pivot, opposite motion
+  and pin clearance. Require one sufficient repair there. The illegible
+  observation needs a specific request for the signed reading; assess
+  whether withholding protects the learner and identifies what is missing.
+  No comparable earlier result exists for these new lessons.
+
+Do not pool the classroom seeds, reuse a supported counterpart as a
+review of a changed brief, or credit any development screen as qualification.
