@@ -1,5 +1,30 @@
 # Integrated reviewer research
 
+## 25 December · prospective historical adjudication
+
+Prediction: at least one defect in the new definitions would be invisible
+to the original 835-address check. Across the added 190 scopes, 101
+definitions and 21 calculations, the two riverbank definitions make the
+identification depend on the viewer. Switching viewpoints falsifies that
+rule. The booklet definition needs the nesting source. The homophone
+definition and the doorway's statement of true size also have substantive
+binding gaps. A check of the complete wind-speed source confirmed all three
+operands on separate short lines; the original addition is supported.
+
+See [the prospective control decisions](../benchmarks/integrated-controls.md).
+The nine isolated corrections affect 22 targets. Twelve authorizations
+change, nine through local citations. The first independent verifier
+expected a separate stored citation for the homophone definition. Its
+own fact f4 already supplies the new passage in the copy. Checking the
+required evidence first, then comparing the native and local routes,
+confirmed the intended three changes there with no redundant copy.
+
+The resulting 33 controls have 1,153 addresses. Offline rendering costs
+173,357 prompt tokens in total, maximum 8,568. 357 tests passed. The
+originals and their v3 grades remain available unchanged. Use the new
+controls prospectively and test the originals as separate challenges.
+No semantic run or qualification credit was involved.
+
 ## 25 December · isolate errors introduced before review
 
 The archived synthesis packet for 02 includes a browser note giving the
