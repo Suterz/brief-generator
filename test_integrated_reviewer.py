@@ -1,10 +1,14 @@
 from copy import deepcopy
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 
 from briefgen.contracts import digest
 from briefgen.review_revision import Revision, inventory, origins_for
 from briefgen.reviewer_integrated import COMPARISONS, SUMMARY, decide, evidence_witness, messages, schema_for
+from scripts import research_q8_integrated as experiment
 from scripts.research_q8_integrated import PANELS, boundary
 from test_q8_resolution import LOC, READING, fixture
 
@@ -239,3 +243,33 @@ class IntegratedTests(TestCase):
         self.assertFalse(boundary(config, 17, 14399))
         self.assertTrue(boundary(config, 18, 1))
         self.assertTrue(boundary(config, 1, 14400))
+
+    def test_new_checkout_cannot_repeat_the_same_ordered_requests(self):
+        def inventory(version, seed):
+            prompts = {k: {"request_sha256": digest([k, seed])} for k in ("first", "second")}
+            return {"config": {"implementation": version, "max_calls": 2, "seed": seed},
+                    "order": list(prompts), "renders": prompts}
+
+        with TemporaryDirectory() as temp, patch.object(experiment, "launch") as launch, \
+                patch.object(experiment, "execute", side_effect=RuntimeError("offline stop")) as serve:
+            archive = Path(temp)
+
+            def dispatch(version, seed):
+                worker = archive / version
+                worker.mkdir()
+                inv = inventory(version, seed)
+                launch.return_value = {"inventory": inv, "pin": digest(inv),
+                                       "request_order_sha256": experiment.request_order(inv)}
+                experiment.run(archive, worker, (inv, {}, set()), None, live=True)
+
+            with self.assertRaisesRegex(RuntimeError, "offline stop"):
+                dispatch("one", 437)
+            record, = archive.glob("*.reserved")
+            self.assertEqual(record.read_text(), "one\n")
+            with self.assertRaisesRegex(ValueError, "reserved"):
+                dispatch("two", 437)
+            self.assertEqual(record.read_text(), "one\n")
+            self.assertEqual(serve.call_count, 1)
+            with self.assertRaisesRegex(RuntimeError, "offline stop"):
+                dispatch("three", 1437)
+            self.assertEqual(serve.call_count, 2)

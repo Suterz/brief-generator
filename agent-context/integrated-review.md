@@ -1,5 +1,22 @@
 # Integrated reviewer research
 
+## 25 December · reserve a first attempt across code changes
+
+At 23:44 UTC `05576ab` reached the simulated server for both the relation
+comparison and the authoring panel with their original reservations
+present in a disposable archive. All request bytes were unchanged.
+The implementation hash alone changed the reservation path. The initial
+eight requests were already protected separately.
+
+Keep the full inventory pin for replay. For new development experiments,
+use the ordered request digest for the exclusive reservation. Preserve
+the three frozen orders for their original checkouts. A simulated stop
+now prevents a second dispatch after a code change, while a different
+seed is distinct. `scripts.research_q8_integrated` with a simulated
+server refused all three old orders and reached the stub for citations
+and both classroom seeds. The three original checkouts still reproduce
+their full pins. 401 tests passed. No new inference or gate result.
+
 ## 25 December · where the order question and the missing notes began
 
 Prediction: the printing order could come from the visitor, an explicit

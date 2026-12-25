@@ -41,6 +41,12 @@ INSTALL = "q8-install-1214-a51f315"
 RUBRIC = REPO / "agent-context/integrated-rubric.md"
 TRANSFER = "60494715e4674c0f96e1ab84244ea539496e4c54d048c17090f6b8165020a426"
 INITIAL_REQUESTS = "b9f7f77a866af47e71faaf99e630df36d60037f562120425acf271eef898ee8e"
+# These checkouts use the older, implementation-dependent reservation names.
+FROZEN_REQUESTS = {
+    INITIAL_REQUESTS: "82497d9",
+    "792755bf2f1f1c44b0a0be035eba3a231c85237d72924383d0ec7ba8b32b62e9": "d58153a",
+    "30ddf4231795cd727a1b7912cf8ddd65cae84224fd8b55737c86837fbaaa53aa": "fccdd9f",
+}
 PANELS = {
     # Seed, serving hours and one-based positions in the published order, never label order.
     "science": (437, 10, [
@@ -173,6 +179,10 @@ def prepare(archive, tokenizer, panel):
     return inventory, jobs, ids
 
 
+def request_order(inventory):
+    return digest([inventory["renders"][name]["request_sha256"] for name in inventory["order"]])
+
+
 def launch(archive, worker, inventory, *, live):
     pin, panel = digest(inventory), inventory["config"]["panel"]
     start, spec = (read(worker / name) for name in ("started.json", "launch.json"))
@@ -189,6 +199,7 @@ def launch(archive, worker, inventory, *, live):
                  or process_identity(spec["pid"]) != spec["identity"]):
         raise ValueError("unexpected live supervisor")
     return {"worker": worker.name, "revision": revision, "pin": pin, "inventory": inventory,
+            "request_order_sha256": request_order(inventory),
             "launched": sha(worker / "launch.json"), "started": sha(worker / "started.json")}
 
 
@@ -311,14 +322,17 @@ def run(archive, worker, prepared, tokenizer, *, live):
     spec = launch(archive, worker, inventory, live=live)
     out = worker / "panel"
     if live:
-        requests = [inventory["renders"][name]["request_sha256"] for name in inventory["order"]]
-        if digest(requests) == INITIAL_REQUESTS:
-            raise ValueError("the initial scientific screen is reserved at 82497d9")
+        order = spec["request_order_sha256"]
+        if order in FROZEN_REQUESTS:
+            raise ValueError(f"these requests are reserved at {FROZEN_REQUESTS[order]}")
         out.mkdir()
         first_write(out / "experiment.json", spec)
-        # Persistent first-dispatch guard, independent of a particular worker's process lifetime.
-        with (archive / ("integrated-" + spec["pin"] + ".reserved")).open("x") as stream:
-            print(worker.name, file=stream)
+        # A change to code, analysis or rubric alone must never buy another attempt.
+        try:
+            with (archive / f"integrated-{order}.reserved").open("x") as stream:
+                print(worker.name, file=stream)
+        except FileExistsError as error:
+            raise ValueError("these ordered requests are already reserved") from error
     elif (read(out / "experiment.json") != spec or int((worker / "exit-code").read_text()) != 0
           or read(worker / "ended.json")["code"] != 0):
         raise ValueError("worker did not finish the specified workload")
