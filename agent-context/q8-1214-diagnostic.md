@@ -1,5 +1,50 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## 25 December · second stop and a limit on session length
+
+At 13:21:22.429 UTC the last of 5,135 samples showed 1,277,076 KiB of
+swap for PID 105980. The monitor stopped the worker. The server canceled
+task 100462, `brief-23.explanations`, during generation. The native input
+has 8,120 tokens; the last prompt and generation progress messages report
+8,116 and 4,863 respectively. Neither is returned usage. Preserve the
+reservation, input, render and wire body. There is no answer, reasoning
+text, usage, ID, verification, settlement or slot release for 073.
+
+* All 296 files agree between hosts (index `61a0d9a0…de6a9eec`). All
+  34 previous calls on that server have independent settlements and slot
+  releases. The worker exited with code 1. Shutdown completed within
+  the normal timeout. At 13:21:59.029 UTC the owner was absent, the
+  three leases available, no compute clients active, GPU use 1 MiB and
+  OOM kills zero. The separate `interruption-073-release.json` is
+  `ad1fd3b5…44b1b667`. Charge the entire 1,206.087 seconds from the end
+  of 072 through that observation. Leave missing measurements blank.
+* Both stops followed long sessions. Over the first six hours, the
+  respective process swap peaks were 89,848 and 112,696 KiB. The second
+  rise began at 13:02:51.963, before the 13:16:25 firmware metadata job.
+  The earlier operating system upgrade does not explain both onsets.
+  From 13:00 to 13:20, `sar` showed anonymous memory falling from
+  3,215,420 to 2,345,844 KiB as cached memory and available RAM rose.
+  This is consistent with [page reclaim](https://docs.kernel.org/admin-guide/mm/multigen_lru.html).
+  [VmSwap](https://man7.org/linux/man-pages/man5/proc_pid_status.5.html)
+  measures private anonymous data. No individual allocation or cause
+  was established. Keep the original thresholds and host settings.
+* Predict that closing the server between calls after 18 settlements
+  or four hours of settled calls, whichever comes first, will reduce
+  exposure to a third stop. This is a serving precaution. Session
+  length, packet size, and workload vary together. Check each new
+  interval independently, including startup, teardown and the complete
+  ledger before another launch. Do not interrupt a call to checkpoint.
+* With `220b44f` first on the module path, use `-m analysis.diagnostic_tail
+  --check <workers in order>` to reconstruct an unfinished chain and
+  `--audit` for the finished chain. Keep the original incident reader
+  byte-for-byte. Both hosts confirmed head `1868a964…005c2eb3` after
+  283 primary attempts, 24 conditional calls, 93,067.245 charged call
+  seconds, 93,294.314 serving seconds and $0. Only 074,
+  `brief-23.bindings`, reached the intercepted dispatch. Tests also
+  exercised a checkpoint before a writer, altered evidence, ambiguous
+  cancellation and repeated work. Continue only the unattempted suffix
+  with the original reviewer, settings and workflow.
+
 ## 25 December · separating citation proposals from isolated reviews
 
 Can the reviewer identify every necessary local attachment and still
