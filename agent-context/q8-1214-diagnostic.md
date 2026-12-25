@@ -1,5 +1,51 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## 25 December · second scheduled checkpoint and the citation instructions
+
+Could a text reviewer propose an invalid citation while satisfying its
+response schema? Compare the two text instructions, required fields and
+permitted location/source pairs with the local maps, then check the
+submitted items in isolation. All 182 factual and explanation requests
+say both “choose citation repair” and “Leave citation additions to the
+binding task.” A finding in either role requires a text replacement.
+The schema lists locations and sources separately. In both roles at
+least one unauthorized combination was available on 6/18 matched,
+2/40 development and 32/33 historical briefs, or 38/89 distinct briefs.
+
+For the four distinct citation defects, seven text answers used those
+combinations to propose ten invalid actions. All passed the JSON schema.
+The location check rejected the source each time. At 17:33 UTC on
+24 December, for example, the library answer correctly described the
+citation gap, then repeated both original sentences as text edits using
+the unbound source. The lost binding actions are observable. The effect
+of the competing instructions remains a hypothesis. Defer any change
+until planning.
+
+On topic 17, `d2-2-3[563:595]` gives a possible dictionary size. The
+word “often” at offset 74 refers to what raw chords look like. No
+frequency of dictionary sizes is given. Both text reviewers identified
+the distinction at the conclusion. One draft also drops the preceding
+explanation of the chord. Check the final writer answer independently
+and retain the frozen positive label.
+
+* 16:45:39–19:57:30 UTC. Calls 092–109 all settled and released; zero
+  hazards in 2,292 samples. Peak RSS 58.0807 GiB, VRAM 23,828 MiB and
+  process swap 0.1382 GiB. Both hosts matched the 166 files at
+  `b4045794…dbe0a867` and segment `65093269…810c3e48`. The local
+  reconstruction gave 319 primary attempts, 24 conditional calls,
+  116,225.073 charged seconds, 116,538.652 serving seconds and $0.
+* A separate read-only observer reported an interruption on file
+  creation. A temporary file reproduced the empty read before close.
+  Both closed status records give exit 0. The journal, checkpoint and
+  subsequent reservation agree on head `0d918254…98213f56`. No
+  operational decision or dispatch depended on that observer.
+* The server at 19:58:00 (PID 132164, supervisor 132108) began with
+  reservation 110, `brief-35.explanations`, request `cca9933f…ef374694`.
+  The final brief spans the checkpoint. Verify both sessions and every
+  conditional call in one ordered replay before sealing. All 325
+  development tests, 34 analysis tests against the pinned modules and
+  150 links in the first four reports passed.
+
 ## 25 December · first scheduled checkpoint and the repeated doorway review
 
 Would a repeat reproduce the same failure at the same step? The six
