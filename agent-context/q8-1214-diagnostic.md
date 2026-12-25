@@ -1,5 +1,43 @@
 # B-direct/1 · authorized diagnostic · 24 December 2026
 
+## 25 December · first scheduled checkpoint and the repeated doorway review
+
+Would a repeat reproduce the same failure at the same step? The six
+doorway inputs, including the seed, matched the earlier matched block.
+All six completion IDs were fresh. Independently reading the new finals
+and replaying the frozen parser yielded these provisional comparisons:
+
+* At 16:10:35 UTC the factual answer for `brief-29` correctly identified
+  the missing continuation and also submitted two text changes using
+  that unbound source. One inserted just “their”; one repeated the text.
+  In the matched block this role cleared the teaching. The explanation
+  answer again submitted an invalid material action. Bindings identified
+  both necessary locations with the unique passage `d5-4-58[1:132]`.
+  Neither attachment survived. The valid counterpart passed both times.
+* All six recorded target sets agreed. Only five submitted location sets
+  and five scientific judgments agreed. Neither the final text nor the
+  reasoning hash repeated in any of the six comparisons. Preserve both
+  observations; use the first for distinct-brief counts.
+* A different boundary appears at topic 10. The standalone visual
+  comparison needs the Richter figures from `d1-4-1[471:673]`. It only
+  authorizes the moment-magnitude estimate and its calculation. Offline
+  copy construction failed for this otherwise valid attachment, as it
+  did for the five local additions in 09 and 14. The key remains frozen.
+  Confirm the original outcomes and copy errors after full replay.
+
+The first session with a scheduled checkpoint began at 13:29:36 UTC
+and ended at 16:45:10. All 18 calls (074–091) settled and released
+their slots. Peak process swap was 0.1583 GiB in 2,337 safety samples.
+Both hosts matched all 166 files at `45508598…bb04594a`. A clean interval
+alone cannot establish the cause of the earlier stops. Continue with
+unchanged limits. Both journal reconstruction and the next reservation
+gave head `89e8e181…fa9ae4d5`, 301 primary attempts, 24 conditional calls,
+104,757.615 charged call seconds, 105,028.250 serving seconds and $0.
+The fresh server (PID 125907, supervisor 125851) began at 16:45:39 with
+the unattempted 092, `brief-30.recorded_facts`. Its request digest is
+`6433a917…66eac9d6`. All 91 historical role assessments through this
+checkpoint matched their original response identities or cancellations.
+
 ## 25 December · distinguishing individual and combined validation failures
 
 Do all proposals in a rejected answer fail the field checks? The parser
