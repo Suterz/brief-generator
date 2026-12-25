@@ -296,7 +296,10 @@ def numbered_content(content, *, mechanical_only=False):
     ids = ["intro", *(f"step-{i}" for i in range(1, len(chain)-1)), "conclusion"]
 
     def name(ordinal):
-        if not 0 <= ordinal < len(ids):
+        # JSON Schema also accepts integer-valued numbers written as e.g. 1.0.
+        if isinstance(ordinal, float) and ordinal.is_integer():
+            ordinal = int(ordinal)
+        if type(ordinal) is not int or not 0 <= ordinal < len(ids):
             raise ValueError(f"step number {ordinal} is not in the explanation")
         return ids[ordinal]
 

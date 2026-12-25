@@ -1,5 +1,38 @@
 # Integrated reviewer research
 
+## 25 December · original first drafts and authoring experiment
+
+Were the errors introduced in synthesis, normalization or later repair?
+The 27 original response, output and first-brief files matched on both
+hosts. Their inventory under `reports-1214/integrated-authoring-v1/`
+`prior-outputs` has digest `62c0a663…0ebf78aa`. All nine submitted contents
+matched the saved drafts after mechanical numbering. On 1 December at
+15:08:09 UTC the folded-sheet draft already used the distance factor in
+fact f6 and omitted it in the comparison. On 4 December at 03:13:08 UTC
+the printing draft already imposed keyblock-first order in the conclusion.
+Neither brief's content changed on the way to the active bank.
+
+Eight archived first drafts passed the current mechanical reconstruction.
+The 3 December 13:13:11 seal draft reported 89.6969696969697 as the
+exact result of 444/495 times 100. The saved revision 3 fixes the numeric
+field to 2960/33 and retains the plural claim about the single test
+animal. Score numerical validity and population scope independently.
+Reversing the numbering on the nine active briefs and reconstructing
+gave nine content matches. A separate test found that an ordinal written
+as `0.0` passed the integer schema and crashed indexing. Accept integral
+ordinals through the ordinary numbering function. Fractional, boolean
+and out-of-range ordinals fail. Tests: 375 passed.
+
+The nine old IQ2 calls used 38,092 prompt and 14,039 generated tokens in
+1,528.929 seconds. Use them for provenance only. The new `authoring`
+panel alternates presentation order within the two studies. Identical
+requests share one observation. `integrated-author-rubric.md` defines
+the separate evaluation. Inventory
+`cca8aa638a279d3148dd03366d7c028922ec0b8fb27cf25bd4a28c04523d7387`,
+17 requests, 72,781 prompt tokens, at least 2,639 tokens spare. The
+reviewer panels' ordered request digests are unchanged. No new drafts
+were generated.
+
 ## 25 December · design after the first submitted printing review
 
 At 22:15:34 UTC the first submission at `82497d9` (`81fb64c5…4aed805b`)

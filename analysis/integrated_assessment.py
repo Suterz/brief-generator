@@ -226,6 +226,8 @@ def score(revision, key, audit, text, decision, reading, identity):
 def answers(archive, worker, tokenizer):
     directory = archive / worker / "panel"
     spec = read(directory / "experiment.json")
+    if spec["inventory"]["config"]["panel"] not in experiment.PANELS:
+        raise ValueError("only reviewer submissions can be graded here")
     inv, jobs, prior = experiment.prepare(archive, tokenizer, spec["inventory"]["config"]["panel"])
     experiment.run(archive, directory.parent, (inv, jobs, prior), tokenizer, live=False)
     complete = read(directory / "complete.json")

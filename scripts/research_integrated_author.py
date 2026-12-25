@@ -1,4 +1,4 @@
-"""Prepare controlled authoring comparisons from authenticated synthesis requests, without inference."""
+"""Authenticated inputs and mechanical recovery for controlled authorship experiments."""
 import argparse
 from copy import deepcopy
 import json
@@ -20,6 +20,8 @@ from scripts.research_q8_json_repair import decode
 
 
 ORIGINALS = "5e3738a40f80ea0841cf4059a7f60541e367e3baab33572d302ad7c6a5c18444"
+PREFLIGHT = "b779bcf8f2556bdd1d56e87756fd99e8d54129aa322a76ffbb68ba14f5311cd1"
+PROTOCOL = "Authoring/1"
 STUDIES = {"summary": ("02", "05", "08", "12", "16", "28"),
            "context": ("28", "14", "15", "18")}
 SKILL = SYNTH / "web.md"
@@ -115,6 +117,58 @@ def preflight(root, originals, tokenizer):
             comparisons[f"{arm}/{topic}"] = {"control": digest(control), "treatment": digest(treatment), "same": same}
     return {"protocol": "AuthorInputs/1", "skill_sha256": sha(SKILL), "originals": ORIGINALS, "cases": cases,
             "comparisons": comparisons, "renders": renders, "qualification_credit": 0, "inference_calls": 0}
+
+
+def order(comparisons):
+    """Alternate which arm comes first. Each distinct request is made once."""
+    seen = {}
+    for arm, topics in STUDIES.items():
+        for i, topic in enumerate(topics):
+            pair = comparisons[f"{arm}/{topic}"]
+            options = [("control", pair["control"]), (arm, pair["treatment"])]
+            for name, pin in options[::-1] if i % 2 else options:
+                if pin in seen:
+                    if seen[pin] != topic or not (name == "control" or pair["same"]):
+                        raise ValueError("unexpected duplicate synthesis request")
+                    continue
+                seen[pin] = topic
+                yield topic, "control" if pair["same"] else name, pin
+
+
+def dispatches(archive, tokenizer):
+    directory = archive / "reports-1214/integrated-authoring-v1"
+    originals = directory / "originals"
+    prepared = read(directory / "preflight.json")
+    if digest(prepared) != PREFLIGHT or preflight(archive.parent, originals, tokenizer) != prepared:
+        raise ValueError("authoring study differs from the frozen preflight")
+    active = read(ACTIVE_MANIFEST)
+    routes = active["accepted"] | active["flawed"]
+    ordered = list(order(prepared["comparisons"]))
+    if len(ordered) != 17 or {pin for _, _, pin in ordered} != prepared["renders"].keys():
+        raise ValueError("incomplete authoring comparison")
+    for topic, arm, pin in ordered:
+        path, = originals.glob(f"*/{topic}/synthesize-01.input.json")
+        bundle, packet, _ = source_bundle(archive.parent, active, path)
+        job = request(packet, arm)
+        if digest(job) != pin or offline_render(tokenizer, job) != prepared["renders"][pin]:
+            raise ValueError("authorship arm changed after preflight")
+        ref = {"topic": topic, "arm": arm, "original_sha256": digest(packet), "bundle_sha256": digest(bundle)}
+        yield ref, job, (bundle, archive.parent / routes[topic] / "retrieval", packet)
+
+
+def generation(inputs, final, *, execution):
+    """Bind a first draft without adjudicating its scientific content or attempting repairs."""
+    bundle, retrieval, packet = inputs
+    check_source(bundle, packet)
+    bind(bundle, retrieval)
+    result = {"execution": execution, "final_sha256": digest(final), "recovered": False, "release": False}
+    if not execution:
+        return {**result, "error": "unverified execution"}
+    try:
+        draft = recover(bundle, retrieval, packet, final)
+    except (ValueError, ArithmeticError) as error:
+        return {**result, "error": str(error)}
+    return {**result, "recovered": True, "bundle": draft, "bundle_sha256": digest(draft)}
 
 
 def main():

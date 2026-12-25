@@ -15,6 +15,7 @@ from briefgen.review_bundle import bind
 from briefgen.review_revision import Revision
 from briefgen import reviewer_integrated as reviewer
 from briefgen.runtime import process_identity, sha
+from scripts import research_integrated_author as author
 from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_benchmark_scope import check_active_request
 from scripts.research_q8_audit import check_sequence, read_session, upstream
@@ -130,6 +131,19 @@ def authored(root, positions):
 
 def prepare(archive, tokenizer, panel):
     root, manifest, ids = baseline(archive)
+    if panel == "authoring":
+        jobs, renders, sources = {}, {}, {}
+        for i, (ref, request, inputs) in enumerate(author.dispatches(archive, tokenizer), 1):
+            label = f"draft-{i:03}"
+            renders[label] = {**offline_render(tokenizer, request), "request_sha256": digest(request)}
+            sources[label] = ref
+            jobs[label] = (request, inputs)
+        config = {"protocol": author.PROTOCOL, "panel": panel, "seed": 437, "model": MODEL,
+                  "model_sha256": WEIGHTS, "preflight": author.PREFLIGHT, "implementation": implementation(),
+                  "rubric_sha256": sha(RUBRIC.with_name("integrated-author-rubric.md")), "active_manifest": ACTIVE_SHA,
+                  "retries": 0, "api_usd": 0, "max_calls": 17, "max_seconds": 18 * 3600, "qualification_credit": 0,
+                  "checkpoint_calls": 18, "checkpoint_seconds": 4 * 3600}
+        return {"config": config, "order": list(jobs), "renders": renders, "sources": sources}, jobs, ids
     seed, hours, positions = PANELS[panel]
     comparisons = panel == "science-relations"
     jobs, renders, sources = {}, {}, {}
@@ -212,7 +226,7 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
     audits = {}
     for i in range(before, len(order)):
         label = order[i]
-        request, revision = jobs[label]
+        request, inputs = jobs[label]
         kind, render = authorize(inventory, i, label, request, tokenizer)
         entry = attempt(budget, folder, i, label, kind, request)
         reservation = folder / f"{i+1:03}.attempt.json"
@@ -231,8 +245,12 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
         audits[label] = audit
         ids.add(audit["raw_id"])
         message = read(folder / f"{label}.response.json")["choices"][0]["message"]
-        decision = reviewer.decide(revision, message.get("content") or "", execution=audit["execution"],
-                                   comparisons=config.get("basis") == "comparisons")
+        final = message.get("content") or ""
+        if config["protocol"] == author.PROTOCOL:
+            decision = author.generation(inputs, final, execution=audit["execution"])
+        else:
+            decision = reviewer.decide(inputs, final, execution=audit["execution"],
+                                       comparisons=config.get("basis") == "comparisons")
         decision_path = folder / (label + ".decision.json")
         event["decision_sha256"] = digest(decision)
         budget.settle(event)
@@ -333,7 +351,7 @@ def main():
     source = cli.add_mutually_exclusive_group(required=True)
     source.add_argument("--root", type=Path)
     source.add_argument("--archive", type=Path)
-    cli.add_argument("--panel", choices=PANELS, required=True)
+    cli.add_argument("--panel", choices=(*PANELS, "authoring"), required=True)
     cli.add_argument("--tokenizer", type=Path)
     cli.add_argument("--pin")
     mode = cli.add_mutually_exclusive_group()
