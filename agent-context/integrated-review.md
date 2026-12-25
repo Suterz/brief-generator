@@ -1,5 +1,36 @@
 # Integrated reviewer research
 
+## 25 December · native emission of authorized evidence
+
+Prediction: grouping the assertion address with the IDs permitted there
+should exclude all 2,187 unauthorized choices and preserve the other
+2,574 choices, empty grounds and all 13 supplied correction sets. Use
+`analysis.integrated_grammar` with the vocabulary-only parser and fixed
+candidate sampler. The only inputs are the 33 active originals, generated
+grammar probes and the 13 corrections (nine prospective controls, four
+active negatives). No prior answer enters the sampler. No generation.
+
+The original grammar admitted all 4,761 combinations. The grouped one
+excluded all 2,187 incorrect combinations and admitted the 2,574 authorized
+ones. Both allowed 1,147 empty lists and 33 empty reviews. Yet **both
+blocked seven of the 13 corrections**, all four citation sets and three
+mixed sets. Every first block is token 22551, `source` immediately inside
+the first attachment. JSON Schema accepted the same 13 sets. Test the
+order of the two members before drawing any conclusion about whether a
+valid attachment is expressible. The native parser sees the wire schema's
+alphabetical property order. The old sampling study also observed an
+ordering constraint on required fields.
+
+Workstation `--root <cohort-root> --out <new-folder>` at low CPU priority,
+CUDA hidden, used 18.68 s including setup, 316,372 KiB peak child RSS.
+An outer wrapper tried to read the native diagnostics as UTF-8 and failed
+after completion. The three output files were complete and matched on both
+machines; `--archive <receipts> --tokenizer <tokenizer> --out
+<receipts>/reports-1214/integrated-grammar-v1` verified 663,317 candidate
+token IDs and summary `dca0356f…06da093d`. Tests: 396 brief, 123 story.
+This analysis has no effect on any live request or grade. The original
+unnecessary qualifications and open questions would still block review.
+
 ## 25 December · distinguish a test copy from a continued job
 
 At 23:11 UTC the workstation replay at `9381dd6` stopped with “no durable
