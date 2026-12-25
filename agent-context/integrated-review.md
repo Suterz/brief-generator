@@ -1,5 +1,34 @@
 # Integrated reviewer research
 
+## 25 December · transfer controls frozen before reading the initial finals
+
+Prediction: a general reviewer will preserve the same good inference when
+its wording, quantities, evidence route or surrounding lesson changes.
+`analysis.integrated_transfer` created `reports-1214/integrated-transfer-v1`
+from authored classroom records. The unsealed manifest digest is
+`60494715e4674c0f96e1ab84244ea539496e4c54d048c17090f6b8165020a426`.
+No previous model output or reserved collection supplied a case. The
+26 cases have 11 clearances, 11 text or structured corrections, one
+citation repair, two mixed repairs and one genuine missing record.
+
+The dispatch rules distinguish a mandatory order from two prerequisites.
+The lamp worksheet separates a correct total from an invalid explanation
+and a correct product from a wrong time operand. The cart separates
+capacity, initial load and threshold. The drawer needs the pivot and pin
+motion; its paint color is optional. The gauge changes only the evidence
+route in three versions, then changes the recorded value or legibility.
+Survey variants isolate term and population scope. Each wax-pad lesson
+has 40 targets including two calculations, a worked comparison and a
+transfer. One variant repeats an unsupported trial count in three fields.
+
+Two independent builds produced the same manifest. Each case binds to
+its synthetic snapshots. The initial reviewer would use 52,753 prompt
+tokens in total (1,550–4,164 per request); zero inference calls were
+made on these controls. 351 tests passed. Reserve this collection for
+the targeted transfer phase. Require 26/26 strict with a specific request
+for the missing signed reading on the undecidable case. Keep the key
+separate; these controls cannot contribute to independent qualification.
+
 ## 25 December · isolated revisions from actual retrieved documents
 
 Prediction: a citation at one assertion can survive the complete web
