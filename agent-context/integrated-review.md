@@ -1,5 +1,33 @@
 # Integrated reviewer research
 
+## 25 December · offline checks and measurement
+
+The model experiment is frozen at `82497d9`, inventory
+`5276fc7e40f0b33570a0e04f4583cc5bc6666fe70063345231490ccd38f77e1f`.
+Local and workstation suites passed 337 tests each before dispatch.
+Offline reconstruction matched all original evidence maps (18 matched,
+40 development, 16 application and 33 historical inputs). Historical
+addressability increased from 835 to 1,147. The largest historical
+render was 8,561 tokens; both printing variants used 4,074. This says
+nothing about how completely the model will review them.
+
+`analysis/integrated_assessment.py` runs against the original detached
+checkout with the analysis directory and CPU tokenizer library on
+`PYTHONPATH`. Use `finals` before `revisions`, then supply independent
+identity-bound assessments in `score`. It checks submitted and executed
+actions separately, including the actual result of each replacement.
+Failure injections for altered revisions, readings, evidence, witnesses,
+premises and harmful repairs all blocked strict credit (341 tests passed).
+
+For a future expanded citation screen, the doorway definition at `terms/2`
+independently asserts true size and shape under parallel projection.
+Its facts f3 and f4 authorize only d5-4-57, ending at "picture plane to".
+Require d5-4-58 there, in addition to the two original findings. Propagation
+also covers `scopes/f4` (the fact's own scope). Report the original two
+targets and four map effects separately from the prospective three and six.
+The three compact cases add the scope of f2 as a propagation effect only.
+The scope labels themselves make no separate scientific assertion.
+
 ## 25 December 2026 · initial development experiment
 
 At 05:33 and 12:09 UTC the B-direct/1 campaign cleared two unsupported
