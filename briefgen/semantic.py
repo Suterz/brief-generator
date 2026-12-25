@@ -231,7 +231,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
         if pack is None:
             pack = research(out, call, request, assignment, research_revision, feedback, prior=partial_evidence,
                             source_checkpoint=source_checkpoint)
-        packet = packet_for(out, request, assignment, pack)
+        packet = packet_for(out, request, assignment, pack, research_revision=research_revision)
         content = call("synthesize-01", SYNTH / "web.md", packet, numbered_content_schema(packet, web=True), 3100)
         brief = make_brief(request, pack, numbered_content(content, mechanical_only=True), 1)
 

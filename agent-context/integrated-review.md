@@ -1,5 +1,61 @@
 # Integrated reviewer research
 
+## 25 December · where the order question and the missing notes began
+
+Prediction: the printing order could come from the visitor, an explicit
+browser suggestion in the author input, or an inference from a research
+question. On 3 December at 14:30:35 UTC the planner added “printing order
+of blocks” to question 2. The visitor asked how successive impressions
+form an aligned image. At 21:38:44 `browse-03-05` proposed checking
+“keyblock first, then color blocks”. This was a question. The retrieved
+text and the final neighboring text give no such sequence. The last
+browser call closed the gaps. Of the fields delivered to synthesis, only
+the research requirements mention order. The first draft made the sequence
+a fact on 4 December at 03:13:08. This identifies a possible influence;
+it cannot establish causality.
+
+The 29 active plans match the submitted planning answers after numbering
+and three archived scope reviews. They contain 113 questions. Eight have
+no direct fact link. Some are answered by applying other facts, as with
+sheet arithmetic. A count of links cannot decide whether a lesson meets
+its objective. The older scope pass on 20 even retained a demand for a
+formal definition of “Collection” in the license. Do not add that pass
+to the reviewer on this evidence.
+
+Two mechanical faults were reproducible at `d4a86b4`. The saved call ID
+at interruptions `browse-03-06` and `browse-04-05` was `d3-1.8`, the last
+section in `keep`. Use a distinct variable for the call. At 23:34:36 on
+25 December a revision-four synthesis saw empty notes and gaps. Its first
+draft always used revision one. Pass the current research revision, as
+already done when preparing repairs.
+
+With browser answers supplied from the archive, `prepare --web
+--research-from` reproduced all four old synthesis inputs before the fix.
+Afterward it restored ten notes (14: two, 15: five, 16: one, 28: two) and
+one optional enrollment gap on 15. Five of six browser requests matched
+exactly; 14's last request uses the current 220-character preview of the
+same previously retained passage. All synthesis excerpts, sources, plans
+and objectives stayed intact. Changed quotes, a changed request and a
+substituted browser answer all stopped replay. All five ordinary inputs
+reconstructed unchanged. No new model call or ticket. 400 tests passed.
+
+Notes are fallible. In particular the 28 note attributes the complete
+true-size statement to the earlier passage. The effect on authorship
+remains unmeasured. Keep the frozen 17 requests as prepared:
+16 and 28 are empty-note controls because their **submitted** synthesis
+inputs were empty. The current Q8 renders of 14, 15, 16 and 28 cost an
+additional 194, 411, 107 and 160 tokens respectively. The 15 input needs
+8,446 prompt tokens. Its old 8,192-context IQ2 attempt ended after 182
+tokens; the archived completed draft used a 12,288 context. Preserve both.
+
+`python3 -B -m analysis.integrated_research --archive <receipts> --tokenizer
+<tokenizer> --out <receipts>/reports-1214/integrated-research-v1/replay.json`
+verifies 217 saved files in `inputs` and `resume`. Replay digest
+`2392cb34…7b28dcbd`. The 29 planning calls, three scope calls and 21
+printing browser calls used 73,956 prompt and 11,614 completion tokens
+in 2,180.443 seconds in the archive. Neither this investigation nor the
+public handoff changes the ordered requests in either scientific panel.
+
 ## 25 December · independent readings and the printing counterpart
 
 At 23:22:47 UTC `review-005` (`aa92e5a3…c12e4893`) proposed eight

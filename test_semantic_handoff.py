@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from briefgen import semantic
-from briefgen.contracts import read
+from briefgen.contracts import read, save
 from briefgen.protocol import assignment_with_ids
 from briefgen.semantic import patch_content, prompt_passage
 from briefgen.workflow import Stop
@@ -28,6 +28,33 @@ class SemanticHandoffTests(unittest.TestCase):
         original["requirements"].append({"id": "r1", "question": "Where?"})
         with self.assertRaisesRegex(ValueError, "ambiguous"):
             assignment_with_ids(original)
+
+    def test_first_draft_uses_the_current_research_revision(self):
+        request = {"material": []}
+        assignment = {"requirements": [{"id": "rule", "question": "When can the crate leave?"}]}
+        evidence = {"passages": [], "sources": []}
+        seen = []
+
+        def draft(name, _skill, packet, _schema, _tokens):
+            self.assertEqual(name, "synthesize-01")
+            seen.append(packet)
+            raise Stop("test", "Captured the input before authoring.")
+
+        with TemporaryDirectory() as folder:
+            out = Path(folder)
+            for i in (1, 4, 5):
+                save(out / f"support-{i:02}.json",
+                     {"support_notes": [{"claim": f"Note {i}"}], "open_gaps": [f"Gap {i}"]})
+            for i in (1, 4):
+                with self.assertRaises(Stop):
+                    semantic.run(out, draft, request, assignment, [], research_revision=i,
+                                 completed_evidence=evidence)
+            self.assertEqual(seen[0]["support_notes"], [{"claim": "Note 1"}])
+            self.assertEqual(seen[0]["research_open_gaps"], ["Gap 1"])
+            self.assertEqual(seen[1]["support_notes"], [{"claim": "Note 1"}, {"claim": "Note 4"}])
+            self.assertEqual(seen[1]["research_open_gaps"], ["Gap 4"])
+            self.assertEqual(seen[1]["passages"], [])
+            self.assertEqual(seen[1]["unmapped"], ["rule"])
 
     def test_targeted_patch_does_not_rebuild_the_example_or_calculations(self):
         brief = {"steps": [{"explanation": "Incorrect", "id": "step-1"}],

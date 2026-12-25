@@ -87,6 +87,22 @@ class PublicWebTests(unittest.TestCase):
             receipt = json.loads((Path(directory) / "research-interruption-01.json").read_text())
             self.assertEqual(receipt["action"], command)
             self.assertEqual(receipt["observation"]["available_document_ids"], [])
+            self.assertEqual(receipt["model_call"], calls[-1])
+
+    def test_interruption_with_a_keep_names_the_browser_call(self):
+        request = {"question": "What happens?", "objective": "Explain the rule",
+                   "audience": "Beginners", "scope": [], "material": []}
+        assignment = {"searches": ["public rule"], "requirements": [{"id": "rule", "question": "Which?"}]}
+        mark = {"section": "d3-1.2", "requirements": ["rule"], "claim": "A rule.", "rationale": "The rule."}
+        command = {"action": "read", "value": "Read d3-1.2", "keep": [mark], "open_gaps": []}
+        with TemporaryDirectory() as directory, patch.object(browser, "search",
+                return_value={"provider": "test", "admitted": []}):
+            out = Path(directory)
+            with self.assertRaises(Stop):
+                browser.research(out, lambda *_: command, request, assignment, 4, [])
+            receipt = json.loads((out / "research-interruption-04.json").read_text())
+            self.assertEqual(receipt["model_call"], "browse-04-02")
+            self.assertEqual(receipt["action"]["keep"], [mark])
 
     def test_arithmetic_return_names_exact_value_for_a_rounded_decimal(self):
         expression = "444 / 495 * 100"

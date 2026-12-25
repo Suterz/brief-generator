@@ -337,22 +337,22 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                   "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
                   "support_notes": support[-12:]}
         packet_hash = digest(packet)
-        label = f"browse-{revision:02}-{step:02}"
+        model_call = f"browse-{revision:02}-{step:02}"
         if packet_hash in sent_packets:
-            checkpoint("identical research input would repeat a cached model call", next_call=label,
+            checkpoint("identical research input would repeat a cached model call", next_call=model_call,
                        input_sha256=packet_hash)
         sent_packets.add(packet_hash)
         try:
-            plan = call(label, SKILL, packet, ACTION, 700)
+            plan = call(model_call, SKILL, packet, ACTION, 700)
         except RuntimeError as error:
             if "exceeds the available context size" in str(error):
-                checkpoint(str(error), next_call=label, input_sha256=packet_hash)
+                checkpoint(str(error), next_call=model_call, input_sha256=packet_hash)
             raise
         if plan["action"] in {"clarify", "unsupported", "no_progress"} and plan["value"].strip():
             disposition = {"clarify": "caller_input_required", "unsupported": "unsupported_after_research",
                            "no_progress": "repeated_failure_without_progress"}[plan["action"]]
             save(out / f"research-stop-{revision:02}.json", {
-                "model_call": f"browse-{revision:02}-{step:02}", "status": disposition, **plan,
+                "model_call": model_call, "status": disposition, **plan,
             })
             raise Stop(disposition, plan["value"])
         problems = []
@@ -418,7 +418,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
             if stalled in stalled_commands:
                 reason = ("same rejected browser command against unchanged state" if observation.get("error")
                           else "same browser observation with no new evidence or support")
-                checkpoint(reason, model_call=label, action=plan, observation=observation)
+                checkpoint(reason, model_call=model_call, action=plan, observation=observation)
             stalled_commands.add(stalled)
         if problems:
             observation["rejected_keeps"] = problems
@@ -428,5 +428,5 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
     save(out / f"support-{revision:02}.json", {"support_notes": support, "open_gaps": plan["open_gaps"],
                                               "unmapped": sorted(required - {req for row in evidence for req in row["requirements"]}),
                                                "disposition": plan["action"], "reason": plan["value"],
-                                               "model_call": f"browse-{revision:02}-{step:02}"})
+                                               "model_call": model_call})
     return pack
