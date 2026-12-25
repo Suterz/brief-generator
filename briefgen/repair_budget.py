@@ -62,7 +62,7 @@ def verify_budget(settings, receipt):
         raise ValueError("shared repair budget or prior tickets changed")
 
 
-def bind_budget(out, *, source=None, returning=False):
+def bind_budget(out, *, source=None, returning=False, ledger=None):
     """Bind a new web stage before selecting a model, including after interruption."""
     previous = None
     if source is not None:
@@ -74,6 +74,11 @@ def bind_budget(out, *, source=None, returning=False):
                 verify_budget(previous, receipt)
         elif returning or (source / "repair-ledger.sqlite3").exists():
             raise ValueError("no durable repair budget for the previous stage")
+    if ledger is not None:
+        specified = {"limit": repair_limit(), "ledger": str(Path(ledger).resolve())}
+        if previous is not None and specified != previous:
+            raise ValueError("shared repair budget changed")
+        previous = specified
     settings = repair_settings(out, inherited=previous)
     ticket_history(settings)
     path = out / "repair-budget.json"

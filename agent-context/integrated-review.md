@@ -1,5 +1,30 @@
 # Integrated reviewer research
 
+## 25 December · verify the Q8 request through an isolated web revision
+
+At 23:05 UTC the research trial accepted a test reply after the caller
+changed the user message, the schema or the saved reservation. It also
+let an explicit trial path replace an already spent job ledger. Changing
+the original bundle itself already failed. Pin the inputs, the ordered
+repair history and the exact return for every round. All five injections
+now fail. A simulated second clearance ending at the token limit stays
+incomplete. Reusing the first response ID, substituting a different model
+profile or changing the wire seed also stops the trial.
+
+`q8_reviewer` uses the research request builder, CPU render, session
+identity and raw settlement. The supervisor owns dispatch, safety and
+post-run verification. This adapter starts no server and grants no release.
+`python3 -B -m analysis.integrated_transport --archive <receipts> --source
+<cohort-root> --tokenizer <tokenizer> --out <receipts>/reports-1214/integrated-transport-v1.json`
+replays the 33 originals and 12 earlier application fixtures with each
+basis format. The HTTP replies are test doubles in disposable directories.
+The real tokenizer produced 90 distinct requests, 482,208 prompt tokens,
+maximum 8,702, minimum 2,074 tokens spare. Each of 24 changed drafts spent
+one ticket and received its own request. All four historical requests in
+each science panel matched the frozen bytes. Receipt `09a6b897…6f036a1b`.
+The three frozen request lists are unchanged. Tests: 393 brief and
+123 story (`4ea84cb`). No new scientific results from this exercise.
+
 ## 25 December · carry one budget across public web stages
 
 At 22:54 UTC, the staged wrapper supplied its own ledger even with a

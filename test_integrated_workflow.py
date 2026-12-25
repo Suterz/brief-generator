@@ -10,12 +10,15 @@ from unittest.mock import patch
 
 from briefgen import semantic, story_intake
 from briefgen.contracts import digest, read, save
-from briefgen.repair_budget import claim
+from briefgen.repair_budget import ENVIRONMENT_KEY, bind_budget, claim, ticket_history, verify_budget
 from briefgen.review_bundle import bind, evaluate
 from briefgen.reviewer_integrated import messages
 from briefgen.workflow import prepare, Stop
+from scripts import research_integrated_workflow as workflow
 from scripts.research_benchmark import make_bundle
 from scripts.research_integrated_workflow import trial
+from scripts.research_q8_capture import capture, expected_text
+from scripts.research_q8_diagnostic_ledger import first_write
 from test_integrated_reviewer import action, attach
 from test_q8_resolution import LOC, READING
 
@@ -47,6 +50,7 @@ class WorkflowTests(TestCase):
         self.ledger = self.root / "shared.sqlite3"
         env = patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "3"})
         env.start()
+        os.environ.pop(ENVIRONMENT_KEY, None)
         self.addCleanup(env.stop)
 
     def test_citation_only_copy_and_fresh_bound_review(self):
@@ -201,6 +205,53 @@ class WorkflowTests(TestCase):
         with self.assertRaises(FileExistsError):
             trial(self.bundle, self.store, self.out, replay(final()), ledger=self.ledger)
 
+    def test_trial_rejects_a_changed_review_even_with_the_correct_return_token(self):
+        for which in ("input", "schema", "reservation", "bundle"):
+            out = self.root / which
+
+            def change(label, inputs, schema, token):
+                if which == "input":
+                    inputs[1]["content"] = "{}"
+                elif which == "schema":
+                    schema.clear()
+                else:
+                    path = out / label / (which + ".json")
+                    save(path, {**read(path), "revision": "stale"})
+                return {"token": token, "execution": True, "id": "first", "final": final()}
+
+            with self.assertRaisesRegex(ValueError, "inputs or reservation"):
+                trial(self.bundle, self.store, out, change)
+            self.assertTrue((out / "review-01/return.json").is_file())
+            self.assertFalse((out / "review-01/decision.json").exists())
+
+    def test_workflow_uses_the_same_ledger_through_an_inherited_stage(self):
+        with patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "1", ENVIRONMENT_KEY: str(self.ledger)}):
+            settings = bind_budget(self.store.parent)
+            self.assertEqual(claim(self.ledger, "earlier", "repair", 2), 1)
+            save(self.store.parent / "terminal.json", {"status": "accepted", "bundle_sha256": self.hash,
+                 "repair_budget": settings, "repair_history": ticket_history(settings)})
+            with self.assertRaisesRegex(ValueError, "budget changed"):
+                trial(self.bundle, self.store, self.root / "conflict", self.fail, ledger=self.root / "new.sqlite")
+            del os.environ[ENVIRONMENT_KEY]
+            with self.assertRaisesRegex(ValueError, "budget changed"):
+                trial(self.bundle, self.store, self.root / "replaced", self.fail, ledger=self.root / "new.sqlite")
+            result = trial(self.bundle, self.store, self.out, replay(final(attach(LOC))))
+            self.assertEqual(result["status"], "resource_limit_reached")
+            verify_budget(settings, result)
+            self.assertEqual(len(result["repair_history"]), 1)
+            self.assertFalse((self.out / "review-01/candidate.json").exists())
+
+    def test_removing_spent_tickets_during_a_review_blocks_acceptance(self):
+        def change(label, inputs, schema, token):
+            if label == "review-02":
+                self.ledger.unlink()
+            return {"token": token, "execution": True, "id": label,
+                    "final": final(attach(LOC)) if label == "review-01" else final()}
+        with self.assertRaisesRegex(ValueError, "prior tickets"):
+            trial(self.bundle, self.store, self.out, change, ledger=self.ledger)
+        self.assertTrue((self.out / "review-02/return.json").exists())
+        self.assertFalse((self.out / "outcome.json").exists())
+
     def test_revisions_cannot_reset_the_three_repair_limit(self):
         drafts = [final(action(replacement=f"Reading {n}.")) for n in range(4)]
         result = trial(self.bundle, self.store, self.out, replay(*drafts), ledger=self.ledger)
@@ -227,3 +278,102 @@ class WorkflowTests(TestCase):
         self.assertEqual(result["status"], "incomplete")
         self.assertIsNone(result["accepted_sha256"])
         self.assertFalse((self.out / "review-01/explanation.md").exists())
+
+
+class Q8TransportTests(TestCase):
+    """Test actual capture, request reconstruction and settlement with a stand-in server."""
+
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.folder = self.root / "session"
+        self.folder.mkdir()
+        self.original = self.root / "original"
+        self.bundle = make_bundle(self.original, ("scale", "citation", "Which reading was recorded?",
+                                  "The scale was checked.", READING, READING, "Record."), False)
+        self.model = {"model": workflow.MODEL}
+        self.call = SimpleNamespace(out=self.folder, endpoint="fixture", identity=self.model)
+        self.requests = []
+        self.fault = None
+        self.enterContext(patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "1"}))
+        os.environ.pop(ENVIRONMENT_KEY, None)
+        self.session = self.enterContext(patch.object(workflow, "read_session", return_value=self.model))
+        self.enterContext(patch.object(workflow, "WEIGHTS", digest(self.model)))
+        self.enterContext(patch("scripts.research_q8_capture.api", side_effect=self.api))
+        self.enterContext(patch("scripts.diagnose_reasoning.completion", side_effect=self.generate))
+        self.enterContext(patch("builtins.print"))
+
+    @staticmethod
+    def encode(text, **kw):
+        return SimpleNamespace(ids=[0, 128799, 31, 128803, 47, 128804, 128821])
+
+    def api(self, _, route, data):
+        if route == "/apply-template":
+            return {"prompt": expected_text(data, False)}
+        return {"tokens": self.encode(data["content"]).ids}
+
+    def generate(self, _, data, timeout):
+        self.assertEqual((timeout, data["seed"], data["max_tokens"], data["temperature"], data["cache_prompt"]),
+                         (4200, 437, 13800, 1.0, False))
+        n = len(self.requests)
+        text = final(attach("facts/f2"), attach(LOC)) if n == 1 else final()
+        identifier = "fixture-1" if self.fault == "duplicate" else f"fixture-{n}"
+        return {"id": identifier, "choices": [{"message": {"content": text, "reasoning_content": "test trace"},
+                 "finish_reason": "length" if self.fault == "length" and n == 2 else "stop"}],
+                "usage": {"prompt_tokens": 7, "completion_tokens": 100,
+                          "completion_tokens_details": {"reasoning_tokens": 30}},
+                "timings": {"prompt_ms": 100, "predicted_ms": 300, "prompt_n": 7, "predicted_n": 100}}
+
+    def transact(self, binding, request, render):
+        label = binding["label"]
+        if self.fault == "stale":
+            binding["token"] = "stale"
+        first_write(self.folder / f"{label}.attempt.json", binding)
+        self.requests.append(deepcopy(request))
+        capture(self.call, label, request["messages"], schema=request["response_format"]["json_schema"]["schema"],
+                seed=request["seed"], expected={"rendered_sha256": render["prompt_sha256"]})
+        if self.fault == "wire":
+            save(self.folder / f"{label}.request-wire.json", {**request, "seed": 1437})
+        return self.folder
+
+    def run_trial(self, fault=None):
+        self.fault = fault
+        invoke = workflow.q8_reviewer(self, self.transact, seed=437, prior_ids={"earlier"})
+        return trial(self.bundle, self.original / "retrieval", self.root / (fault or "trial"), invoke)
+
+    def test_each_revision_requires_its_own_audited_response(self):
+        result = self.run_trial()
+        self.assertEqual(result["status"], "accept")
+        self.assertFalse(result["release"])
+        self.assertEqual(result["qualification_credit"], 0)
+        self.assertEqual(len(self.requests), 2)
+        for n, (request, row) in enumerate(zip(self.requests, result["history"], strict=True), 1):
+            packet = json.loads(request["messages"][1]["content"])
+            self.assertEqual("s2" in packet["citation_map"][LOC]["direct"], n == 2)
+            returned = read(self.root / f"trial/review-{n:02}/return.json")
+            self.assertNotIn("test trace", json.dumps(returned))
+            self.assertEqual(row["return_sha256"], digest(returned))
+            self.assertEqual(returned["receipt"]["attempt"]["token"], row["token"])
+            self.assertEqual(returned["receipt"]["audit"]["request_sha256"], digest(request))
+        self.assertNotEqual(*[r["token"] for r in result["history"]])
+
+    def test_stale_reservations_changed_requests_and_wrong_model_cannot_clear(self):
+        for fault, message in (("stale", "requested brief"), ("wire", "wire body"), ("model", "Q8 reviewer")):
+            with self.subTest(fault=fault):
+                self.folder = self.call.out = self.root / f"session-{fault}"
+                self.folder.mkdir()
+                if fault == "model":
+                    self.session.return_value = {"model": "other"}
+                with self.assertRaisesRegex(ValueError, message):
+                    self.run_trial(fault)
+                self.assertFalse((self.root / fault / "review-01/candidate.json").exists())
+
+    def test_repeated_completion_id_is_rejected_at_settlement(self):
+        with self.assertRaisesRegex(ValueError, "duplicate identity"):
+            self.run_trial("duplicate")
+        self.assertEqual(len(self.requests), 2)
+
+    def test_length_stop_with_a_parseable_clearance_is_incomplete(self):
+        result = self.run_trial("length")
+        self.assertEqual(result["status"], "incomplete")
+        self.assertIsNone(result["accepted_sha256"])
+        self.assertFalse(read(self.root / "length/review-02/return.json")["execution"])
