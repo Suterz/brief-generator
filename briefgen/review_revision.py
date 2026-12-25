@@ -9,9 +9,15 @@ from collections import defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
 
-from .contracts import (REQUEST, WEB_BODY, check_equation, digest, index, stated_percentages,
+from .contracts import (HASH, ID, REQUEST, WEB_BODY, check_equation, digest, index, obj, stated_percentages,
                         validate, verify_teaching_order)
 from .reviewer_v8 import _split_sentences
+
+
+LOCAL_EVIDENCE = {
+    "type": "object",
+    "additionalProperties": obj(target_sha256=HASH, sources={"type": "array", "items": ID, "minItems": 1}),
+}
 
 
 @dataclass(frozen=True)
@@ -62,6 +68,10 @@ def origins_for(packet):
 def inventory(content, origins, local):
     """Use declared IDs, including earlier facts in requires. Match legacy sentence boundaries."""
     validate(WEB_BODY, content)
+    try:
+        validate(LOCAL_EVIDENCE, local)
+    except ValueError as error:
+        raise ValueError(f"stale or invalid local evidence: {error}") from error
     facts = index(content["facts"])
     outline = [content["introduction"], *content["steps"], content["conclusion"]]
     steps = verify_teaching_order(outline, facts)
@@ -163,6 +173,20 @@ class Revision:
 
     def authorized(self, location):
         return set().union(*self.packet["citation_map"][location].values())
+
+    def local_claims(self):
+        """Export the exact cited assertions, keeping their additional sources separate from fact evidence."""
+        if digest(self.packet) != self.revision:
+            raise ValueError("stale brief revision")
+        result = {}
+        for loc, record in self.local.items():
+            target = self.targets[loc]
+            if record["target_sha256"] != target.identity(loc):
+                raise ValueError(f"{loc}: stale claim citation")
+            result[loc] = {"text": target.value, "target_sha256": record["target_sha256"],
+                           "added_sources": list(record["sources"]),
+                           **deepcopy(self.packet["citation_map"][loc])}
+        return result
 
     def apply(self, revision, items):
         """Regenerate addresses and rebind old local citations after changes in sentence count."""

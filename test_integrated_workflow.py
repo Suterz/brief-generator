@@ -65,6 +65,30 @@ class WorkflowTests(TestCase):
         self.assertEqual(changed["evidence"], self.bundle["evidence"])
         self.assertEqual(read(self.out / "review-01/candidate.json"), changed)
         self.assertNotEqual(result["history"][0]["token"], result["history"][1]["token"])
+        self.assertFalse((self.out / "review-01/explanation.md").exists())
+        self.assertIn("f2 → s1, s2", (self.out / "review-02/explanation.md").read_text())
+
+    def test_comparison_format_and_statement_sources_survive_fresh_review(self):
+        def invoke(label, inputs, schema, token):
+            self.assertEqual(schema["properties"]["basis"]["type"], "array")
+            packet = json.loads(inputs[1]["content"])
+            direct = packet["citation_map"][LOC]["direct"]
+            self.assertEqual(packet["citation_map"]["facts/f2"]["direct"], ["s1"])
+            self.assertEqual("s2" in direct, label == "review-02")
+            findings = [attach(LOC)] if "s2" not in direct else []
+            row = {"asserted": READING, "established": READING, "impact": "The record gives the reading."}
+            text = json.dumps({"basis": [row], "findings": findings, "unresolved": []})
+            return {"id": label, "execution": True, "final": text, "token": token}
+
+        # Only the conclusion states the reading in this fixture.
+        self.bundle["brief"]["content"]["facts"][1]["proposition"] = "The scale was checked."
+        result = trial(self.bundle, self.store, self.out, invoke, ledger=self.ledger, comparisons=True)
+        self.assertEqual(result["status"], "accept")
+        self.assertFalse(result["release"])
+        explanation = (self.out / "review-02/explanation.md").read_text()
+        self.assertIn(f"`{LOC}`: {READING} — `s2`", explanation)
+        self.assertNotIn("f2 → s1, s2", explanation)
+        self.assertEqual(len(result["history"]), 2)
 
     def test_local_evidence_survives_persistence_without_widening_authority(self):
         decision, copy = evaluate(self.bundle, self.store, self.hash, final(attach(LOC)), execution=True)
@@ -77,11 +101,39 @@ class WorkflowTests(TestCase):
         self.assertEqual(loaded.content, self.bundle["brief"]["content"])
         self.assertEqual(loaded.authorized(LOC), {"s1", "s2"})
         self.assertEqual(loaded.authorized("facts/f2"), {"s1"})
+        claims = loaded.local_claims()
+        self.assertEqual(claims, {LOC: {"text": READING, "added_sources": ["s2"],
+                                       "target_sha256": loaded.targets[LOC].identity(LOC),
+                                       "direct": ["s1", "s2"], "via_declared_prerequisites": [],
+                                       "checked_arithmetic": []}})
+        claims[LOC]["added_sources"].append("s1")
+        claims[LOC]["direct"].clear()
+        self.assertEqual(loaded.local_claims()[LOC]["added_sources"], ["s2"])
+        self.assertEqual(loaded.authorized(LOC), {"s1", "s2"})
+        self.assertEqual(bind(self.bundle, self.store).local_claims(), {})
         bad, no_copy = evaluate(copy, self.store, digest(copy),
                                 final(action(replacement="A reading was taken. It was 50.")), execution=True)
         self.assertEqual(bad["decision"], "incomplete")
         self.assertIsNone(no_copy)
         copy["brief"]["revision"] += 1
+        with self.assertRaisesRegex(ValueError, "different brief"):
+            bind(copy, self.store)
+
+    def test_damaged_claim_links_are_rejected_before_export(self):
+        _, copy = evaluate(self.bundle, self.store, self.hash, final(attach(LOC)), execution=True)
+        original = copy["claim_citations"]["records"][LOC]
+        for entry in (None, [], {}, {**original, "alias": "s3"}, {**original, "sources": ["s1"]},
+                      {**original, "sources": ["s2", "s2"]}, {**original, "sources": [["s2"]]},
+                      {**original, "sources": "s2"}, {**original, "target_sha256": "0" * 64}):
+            copy["claim_citations"]["records"][LOC] = entry
+            with self.assertRaisesRegex(ValueError, "invalid local evidence"):
+                bind(copy, self.store)
+        copy["claim_citations"]["records"][LOC] = original
+        v = bind(copy, self.store)
+        v.local[LOC]["sources"].clear()
+        with self.assertRaisesRegex(ValueError, "stale"):
+            v.local_claims()
+        copy["claim_citations"] = None
         with self.assertRaisesRegex(ValueError, "different brief"):
             bind(copy, self.store)
 
@@ -143,3 +195,4 @@ class WorkflowTests(TestCase):
         result = trial(self.bundle, self.store, self.out, failed, ledger=self.ledger)
         self.assertEqual(result["status"], "incomplete")
         self.assertIsNone(result["accepted_sha256"])
+        self.assertFalse((self.out / "review-01/explanation.md").exists())

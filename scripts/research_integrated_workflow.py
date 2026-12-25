@@ -4,11 +4,11 @@ from pathlib import Path
 
 from briefgen.contracts import digest, read, save
 from briefgen.repair_budget import claim, repair_limit
-from briefgen.review_bundle import bind, evaluate
+from briefgen.review_bundle import bind, evaluate, readable_bundle
 from briefgen.reviewer_integrated import messages, schema_for
 
 
-def trial(bundle, retrieval, out, invoke, *, ledger=None):
+def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False):
     """The caller owns execution authentication; this trial has no power to publish a brief."""
     limit = repair_limit()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -24,7 +24,8 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None):
         root = out / f"review-{attempt:02}"
         root.mkdir()
         save(root / "bundle.json", bundle)
-        inputs, schema = messages(revision), schema_for(revision)
+        inputs = messages(revision, comparisons=comparisons)
+        schema = schema_for(revision, comparisons=comparisons)
         token = digest({"bundle": bundle, "messages": inputs, "schema": schema})
         save(root / "reservation.json", {"token": token, "revision": revision.revision})
         result = invoke(root.name, inputs, schema, token)
@@ -34,12 +35,14 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None):
             break
         responses.add(result["id"])
         decision, candidate = evaluate(bundle, retrieval, digest(read(root / "bundle.json")),
-                                       result["final"], execution=result["execution"])
+                                       result["final"], execution=result["execution"], comparisons=comparisons)
         save(root / "decision.json", decision)
         history.append({"bundle_sha256": digest(bundle), "review": digest(decision), "token": token,
                         "decision": decision["decision"], "response_id": result["id"]})
         if candidate is None:
             status = decision["decision"]
+            if status == "accept":
+                readable_bundle(root, bundle, retrieval)
             break
         if decision["candidate"]["revision"] in seen:
             status = "repeated_revision"

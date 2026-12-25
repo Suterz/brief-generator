@@ -1,5 +1,37 @@
 # Integrated reviewer research
 
+## 25 December · citations at the handoff
+
+At 22:34 UTC, an offline comparison at Story Generator `06e5af9`
+found that all five corrected controls with local evidence produced
+identical intake and spoken-fact review packets with the citations intact,
+removed or stale. Only the bundle digest changed in the story ledger.
+The missing nine links affect a committee description, the booklet,
+crossdating, the lock and a comparison of earthquake magnitudes. Keep
+the original facts unchanged. Test a separate reference to the actual
+assertion in the consumer. No story generation or acceptance is authorized
+by these checks.
+
+The experimental brief reader now exports exact statement text and
+source bindings. Before this change, malformed records raised `KeyError`
+or `TypeError` or admitted surplus fields. They now fail validation. The
+human-readable review copy identifies each statement with its additional
+sources. All 33 prospective controls matched their packets, including all
+nine statements in the explanations. The earlier revision and control
+receipts replayed unchanged. A two-pass test using comparison rows
+preserved the local source on a conclusion and kept the fact's original
+authorization. Tests: 377 passed. The comparison mode remains experimental.
+
+The generation schema admits some location/source combinations that the
+validator rejects. Of 4,761 possible pairs in the 33 original briefs,
+2,187 lack authorization at that location. Offline, grouping locations
+by identical authorized sets and repeating the full action schema per
+group raised the largest prompt from 8,561 to 10,908 tokens, beyond
+the 10,584 allowed with the completion and safety reserves. Constraining
+only the location and grounds together put the maximum at 9,232.
+These are size measurements; neither change has been adopted. Valid
+serialization alone could not correct the unnecessary exception edits.
+
 ## 25 December · original first drafts and authoring experiment
 
 Were the errors introduced in synthesis, normalization or later repair?

@@ -208,7 +208,7 @@ def relevant_link(url, queries):
     return len(lead & sought) >= 2
 
 
-def readable_brief(out, request, pack, content):
+def readable_brief(out, request, pack, content, *, local_claims=None):
     passages = index(pack["passages"])
     sources = index(pack["sources"])
     facts = index(content["facts"])
@@ -227,6 +227,11 @@ def readable_brief(out, request, pack, content):
     transfer = content["transfer"]
     if transfer is not None:
         lines.extend(["", "## Transfer", transfer["question"], transfer["answer"], transfer["reasoning"]])
+    if local_claims:
+        lines.extend(["", "## Additional citations for individual statements", ""])
+        for loc, record in local_claims.items():
+            references = ", ".join(f"`{key}`" for key in record["added_sources"])
+            lines.append(f"- `{loc}`: {record['text']} — {references}")
     lines.extend(["", "## Source and calculation key"])
     for key, item in evidence.items():
         if "source_id" in item:

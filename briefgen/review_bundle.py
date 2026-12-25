@@ -33,7 +33,8 @@ def bind(bundle, retrieval):
     local = {}
     if bundle["schema_version"] == "BriefBundle/2" and set(bundle) == FIELDS | {"claim_citations"}:
         citations = bundle["claim_citations"]
-        if (set(citations) != {"brief_sha256", "records"} or citations["brief_sha256"] != digest(brief)
+        if (not isinstance(citations, dict) or set(citations) != {"brief_sha256", "records"}
+                or citations["brief_sha256"] != digest(brief)
                 or not isinstance(citations["records"], dict) or not citations["records"]):
             raise ValueError("claim citations belong to a different brief")
         local = citations["records"]
@@ -51,12 +52,20 @@ def bind(bundle, retrieval):
     return Revision(packet)
 
 
-def evaluate(bundle, retrieval, bundle_sha256, final, *, execution):
+def readable_bundle(out, bundle, retrieval):
+    """Include each claim-specific addition alongside the ordinary fact and calculation key."""
+    from .workflow import readable_brief
+
+    revision = bind(bundle, retrieval)
+    readable_brief(out, bundle["request"], bundle["evidence"], revision.content, local_claims=revision.local_claims())
+
+
+def evaluate(bundle, retrieval, bundle_sha256, final, *, execution, comparisons=False):
     """Apply only the original submitted actions to an isolated copy of the exact reviewed object."""
     if digest(bundle) != bundle_sha256:
         raise ValueError("stale bundle, including revision or source metadata")
     revision = bind(bundle, retrieval)
-    outcome = decide(revision, final, execution=execution)
+    outcome = decide(revision, final, execution=execution, comparisons=comparisons)
     outcome["bundle_sha256"] = bundle_sha256
     if "candidate" not in outcome:
         return outcome, None
