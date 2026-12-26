@@ -1,5 +1,31 @@
 # Integrated reviewer research
 
+## 26–27 December · the compact contrast finds a scope problem, not a missing capability
+
+The fresh detector screen ended at 23:45 UTC: **6/8 strict** and 8/8
+verified execution. It found all four required objections and
+distinguished unreported from observed joint transfer in both topics.
+It correctly allowed the ordinary cart description but objected to the
+ordinary printing conclusion despite the established gallery context.
+One authored cart control inadvertently allowed “In the cart trial” to
+govern both clauses; the detector's objection about sorting by labels
+was defensible. Preserve its frozen score and independent explanation.
+The printing pair that changed only the evidence passed both members.
+
+Both hosts reproduced `detection-scores.json` (`e572390d…b20e02c5`).
+The eight calls used 11,065 prompt tokens, 10,532 reasoning tokens and
+2,874 model seconds. This is evidence of sensitivity when a record
+explicitly confirms the joint operation, not evidence that the model
+preserves implicit scope in full lessons. Do not add a semantic stage
+to enforce the failing judgment.
+
+The workstation already has pinned Qwen3.8-27B Q8 and a compatible
+runtime. Earlier greedy short and long arithmetic controls passed;
+earlier stochastic reviewer outputs failed execution. Try the simpler
+lesson-first integrated policy on the exact printing and concentration
+pairs before another policy intervention. Keep this an alternate-stack,
+not model-only comparison; see `packet-alternate.md`.
+
 ## 26 December · reject the extra objection check; isolate the remaining distinction
 
 At 22:53 UTC the separate challenge finished at **1/4 strict**. It kept
