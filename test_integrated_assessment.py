@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from analysis.integrated_assessment import exact_copy, link_readings, obligations, score
+from analysis.integrated_pair import measures, replay
 from analysis.integrated_report import changes, trace
 from briefgen.contracts import digest, save
 from briefgen.reviewer_integrated import decide
@@ -148,3 +149,36 @@ class AssessmentTests(TestCase):
         row = score(*sample)
         self.assertFalse(row["faithful"])
         self.assertFalse(row["strict"])
+
+    def test_parser_replay_preserves_all_comparisons_actions_and_errors(self):
+        brief = revision(True)
+        comparisons = [{"asserted": READING, "established": "Recorded by s2.", "impact": "Attach the reading."},
+                       {"asserted": "Calibrated", "established": "Unknown.", "impact": "The date remains open."}]
+        for kind in ("copy", "question", "invalid"):
+            items = [attach("facts/f2"), attach(LOC)]
+            if kind == "invalid":
+                items[0]["grounds"] = ["s2"]
+            text = json.dumps({"basis": comparisons, "findings": items,
+                               "unresolved": ["Date of calibration?"] if kind == "question" else []})
+            saved = decide(brief, text, execution=True, comparisons=True)
+            original = deepcopy(saved)
+            result = replay(brief, text, saved, comparisons=True)
+            self.assertEqual((result["comparisons"], result["questions"]), (2, int(kind == "question")))
+            self.assertEqual(original, saved)
+            self.assertNotEqual(result["original"], result["text_basis_replay"])
+            saved["items"][1]["submitted"]["reason"] = "An altered reason."
+            with self.assertRaisesRegex(ValueError, "changed across"):
+                replay(brief, text, saved, comparisons=True)
+        brief, _, _, text, saved, *_ = self.sample()
+        result = replay(brief, text, saved, comparisons=False)
+        self.assertEqual(result["original"], result["text_basis_replay"])
+
+    def test_repeated_drafts_do_not_count_as_distinct_corrections(self):
+        sample = self.sample()
+        grade = score(*sample)
+        actions = grade["reading"]["actions"] * 2
+        counts = measures(grade, actions, {LOC: {"verified_sufficient": True, "usable": False}})
+        self.assertEqual([counts[k] for k in ("proposals", "locations", "sufficient_targets", "usable")],
+                         [2, 1, 1, 0])
+        counts = measures(grade, actions, {LOC: {"sufficient": False, "usable": False}})
+        self.assertEqual((counts["necessary_locations_proposed"], counts["sufficient_targets"]), (1, 0))

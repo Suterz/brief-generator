@@ -1,5 +1,26 @@
 # Integrated reviewer research
 
+## 26 December · prepare to isolate parser effects in both directions
+
+Prediction: the two original parsers will agree on identical findings and
+questions. The earlier parser requires a text basis. Encode the comparison
+list as JSON inside that string, recover it afterward and compare the whole
+decision, including rejected items, exact reasons, witnesses, lineage and
+candidate. Leave the initial answers byte-for-byte unchanged.
+
+Run `python3 -B -m integrated_pair --archive <receipts> --tokenizer
+<tokenizer> --out <new comparison.json>` from **both** generating
+checkouts after independent grading, using the same output path and this
+analysis directory on `PYTHONPATH` with the tokenizer library. Each side
+reproduces its own published scores and replays both sets of submissions.
+The second must reproduce the first file. Count a location only once
+even if multiple B-direct/1 roles proposed a change there.
+
+The eight initial submissions matched in both parsers. Wrapping the same
+eight bases in constructed comparison rows also round-tripped; altering
+a reason failed the test. These are offline checks only. No result from
+the live comparison enters this rehearsal. Tests: 409 passed.
+
 ## 26 December · initial scientific screen complete, 5/8 strict
 
 **Keep `82497d9` unqualified.** One full-context reviewer found all five
