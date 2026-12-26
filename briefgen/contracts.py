@@ -186,22 +186,37 @@ def passage_neighbors(passage):
     return context[:offset], context[offset + len(quote):]
 
 
+def _same_attribution(source, document):
+    # The local exercise format records only an authored text and its URN.
+    # Its date label is descriptive; it cannot claim a web publisher.
+    if source["url"].startswith("urn:synthetic-control:"):
+        return (source["url"] == f"urn:synthetic-control:{source['id']}"
+                and source.get("publisher") == "Synthetic control"
+                and "publisher" not in document and "retrieved" not in document)
+    return (document.get("publisher") == source.get("publisher")
+            and document.get("retrieved") == source.get("retrieved_at"))
+
+
 def verify_snapshots(pack, store):
     documents = {}
     for path in store.glob("r*-*.json"):
         receipt = read(path)
         if receipt["action"] == "document" and "text" in receipt["result"]:
             document = receipt["result"]
-            documents[(document["page"], document["sha256"])] = document["text"]
+            documents.setdefault((document["page"], document["sha256"]), []).append(document)
     texts = {}
     for source in index(pack["sources"]).values():
         raw_hash = source["raw_sha256"]
-        text = documents.get((source["url"], raw_hash))
+        records = documents.get((source["url"], raw_hash), ())
         raw = store / f"{raw_hash}.raw"
-        if (not raw.is_file() or hashlib.sha256(raw.read_bytes()).hexdigest() != raw_hash
-                or text is None or hashlib.sha256(text.encode()).hexdigest() != source["text_sha256"]):
+        matches = [r for r in records if hashlib.sha256(r["text"].encode()).hexdigest() == source["text_sha256"]]
+        if not matches or not raw.is_file() or hashlib.sha256(raw.read_bytes()).hexdigest() != raw_hash:
             raise ValueError(f"{source['id']}: retrieved snapshot and extracted text do not bind")
-        texts[source["id"]] = text
+        # A page may have been acquired more than once. Its publisher, date
+        # and extracted text must come from the same retrieval.
+        if not any(_same_attribution(source, r) for r in matches):
+            raise ValueError(f"{source['id']}: publisher or retrieval date differs from the saved snapshot")
+        texts[source["id"]] = matches[0]["text"]
     for passage in index(pack["passages"]).values():
         text = texts.get(passage["source_id"])
         start, end = (int(validate(PASSAGE["properties"][key], passage[key])) for key in ("start", "end"))

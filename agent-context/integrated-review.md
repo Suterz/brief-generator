@@ -1,5 +1,38 @@
 # Integrated reviewer research
 
+## 26 December · verify the publisher on the source key
+
+At 08:00:22 UTC a copy of historical 11 credited the CDC for a NIST
+box-plot passage after changing only the publisher and updating the
+evidence digest. The saved retrieval still named NIST. Both presentations
+of the review were unchanged. A scripted acceptance sent the wrong credit
+to `explanation.md` and the story prompts. The same happened with altered
+credits on the earthquake and chess lessons. All 69 original web sources
+from 42 distinct hosts matched their stored publishers and retrieval dates.
+
+Prediction: matching the publisher and date to the same saved acquisition
+as the URL, raw bytes and text will prevent this error without a semantic
+call. A later fetch of the same page can have a different date. At
+08:05:48 a first version still displayed NIST on a local scale exercise.
+Require the existing synthetic publisher for that URN and keep its date
+as an exercise label. The retrieval receipt is the point of trust; the
+check cannot decide whether the lesson credits the right document.
+
+`q8_integrated_sources.py` on `865eee5` allowed all 69 changes of
+publisher and all 69 changes of date, and rejected 69 changes of URL.
+The revised `verify_snapshots` blocked all 207. The same 33 controls
+produced identical explanations and story inputs in 42 scripted reviews.
+The public intake, packet trial and story reader stopped on all three
+altered credits before any model call. All 48 available classroom and
+compact inputs still loaded; changing any of their 118 publisher labels
+to a web publisher failed. Tests: 447 brief and 142 story.
+
+See `reports-1214/integrated-packet-source-before-v1.json`
+(`04ef5402…a13aa401`), `integrated-packet-source-after-v1.json`
+(`89dfd811…ca3396fa`) and `integrated-packet-source-after-v2.json`
+(`c9560562…1d9ab10e`). No qualification credit. The running experiment
+uses its original checkout.
+
 ## 26 December · how much of the work is citation bookkeeping?
 
 At 07:58 UTC the two completed science panels reproduced their scores,

@@ -176,6 +176,71 @@ class WorkflowTests(TestCase):
         with self.assertRaisesRegex(ValueError, "snapshot"):
             evaluate(self.bundle, self.store, self.hash, final(), execution=True)
 
+    def web_record(self):
+        source = self.bundle["evidence"]["sources"][-1]
+        receipt = self.store / f"r1-{source['id']}.json"
+        document = read(receipt)
+        source.update(url="https://archive.example/scale", publisher="School archive", retrieved_at="2026-12-03")
+        document["result"].update(page=source["url"], publisher=source["publisher"], retrieved=source["retrieved_at"])
+        save(receipt, document)
+        self.bundle["brief"]["evidence_sha256"] = digest(self.bundle["evidence"])
+        return source, receipt, document
+
+    def test_altered_publisher_or_date_blocks_review_and_story_intake(self):
+        source, _, _ = self.web_record()
+        for field, value in (("publisher", "Other archive"), ("retrieved_at", "2000-01-01")):
+            altered = deepcopy(self.bundle)
+            altered["evidence"]["sources"][-1][field] = value
+            altered["brief"]["evidence_sha256"] = digest(altered["evidence"])
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "publisher or retrieval date"):
+                trial(altered, self.store, self.root / field, self.fail, packet_evidence=True)
+            self.assertFalse((self.root / field / "bundle.json").exists())
+            save(self.store.parent / "bundle.json", altered)
+            with patch.object(sys, "argv", ["story_intake", str(self.store.parent / "bundle.json"),
+                                           "--out", str(self.out), "--tandem-root", str(self.root)]), \
+                    patch.object(story_intake.Calls, "for_tandem") as model:
+                story_intake.main()
+                model.assert_not_called()
+            intake = read(self.out / "intake-outcome.json")
+            self.assertEqual(intake["status"], "infrastructure_error")
+            self.assertIn("publisher or retrieval date", intake["reason"])
+        trial(self.bundle, self.store, self.root / "valid", replay(final()), packet_evidence=True)
+        text = (self.root / "valid/explanation.md").read_text()
+        self.assertIn(f"`s2`: [{source['publisher']}]({source['url']}) — {READING}", text)
+
+    def test_one_retrieval_must_supply_all_document_metadata(self):
+        source, receipt, document = self.web_record()
+        first = bind(self.bundle, self.store)
+        second = deepcopy(document)
+        second["result"].update(publisher="Museum", retrieved="2026-12-06")
+        save(self.store / "r2-01.json", second)
+        self.assertEqual(bind(self.bundle, self.store).revision, first.revision)
+        source["retrieved_at"] = second["result"]["retrieved"]
+        self.bundle["brief"]["evidence_sha256"] = digest(self.bundle["evidence"])
+        with self.assertRaisesRegex(ValueError, "publisher"):
+            bind(self.bundle, self.store)
+        source["publisher"] = second["result"]["publisher"]
+        self.bundle["brief"]["evidence_sha256"] = digest(self.bundle["evidence"])
+        bind(self.bundle, self.store)
+        for key in ("publisher", "retrieved", "text"):
+            damaged = deepcopy(second)
+            if key == "text":
+                damaged["result"][key] += " Changed."
+            else:
+                del damaged["result"][key]
+            save(self.store / "r2-01.json", damaged)
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "publisher"):
+                bind(self.bundle, self.store)
+        self.assertEqual(read(receipt), document)
+
+    def test_authored_text_cannot_claim_a_web_publisher(self):
+        bind(self.bundle, self.store)
+        self.bundle["evidence"]["sources"][-1]["publisher"] = "School archive"
+        self.bundle["brief"]["evidence_sha256"] = digest(self.bundle["evidence"])
+        with self.assertRaisesRegex(ValueError, "publisher"):
+            trial(self.bundle, self.store, self.out, self.fail, packet_evidence=True)
+        self.assertFalse((self.out / "explanation.md").exists())
+
     def test_legacy_web_stages_withhold_before_losing_a_statement_citation(self):
         source = self.store.parent
         _, copy = evaluate(self.bundle, self.store, self.hash, final(attach(LOC)), execution=True)
