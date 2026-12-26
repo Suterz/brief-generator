@@ -176,6 +176,49 @@ class WorkflowTests(TestCase):
         with self.assertRaisesRegex(ValueError, "snapshot"):
             evaluate(self.bundle, self.store, self.hash, final(), execution=True)
 
+    def test_invalid_plan_stops_packet_before_review(self):
+        for kind, failure in (("fact", "unknown research question"), ("passage", "unknown research question"),
+                              ("duplicate", "duplicate artifact IDs"), ("pending", "clarification")):
+            with self.subTest(kind=kind):
+                bundle = deepcopy(self.bundle)
+                plan, pack = bundle["assignment"], bundle["evidence"]
+                if kind == "pending":
+                    plan["clarification"] = "Which scale?"
+                elif kind == "duplicate":
+                    plan["requirements"].append({**plan["requirements"][0], "question": "Who read the scale?"})
+                else:
+                    rows = pack["passages"] if kind == "passage" else bundle["brief"]["content"]["facts"]
+                    rows[0]["requirements"] = ["unknown"]
+                pack["assignment_sha256"] = digest(plan)
+                bundle["brief"]["evidence_sha256"] = digest(pack)
+                out = self.root / kind
+                with self.assertRaisesRegex(ValueError, failure):
+                    trial(bundle, self.store, out, lambda *_: self.fail("unexpected review"), packet_evidence=True)
+                self.assertFalse((out / "review-01").exists())
+                self.assertFalse((out / "bundle.json").exists())
+
+    def test_optional_question_and_empty_hints_preserve_the_records(self):
+        plan = self.bundle["assignment"]
+        plan["requirements"].append({"id": "extra", "question": "Who read the scale?"})
+        self.bundle["evidence"]["assignment_sha256"] = digest(plan)
+        self.bundle["brief"]["evidence_sha256"] = digest(self.bundle["evidence"])
+        for fact in self.bundle["brief"]["content"]["facts"]:
+            fact["evidence_ids"] = []
+
+        def invoke(label, inputs, schema, token):
+            user = json.loads(inputs[1]["content"])
+            self.assertEqual(plan, user["assignment"])
+            self.assertEqual(user["retained_excerpts"][1]["quote"], READING)
+            self.assertFalse(any(row["evidence_ids"] for row in user["complete_brief"]["facts"]))
+            return replay(final())(label, inputs, schema, token)
+
+        result = trial(self.bundle, self.store, self.out, invoke, packet_evidence=True)
+        self.assertEqual(result["status"], "accept")
+        self.assertFalse(result["repair_history"])
+        copy, _ = read_packet_trial(read(self.out / "bundle.json"), self.out)
+        self.assertEqual(copy, self.bundle)
+        self.assertIn(READING, (self.out / "explanation.md").read_text())
+
     def web_record(self):
         source = self.bundle["evidence"]["sources"][-1]
         receipt = self.store / f"r1-{source['id']}.json"

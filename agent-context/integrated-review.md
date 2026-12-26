@@ -1,5 +1,46 @@
 # Integrated reviewer research
 
+## 26 December · distinguish a broken research link from a missing source hint
+
+At 08:28:12 UTC, adding an unknown research ID to a fact or repeating a
+question ID passed scripted packet review and failed on story intake.
+An unknown ID on a passage and an outstanding caller clarification
+passed both readers. The error began at brief intake: the digests and
+schema matched but the plan was unusable.
+
+Prediction: checking the plan IDs and outstanding clarifications while
+binding the web bundle will save the review call. An optional research
+question can still go unanswered. A sound fact can have no source hint.
+On historical 16, transfer 4 and development 3 all 12 invalid jobs now
+stop before review (previously 16 scripted reviews, four tickets). All
+three optional questions still pass. Legacy handling is unchanged.
+
+`q8_integrated_unlinked.py` also removed all 295 source pointers from
+267 facts in disposable copies. The same supplied judgments produced
+64 accepted copies, one withheld observation and 24 tickets. Restoring
+only the old hints reproduced the accepted bundle digests. All displayed
+keys, 179 passages, 33 calculations, numerical checks and sample scripts
+matched. All 16 support exercises remained distinct, including the seven
+requiring a question. The public scripted story on historical 11 still
+made its one repair, passed audit and resumed without another call.
+
+| Input to the model | Hints retained | Hints empty | Reduction |
+|---|---:|---:|---:|
+| 89 brief prompts | 261,906 | 259,683 | 0.85% |
+| 448 story prompts | 1,372,070 | 1,360,044 | 0.88% |
+
+Keep supplied hints: removing them collapsed three pairs (map, accession
+year, library). Empty lists work on the packet path. The separate native
+authoring schema still requires at least one ID per fact on these 65
+inputs. This trial measures the handoff with prescribed replies; it cannot
+establish that the model finds the right evidence unaided.
+
+`reports-1214/integrated-packet-unlinked-before-v1.json`
+(`667553b6…501af622`) and `integrated-packet-unlinked-after-v1.json`
+(`502120ca…262e756b`). All five request orders, the support, planning,
+both current packet transport and story receipts reproduced. Tests:
+455 brief, 143 story. No inference or qualification credit.
+
 ## 26 December · distinguish a research question from an essential missing fact
 
 The planner added a question about buckling on 1 December at 14:54:06

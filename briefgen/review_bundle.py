@@ -7,7 +7,7 @@ requires a reader that understands claim-level evidence.
 from copy import deepcopy
 import json
 
-from .contracts import ASSIGNMENT, canonical, check_brief, digest, read, validate, verify_snapshots, web_sources
+from .contracts import ASSIGNMENT, canonical, check_brief, digest, index, read, validate, verify_snapshots, web_sources
 from .educational_quality import check_bundle
 from .repair_budget import repair_settings, verify_budget
 from .review_revision import Revision, inventory, origins_for
@@ -30,6 +30,15 @@ def bind(bundle, retrieval, *, packet_evidence=False):
     if digest(assignment) != pack["assignment_sha256"]:
         raise ValueError("assignment changed")
     check_brief(request, pack, brief, mechanical_only=True)
+    if packet_evidence:
+        # Keep the research record readable by the story consumer. A
+        # question can remain unlinked without becoming a teaching gap.
+        if assignment["clarification"]:
+            raise ValueError("caller clarification required before review")
+        questions = index(assignment["requirements"])
+        for row in [*brief["content"]["facts"], *pack["passages"]]:
+            if set(row["requirements"]) - questions.keys():
+                raise ValueError(f"{row['id']}: unknown research question")
     verify_snapshots(pack, retrieval)
     local = {}
     if bundle["schema_version"] == "BriefBundle/2" and set(bundle) == FIELDS | {"claim_citations"}:
