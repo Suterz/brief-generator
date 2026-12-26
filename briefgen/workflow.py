@@ -8,9 +8,10 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
+from .arithmetic import ROUNDED_DECIMAL
 from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, DERIVATION, EVIDENCE, ID, REQUEST, TEXT,
                         check_brief, check_literal_transfer, choices, cite_measured_values, digest, index, measured_values, obj, read, reject_echoed_transfer,
-                        EXCERPT_PADDING, request_input, save, seq,
+                        EXCERPT_PADDING, equation_text, request_input, save, seq,
                         stated_percentages, validate, verify_snapshots)
 from .repair_budget import repair_limit
 from .runtime import Calls
@@ -241,7 +242,7 @@ def readable_brief(out, request, pack, content, *, local_claims=None):
         elif "status" in item:
             lines.append(f"- `{key}`: caller material ({item['status']}) — {item['text']}")
         else:
-            lines.append(f"- `{key}`: `{item['expression']} = {item['result']}` "
+            lines.append(f"- `{key}`: `{equation_text(item['expression'], item['result'])}` "
                          f"from {', '.join(item['operands'])}")
     (out / "explanation.md").write_text("\n".join(lines) + "\n")
 
@@ -282,7 +283,8 @@ def numbered_content_schema(packet, *, web=False):
     fields["example"]["properties"]["steps"] = seq(number, 1)
     if web:
         derivation_fields = fields["derivations"]["items"]["properties"]
-        derivation_fields["expression"]["pattern"] = r"^[0-9+*/^÷ .()=WhkM\-]+$"
+        derivation_fields["expression"]["pattern"] = r"^[0-9+*/^×÷ .()=WhkM\-]+$"
+        derivation_fields["result"]["pattern"] = rf"^(?:[0-9+*/ .()\-]+%?|\s*≈\s*{ROUNDED_DECIMAL}\s*)$"
         for name in ("steps", "terms", "visible_relationships"):
             fields[name]["minItems"] = 0
         if not packet["passages"] and not any(row["status"] in {"approved", "hypothetical"}

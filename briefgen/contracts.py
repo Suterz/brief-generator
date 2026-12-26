@@ -248,6 +248,16 @@ def verify_teaching_order(ordered, facts):
     return steps
 
 
+def equation_text(expression, result):
+    """Preserve approximate magnitudes when displaying a verified derivation."""
+    if "≈" in expression or result.strip().startswith("≈"):
+        value = result.strip().removeprefix("≈").strip()
+        if expression.partition("≈")[2].strip() == value:
+            return expression
+        return f"{expression} ≈ {value}"
+    return f"{expression} = {result}"
+
+
 def check_equation(expression, result, *, allow_powers=False):
     from .arithmetic import calculate, check_rounded_power
     from fractions import Fraction

@@ -1,5 +1,39 @@
 # Integrated reviewer research
 
+## 26 December · preserve the meaning of a rounded calculation
+
+At 00:16:58 UTC, scripted `prepare --web` at `cfaf47d` rejected the
+original earthquake estimate `≈758.6` and the skill's `≈ 7.6e2` before
+review. The arithmetic checker accepts both for `10^(1.44*2)`. In the
+opposite direction, a submitted correction to `10^1.44*2` still passed
+with `≈758.6`. The checker treated everything after the caret as the
+exponent. `10^2+1` even passed with `≈1000`. Three divisions by zero
+stopped the planner with an infrastructure error.
+
+Parse the whole expression before testing a single rounded power.
+Preserve the exact rounding interval and reject a sum or product outside
+the power. Match the web schema to the explicit estimates in the skill.
+Keep the exact branch for ordinary arithmetic. Bound decimal literals
+before conversion. An undefined division now identifies the failing
+derivation for repair. Display one approximation sign in the source key.
+
+All 33 active numbered drafts passed the schema, up from 32. Across
+12 scripted CLI trials the planning and drafting calls were unchanged.
+The original and an unrelated calendar calculation reproduced their
+content exactly. Eight bad proposals failed both repair application and
+draft checking. A separate scripted correction of the zero denominator
+spent one ticket and reached fresh review. Resume repeated no calls.
+All 21 original calculations also reached the story ledger. A 60-digit
+decimal check agreed on 2,512 rounded values and rejected 4,745 adjacent
+values. Excluded eight exact ties; the existing interval includes both
+boundaries. Approximate checking still covers single powers only.
+
+See `reports-1214/integrated-arithmetic-v1/` (`before.json` digest
+`2c41f11d…606ba060`, `verified.json` `dfa375a5…44bcc858`). The generation
+schemas and three frozen request orders are unchanged. Keep the original
+checkouts for historical validation and scoring. Tests: 412 brief,
+124 story. No inference or gate credit.
+
 ## 26 December · prepare to isolate parser effects in both directions
 
 Prediction: the two original parsers will agree on identical findings and

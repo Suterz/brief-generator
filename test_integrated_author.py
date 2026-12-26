@@ -73,6 +73,19 @@ class AuthorInputTests(TestCase):
         content["derivations"][0]["result"] = "1/3"
         self.assertTrue(generation(inputs, json.dumps(content), execution=True)["recovered"])
 
+    def test_web_draft_permits_explicit_rounded_powers_and_checks_their_values(self):
+        inputs = self.bundle, self.path / "retrieval", self.packet
+        content = self.numbered()
+        for text, good in (("≈758.6", True), ("≈ 7.6e2", True), ("≈758.5", False),
+                           ("758.6", False), ("≈7.6e2 times", False)):
+            with self.subTest(result=text):
+                content["derivations"] = [{"id": "calc-1", "operands": ["s1"],
+                                           "expression": "10^(1.44*2)", "result": text}]
+                record = generation(inputs, json.dumps(content), execution=True)
+                self.assertEqual(record["recovered"], good)
+                if good:
+                    self.assertEqual(record["bundle"]["brief"]["content"]["derivations"], content["derivations"])
+
     def test_numbered_output_rebinds_without_an_answer_key(self):
         content = self.numbered()
         result = recover(self.bundle, self.path / "retrieval", self.packet, json.dumps(content))

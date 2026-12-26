@@ -6,8 +6,8 @@ import unittest
 from unittest.mock import patch
 
 from briefgen import browser, web
-from briefgen.arithmetic import calculate
-from briefgen.contracts import check_equation, verify_snapshots
+from briefgen.arithmetic import calculate, search_dependency
+from briefgen.contracts import check_equation, equation_text, verify_snapshots
 from briefgen.workflow import Stop
 
 
@@ -22,6 +22,31 @@ class PublicWebTests(unittest.TestCase):
             check_equation("30^2", "901", allow_powers=True)
         with self.assertRaisesRegex(ValueError, "bounded integer exponent"):
             check_equation("30^100", "1", allow_powers=True)
+
+    def test_rounded_power_respects_the_extent_of_the_exponent(self):
+        for expression, result in (("10^(1.44*2)", "≈758.6"), ("10**(1.44×2)", "≈ 7.6e2"),
+                                   ("2^(-1/2)", "≈0.7071"), ("2^0.5", "≈1.414")):
+            with self.subTest(expression=expression):
+                self.assertEqual(check_equation(expression, result, allow_powers=True), expression)
+                self.assertEqual(equation_text(expression, result), expression + " ≈ " + result[1:].strip())
+        for expression, result in (("10^1.44*2", "≈758.6"), ("10^2+1", "≈1000"), ("10××2", "≈100"),
+                                   ("10^2 # + 1", "≈100"), ("10^(1.44*2)", "≈758.5"),
+                                   ("10^1.44*2≈758.6", "758.6"), ("2^0.5", "1.414")):
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                check_equation(expression, result, allow_powers=True)
+        self.assertEqual(equation_text("2^0.5 ≈ 1.414", "1.414"), "2^0.5 ≈ 1.414")
+        self.assertEqual(equation_text("3/8", "0.375"), "3/8 = 0.375")
+        self.assertEqual(check_equation("10^2+1", "101", allow_powers=True), "10^2+1")
+
+    def test_undefined_arithmetic_is_a_recoverable_error(self):
+        for expression, result in (("10/(1-1)", "1"), ("0^-1", "0"),
+                                   ("10^(1/0)", "≈2"), ("5*10", "1/0")):
+            with self.subTest(expression=expression), self.assertRaisesRegex(ValueError, "divide by zero"):
+                check_equation(expression, result, allow_powers=True)
+        self.assertIsNone(search_dependency("1/(x-1)", "x", "determined_by"))
+        for literal in ("1e-500", "1e1_000"):
+            with self.assertRaisesRegex(ValueError, "numeric size limit"):
+                calculate(literal)
 
     def test_search_accepts_public_query_within_declared_argument_limit(self):
         query = "tree ring " * 19

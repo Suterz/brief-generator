@@ -141,7 +141,8 @@ class IntegratedTests(TestCase):
         p = revision(True).packet
         p["complete_brief"]["derivations"] = [{"id": "c", "expression": "7*6", "result": "42", "operands": ["s1"]}]
         v = rebuild(p)
-        for expression, value in (("1/0", "50"), ("0^-1", "50"), ("25*2", "1/0")):
+        for expression, value in (("1/0", "50"), ("0^-1", "50"), ("25*2", "1/0"),
+                                  ("10^2+1", "≈1000"), ("10^1.44*2", "≈758.6")):
             edit = action("derivations/c", calculation={"expression": expression, "result": value, "operands": ["s1"]})
             r = review(v, attach("facts/f2"), edit, attach(LOC))
             self.assertEqual(r["decision"], "incomplete")

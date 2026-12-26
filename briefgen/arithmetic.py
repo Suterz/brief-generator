@@ -8,24 +8,41 @@ import re
 
 
 OPERATIONS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv}
+ROUNDED_DECIMAL = r"[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]{1,2})?"
 
 
-def calculate(expression, *, allow_powers=False, bindings=None):
-    """Interpret bounded numeric notation without evaluating arbitrary code."""
+class UndefinedArithmetic(ValueError):
+    """An undefined expression is repairable, or a point to skip in a finite search."""
+
+
+def _parse(expression, allow_powers):
     if not isinstance(expression, str) or len(expression) > 120:
         raise ValueError("arithmetic expression must be short text")
+    if "#" in expression:
+        raise ValueError("invalid arithmetic expression")
     if allow_powers:
-        expression = expression.replace("^", "**")
+        expression = expression.replace("^", "**").replace("×", " * ").replace("÷", " / ")
     try:
         tree = ast.parse(expression, mode="eval")
     except SyntaxError as error:
         raise ValueError("invalid arithmetic expression") from error
     if sum(1 for _ in ast.walk(tree)) > 40:
         raise ValueError("arithmetic expression is too complex")
+    return expression, tree.body
+
+
+def calculate(expression, *, allow_powers=False, bindings=None):
+    """Interpret bounded numeric notation without evaluating arbitrary code."""
+    expression, root = _parse(expression, allow_powers)
 
     def value(node):
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
-            exact = Fraction(ast.get_source_segment(expression, node))
+            literal = ast.get_source_segment(expression, node)
+            # Bound the power of ten before Fraction constructs the numerator or denominator.
+            scale = re.search(r"[eE][+-]?(\d+)$", literal.replace("_", ""))
+            if scale and int(scale[1]) > len(literal) + 12:
+                raise ValueError("arithmetic literal exceeds the exact numeric size limit")
+            exact = Fraction(literal)
         elif isinstance(node, ast.Name) and bindings is not None and node.id in bindings:
             raw = bindings[node.id]
             if type(raw) not in (int, str, Fraction) or len(str(raw)) > 40:
@@ -50,7 +67,10 @@ def calculate(expression, *, allow_powers=False, bindings=None):
             raise ValueError("arithmetic numerator or denominator exceeds the exact numeric size limit")
         return exact
 
-    return value(tree.body)
+    try:
+        return value(root)
+    except ZeroDivisionError as error:
+        raise UndefinedArithmetic("arithmetic cannot divide by zero") from error
 
 
 COMPARISONS = {"=": operator.eq, "!=": operator.ne, "<": operator.lt,
@@ -121,7 +141,7 @@ def search_dependency(source, predictor, relation, *, fixed=(), assumptions=()):
                 continue
             x = calculate(predictor, bindings=bindings, allow_powers=True)
             y = calculate(source, bindings=bindings, allow_powers=True)
-        except ZeroDivisionError:
+        except UndefinedArithmetic:
             continue
         groups.setdefault(tuple(bindings[key] for key in fixed), []).append((x, y, bindings))
     for group in groups.values():
@@ -138,12 +158,16 @@ def search_dependency(source, predictor, relation, *, fixed=(), assumptions=()):
 
 def check_rounded_power(expression, reported):
     """Check an explicitly rounded decimal power against its exact rounding interval."""
-    power = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*(?:\^|\*\*)\s*(.+?)\s*", expression)
+    source, power = _parse(expression.strip(), True)
+    if not isinstance(power, ast.BinOp) or not isinstance(power.op, ast.Pow):
+        raise ValueError("round only a single power; enclose a compound exponent in parentheses")
+    base_text = ast.get_source_segment(source, power.left)
     text = reported.strip().removeprefix("≈").strip()
-    if not power or len(text) > 24 or not re.fullmatch(r"\d+(?:\.\d+)?(?:[eE][+-]?\d{1,2})?", text):
+    if (not re.fullmatch(r"\d+(?:\.\d+)?", base_text) or len(text) > 24
+            or not re.fullmatch(ROUNDED_DECIMAL, text)):
         raise ValueError("use a positive numeric base and an explicitly rounded decimal result")
-    base = calculate(power[1])
-    exponent = calculate(power[2].replace("×", "*"))
+    base = calculate(base_text)
+    exponent = calculate(ast.get_source_segment(source, power.right))
     if not 0 < base <= 10**6 or abs(exponent) > 12 or exponent.denominator > 100:
         raise ValueError("rounded power exceeds the bounded base or exponent range")
     decimal = Decimal(text)
