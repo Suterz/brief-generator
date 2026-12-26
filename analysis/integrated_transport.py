@@ -85,7 +85,7 @@ def transport(folder, profile, tokenizer, items, comparisons):
     return transact
 
 
-def check(archive, source, tokenizer):
+def check(archive, source, tokenizer, *, lesson_first=False):
     if ENVIRONMENT_KEY in os.environ:
         raise ValueError("fixture tests must use disposable ledgers")
     root, manifest, prior = baseline(archive)
@@ -110,7 +110,8 @@ def check(archive, source, tokenizer):
                 send = transport(Path(temp), profile, tokenizer, changes, comparisons)
                 invoke = workflow.q8_reviewer(tokenizer, send, seed=437, prior_ids=prior)
                 result = workflow.trial(saved, snapshots, out, invoke,
-                                        ledger=out / "repair-ledger.sqlite3", comparisons=comparisons)
+                                        ledger=out / "repair-ledger.sqlite3", comparisons=comparisons,
+                                        lesson_first=lesson_first)
                 verify_budget(result["repair_budget"], result)
                 if (result["status"] != "accept" or result["qualification_credit"] or result["release"]
                         or result["accepted_sha256"] != fixture.get("candidate_sha256", fixture["bundle"])
@@ -120,7 +121,8 @@ def check(archive, source, tokenizer):
                 for n, row in enumerate(result["history"], 1):
                     step = out / f"review-{n:02}"
                     rev = original if n == 1 else bind(read(step / "bundle.json"), path / "retrieval")
-                    expected = body(messages(rev, comparisons=comparisons), schema=schema_for(rev, comparisons=comparisons))
+                    expected = body(messages(rev, comparisons=comparisons, lesson_first=lesson_first),
+                                    schema=schema_for(rev, comparisons=comparisons))
                     returned = read(step / "return.json")
                     receipt, audit = returned["receipt"], returned["receipt"]["audit"]
                     if (row["return_sha256"] != digest(returned) or audit["request_sha256"] != digest(expected)
@@ -134,15 +136,16 @@ def check(archive, source, tokenizer):
                                  "tokens": receipt["prompt_tokens"], "ticket": row.get("ticket")})
     return {"fixture_sha256": FIXTURES, "model_profile": WEIGHTS, "http": "simulated", "model_calls": 0,
             "qualification_credit": 0, "code": sha(Path(__file__)), "workflow": sha(Path(workflow.__file__)),
-            "requests": rows}
+            "requests": rows, "lesson_first": lesson_first}
 
 
 if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     for arg in ("archive", "source", "tokenizer", "out"):
         parser.add_argument("--" + arg, type=Path, required=True)
+    parser.add_argument("--lesson-first", action="store_true")
     args = parser.parse_args()
-    report = check(args.archive, args.source, upstream(args.tokenizer))
+    report = check(args.archive, args.source, upstream(args.tokenizer), lesson_first=args.lesson_first)
     if not args.out.exists():
         first_write(args.out, report)
     if read(args.out) != report:

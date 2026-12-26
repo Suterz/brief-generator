@@ -5,6 +5,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from analysis.integrated_layout import recover
 from briefgen.contracts import digest
 from briefgen.review_revision import Revision, inventory, origins_for
 from briefgen.reviewer_integrated import COMPARISONS, SUMMARY, decide, evidence_witness, messages, schema_for
@@ -66,6 +67,52 @@ class IntegratedTests(TestCase):
         v.content["facts"][0]["scope"] = "different"
         with self.assertRaisesRegex(ValueError, "stale"):
             v.apply(v.revision, [edit])
+
+    def test_reading_order_keeps_the_exact_lesson_and_all_dependencies(self):
+        p = revision(True).packet
+        b = p["complete_brief"]
+        b["steps"][0].update(explanation="The scale was checked.\n  Its reading was recorded.", requires=["f1"])
+        step = b["steps"][0]["id"]
+        b["terms"] = [{"term": "reading", "definition": "a value", "fact_ids": ["f1"], "first_step": step}]
+        b["example"] = {"origin": ["s1"], "steps": [step], "scenario": "Measure.", "assumptions": "A scale.",
+                        "result": READING, "limits": "Just this reading."}
+        b["transfer"] = {"question": "What did it show?", "answer": "50.", "reasoning": READING, "fact_ids": ["f2"]}
+        b["derivations"] = [{"id": "c", "expression": "25*2", "result": "50", "operands": ["s1"]}]
+        v = rebuild(p)
+        for comparisons in (False, True):
+            policy, before = messages(v, comparisons=comparisons)
+            after, user = messages(v, comparisons=comparisons, lesson_first=True)
+            self.assertEqual(after, policy)
+            data = json.loads(user["content"])
+            lesson = data["complete_brief"]
+            self.assertEqual(list(lesson)[:3], ["introduction", "steps", "conclusion"])
+            self.assertEqual(lesson["steps"], [{"explanation": b["steps"][0]["explanation"]}])
+            self.assertEqual(list(lesson["example"]), ["scenario", "assumptions", "result", "limits"])
+            self.assertEqual(list(lesson["transfer"]), ["question", "answer", "reasoning"])
+            self.assertEqual(data["authoring_record"]["declared_links"]["steps/0"]["requires"], ["f1"])
+            self.assertEqual(data["authoring_record"]["assignment"], p["assignment"])
+            self.assertEqual(data["citation_map"], json.loads(before["content"])["citation_map"])
+            restored = recover(user)
+            self.assertEqual((restored.packet, restored.targets, restored.revision), (v.packet, v.targets, v.revision))
+
+    def test_reading_order_audit_rejects_missing_links_and_wrong_addresses(self):
+        v = revision(True)
+        user = messages(v, lesson_first=True)[1]
+        for damage in ("missing", "conflict", "extra", "start", "binding"):
+            data = json.loads(user["content"])
+            links = data["authoring_record"]["declared_links"]
+            if damage == "missing":
+                del links["introduction"]
+            elif damage == "conflict":
+                links["introduction"]["explanation"] = "Changed."
+            elif damage == "extra":
+                links["facts/f3"] = links["facts/f2"]
+            elif damage == "start":
+                data["citation_map"][LOC]["starts"] = "Wrong sentence."
+            else:
+                data["citation_map"][LOC]["direct"].append("s2")
+            with self.subTest(damage=damage), self.assertRaises(ValueError):
+                recover({**user, "content": json.dumps(data)})
 
     def test_comparison_changes_only_the_basis(self):
         self.assertEqual(PANELS["science-relations"], PANELS["science"])

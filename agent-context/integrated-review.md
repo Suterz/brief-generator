@@ -1,5 +1,63 @@
 # Integrated reviewer research
 
+## 26 December · separate the reading order from the author's links
+
+At 00:27:38 UTC `d58153a` identified the unsupported first impression
+again. The submitted comparison attributes a question about printing
+order to the visitor. Only the research plan asks it. The answer also
+objects to the ordinary process, relies on `d3-1-3` without attaching
+it at f6 and leaves the order open after drafting a sufficient correction.
+One necessary and six unnecessary proposals. The comparison alone
+cannot give a perfect screen. Finish every original reading before
+examining decisions or selecting the next experiment.
+
+Two possible causes are ambiguity in address selection and conflation of
+research requirements with teaching obligations. Both printing inputs
+have 14 distinct starts for 14 sentences. Across the 133 unsealed inputs,
+67 of 1,299 sentences share their first five words within a brief; none
+share them within the same field. Every input presents the conclusion
+first. In 100 of the 196 original historical outline entries, the number
+of linked facts exceeds the number of distinct sources. In 67 each fact
+shares all its evidence with others. Each reader can use the supplied
+evidence jointly without reciting every linked fact in the same step.
+
+Prediction: separating planning links from intact lesson paragraphs
+will reduce objections based on the plan or a missed local restatement.
+It may leave the reading of a purported universal unchanged. Preserve
+the policy, citation map, all authoring links, all evidence and the
+entire action schema. Show the request and lesson in teaching order,
+then the authoring record and evidence. In a separate prototype,
+numbering each sentence saved 3,143 tokens across 133 inputs, but
+rejoining on single spaces failed all nine varied-spacing checks.
+Keep the continuous version for a controlled test. Neither variant
+has a model result here.
+
+`python3 -B -m analysis.integrated_layout --archive <receipts>
+--tokenizer <tokenizer> --out <new-file>` recovered 133 original revisions
+and 13 edited copies, including 2,588 addresses and nine local links.
+Every changed field in 120 perturbations caused refusal or a distinct
+identity. All 133 request records matched the independent prototype.
+With the initial free-text basis the 133 prompts rose from 341,503 to
+347,792 tokens, maximum 8,656. The same eight science briefs cost 24,933
+tokens (+492). `analysis.integrated_transport --lesson-first` reproduced
+90 requests from disposable web jobs with fixed replies, 490,494 prompt
+tokens and 24 tickets. `reports-1214/integrated-layout-v2.json` digest
+`e65b7f0f…90e9a3a2`; `integrated-layout-transport-v2.json` digest
+`7ca92375…f37b21f9`. The original three orders are intact. Tests: 415.
+
+* [ContextCheck, §5](https://aclanthology.org/2026.findings-acl.658.pdf):
+  removing preceding sentences at training and inference lowered
+  MeetingBank macro F1 from 92.24 to 88.6. Keep prior context available.
+  Their ablation does not test the order used here.
+* [AmbiFC, Table 3](https://aclanthology.org/2024.tacl-1.1.pdf): on a
+  selected ambiguous subset, sentence evidence agreement was .264 overall
+  and .565 within a veracity label. Assess the interpreted claim separately
+  from whether the cited source supports that reading.
+* [SegmentFact, Table 2](https://aclanthology.org/2026.findings-emnlp.1584.pdf):
+  sharing a pool cut retrieval from 19.0 to 15.7 calls with little F1
+  change. Here the passages are fixed. Shared support in the lesson
+  does not confer permission to draw on any passage at every location.
+
 ## 26 December · preserve the meaning of a rounded calculation
 
 At 00:16:58 UTC, scripted `prepare --web` at `cfaf47d` rejected the
@@ -32,7 +90,10 @@ See `reports-1214/integrated-arithmetic-v1/` (`before.json` digest
 `2c41f11d…606ba060`, `verified.json` `dfa375a5…44bcc858`). The generation
 schemas and three frozen request orders are unchanged. Keep the original
 checkouts for historical validation and scoring. Tests: 412 brief,
-124 story. No inference or gate credit.
+124 story. Both suites passed on both hosts. The workstation replay
+matched the 12 web outcomes, nine attempted changes, 21 calculations
+and three rejected imports (`workstation.json` digest `00d09b15…de2ca28a`).
+No inference or gate credit.
 
 ## 26 December · prepare to isolate parser effects in both directions
 

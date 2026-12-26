@@ -64,11 +64,44 @@ def schema_for(revision, *, comparisons=False):
     return obj(basis=basis, findings=array(item), unresolved=array(TEXT))
 
 
-def messages(revision, *, comparisons=False):
+def _lesson_first(revision):
+    """Present intact paragraphs in reading order. Keep authoring links apart from teaching text."""
+    packet, brief = revision.packet, revision.content
+    links = {}
+
+    def section(path, row, *fields):
+        if row is None:
+            return None
+        links[path] = {k: v for k, v in row.items() if k not in fields}
+        return {k: row[k] for k in fields}
+
+    lesson = {
+        "introduction": section("introduction", brief["introduction"], "explanation"),
+        "steps": [section(f"steps/{i}", row, "explanation") for i, row in enumerate(brief["steps"])],
+        "conclusion": section("conclusion", brief["conclusion"], "explanation"),
+        "example": section("example", brief["example"], "scenario", "assumptions", "result", "limits"),
+        "transfer": section("transfer", brief["transfer"], "question", "answer", "reasoning"),
+        "terms": [section(f"terms/{i}", row, "term", "definition") for i, row in enumerate(brief["terms"])],
+        "visible_relationships": [section(f"visible_relationships/{i}", row, "description")
+                                  for i, row in enumerate(brief["visible_relationships"])],
+        "facts": [section("facts/" + row["id"], row, "id", "proposition", "scope") for row in brief["facts"]],
+        "derivations": brief["derivations"],
+    }
+    record = {"assignment": packet["assignment"], "declared_links": links}
+    if revision.local:
+        record["statement_citations"] = {loc: row["sources"] for loc, row in revision.local.items()}
+    return {"original_request": packet["original_request"], "complete_brief": lesson, "authoring_record": record,
+            **{k: packet[k] for k in ("material_roles", "retained_excerpts", "checked_calculations", "evidence_rule")}}
+
+
+def messages(revision, *, comparisons=False, lesson_first=False):
     """A lossless compact presentation. Short starts disambiguate sentence numbers."""
     packet = revision.packet
-    data = {k: packet[k] for k in ("original_request", "assignment", "material_roles", "retained_excerpts",
-                                   "checked_calculations", "complete_brief", "evidence_rule")}
+    if lesson_first:
+        data = _lesson_first(revision)
+    else:
+        data = {k: packet[k] for k in ("original_request", "assignment", "material_roles", "retained_excerpts",
+                                      "checked_calculations", "complete_brief", "evidence_rule")}
     mapping = {}
     for loc, target in revision.targets.items():
         binding = packet["citation_map"][loc]

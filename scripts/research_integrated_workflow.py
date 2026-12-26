@@ -44,7 +44,7 @@ def q8_reviewer(tokenizer, transact, *, seed, prior_ids):
     return invoke
 
 
-def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False):
+def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, lesson_first=False):
     """The caller owns execution authentication; this trial has no power to publish a brief."""
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     settings = bind_budget(out, source=retrieval.parent, ledger=ledger)
@@ -61,7 +61,7 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False):
         root = out / f"review-{attempt:02}"
         root.mkdir()
         save(root / "bundle.json", bundle)
-        inputs = messages(revision, comparisons=comparisons)
+        inputs = messages(revision, comparisons=comparisons, lesson_first=lesson_first)
         schema = schema_for(revision, comparisons=comparisons)
         request = {"bundle": bundle, "messages": inputs, "schema": schema}
         token = digest(request)

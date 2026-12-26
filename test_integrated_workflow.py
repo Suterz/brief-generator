@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
+from analysis.integrated_layout import recover
 from briefgen import semantic, story_intake
 from briefgen.contracts import digest, read, save
 from briefgen.repair_budget import ENVIRONMENT_KEY, bind_budget, claim, ticket_history, verify_budget
@@ -126,6 +127,23 @@ class WorkflowTests(TestCase):
         copy["brief"]["revision"] += 1
         with self.assertRaisesRegex(ValueError, "different brief"):
             bind(copy, self.store)
+
+    def test_lesson_first_keeps_local_citations_bound_during_fresh_review(self):
+        self.bundle["brief"]["content"]["facts"][1]["proposition"] = "The scale was checked."
+
+        def invoke(label, inputs, schema, token):
+            restored = recover(inputs[1])
+            current = bind(read(self.out / label / "bundle.json"), self.store)
+            self.assertEqual(restored.revision, current.revision)
+            self.assertEqual(restored.authorized("facts/f2"), {"s1"})
+            self.assertEqual(set(restored.local), {LOC} if label == "review-02" else set())
+            answer = final(attach(LOC)) if label == "review-01" else final()
+            return {"token": token, "id": label, "final": answer, "execution": True}
+
+        result = trial(self.bundle, self.store, self.out, invoke, ledger=self.ledger, lesson_first=True)
+        self.assertEqual(result["status"], "accept")
+        self.assertEqual([r.get("ticket") for r in result["history"]], [1, None])
+        self.assertFalse(result["release"])
 
     def test_damaged_claim_links_are_rejected_before_export(self):
         _, copy = evaluate(self.bundle, self.store, self.hash, final(attach(LOC)), execution=True)
