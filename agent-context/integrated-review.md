@@ -1,5 +1,71 @@
 # Integrated reviewer research
 
+## 26 December · distinguish a research question from an essential missing fact
+
+The planner added a question about buckling on 1 December at 14:54:06
+UTC and one about printing order on 3 December at 14:30:35. Both pairs
+share their respective caller, plan and excerpts. The corrected printing
+lesson has no mention of order in any of its 30 targets. Both completed
+integrated reviewers still demanded it, citing the assignment or `req-2`
+on the supported control. The folding example discusses the limits of the
+available evidence about buckling. A demand for a threshold there might
+persist even if the planner's questions were absent. The same is true of
+overreading a typical method as a universal claim.
+
+Prediction: keep the research assignment and the links from facts to
+research questions in the archived job. Excluding them from review
+should preserve every lesson distinction here. Change the plan alone
+and the review input should stay fixed. Place the same additional
+question in the caller's scope and the input must change.
+
+`analysis.integrated_plan` tested those contrasts on printing, folding
+and box plots. All three held. All 149 original inputs were recoverable
+with the archived planning fields. The two repeated inputs were already
+identical doorway lessons. All 2,262 locations, 301 quotations, 11 caller
+status entries, 33 calculations, teaching dependencies and draft source
+references remained. Recovery also passed on 13 edited copies with nine
+local hints and 33 web inputs with the 69 verified source IDs. Stop at
+an outstanding clarification or a broken question link.
+
+| Fixed system message and schema | Packet | Omit assignment | Also omit research IDs on facts |
+|---|---:|---:|---:|
+| 149 originals including support exercises | 309,289 | 296,734 | 293,390 |
+| Eight scientific originals | 20,717 | 19,769 | 19,513 |
+| 13 changed drafts | 58,034 | 55,421 | 54,661 |
+| 33 web inputs with source directory | 146,648 | 140,134 | 138,286 |
+
+These are overlapping groups. All three counts retain the policy
+sentence describing the assignment. This is a sizing and information
+test. It leaves dispatch, approval and historical grading untouched.
+Keep `science-packet-lesson` separate. If withholding persists, test
+whether removing the plan affects **questions and interventions**
+separately. Retain explicit requests for references, the full caller
+scope and real evidence gaps. Preserve claims about a particular case,
+including conditional and result-changing premises.
+
+* [Hwang et al., §5.1](https://aclanthology.org/2025.acl-long.957.pdf)
+  found that instructions to disregard embedded tasks left errors in
+  translation. This motivates varying what data reaches the reviewer.
+  Their experiment cannot attribute our failures to the plan.
+* [Zhou et al., Table 5 and Appendix D](https://aclanthology.org/2026.acl-long.1439.pdf)
+  reported the lowest necessity rating on 17.9% of model rubric items
+  versus 10.1% of human ones. These ratings were themselves model based.
+  A generated research question needs independent justification before
+  it can count as an obligation.
+* [Peisakhovsky et al., Fig. 7](https://aclanthology.org/2026.findings-acl.1907.pdf)
+  sampled 100 false positives per model in summary checking. On average,
+  31% concerned omitted information and 34% missed deductions. Assess
+  both unwarranted demands and genuine missing links in context.
+* [Rohlfs et al., §§4–5 and limitations](https://aclanthology.org/2026.emnlp-industry.193.pdf)
+  paired ordinary examples with severe cases to calibrate educational
+  evaluators. They changed models, panels and rubrics on synthetic data.
+  Keep positive and negative controls. A single material error still
+  requires correction here.
+
+Rebuild with `python3 -B -m analysis.integrated_plan --archive <receipts>
+--tokenizer <tokenizer> --out <file>`. `integrated-packet-plan-v1.json`
+(`34f9c6e0…2e8fe521`), 453 tests. No inference or qualification credit.
+
 ## 26 December · give the reviewer the verified web source key
 
 At 08:11:22 UTC, three pairs of authored records at `94cc702` gave
