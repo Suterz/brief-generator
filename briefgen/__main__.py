@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from .contracts import digest, read, request_input, save
+from .contracts import digest, read, request_input, save, verify_snapshots
 from .repair_budget import bind_budget, repair_settings, ticket_history, verify_budget
 from .workflow import Stop, confirm_live, prepare, repair_prose
 
@@ -54,19 +54,23 @@ def main():
         terminal = args.out / "terminal.json"
         request_sha = digest(request_input(args.input, args.text))
         handoff = read(args.repair_handoff) if args.repair_handoff else None
-        from .semantic import require_legacy_bundle, saved_draft, saved_research
+        from .semantic import require_legacy_bundle, research_history, saved_draft, saved_research
 
-        if args.draft_from:
-            try:
+        try:
+            if args.draft_from:
                 draft = saved_draft(args.draft_from, request_sha)
-            except (ValueError, OSError, KeyError) as error:
-                parser.error(f"cannot import the supplied web draft: {error}")
-        feedback_sha = (digest({"draft": draft,
-                                 "inspection": read(args.feedback) if args.feedback else None}) if args.draft_from else
-                        digest(saved_research(args.research_from, request_sha)) if args.research_from else
-                        digest({"rejection": read(args.rejection), "prior": read(args.prior_run / "bundle.json")})
-                        if args.rejection else digest(read(args.feedback)) if args.feedback else
-                        digest(handoff) if handoff else None)
+                feedback_sha = digest({"draft": draft, "inspection": read(args.feedback) if args.feedback else None})
+            elif args.research_from:
+                feedback_sha = digest(saved_research(args.research_from, request_sha))
+            elif args.rejection:
+                prior = read(args.prior_run / "bundle.json")
+                history = research_history(args.prior_run, read(args.prior_run / "terminal.json"))
+                feedback_sha = digest({"rejection": read(args.rejection), "prior": prior, **history})
+            else:
+                feedback_sha = digest(read(args.feedback)) if args.feedback else digest(handoff) if handoff else None
+        except (ValueError, OSError, KeyError, IndexError, TypeError) as error:
+            parser.error(f"cannot import the supplied checkpoint: {error}")
+        args.feedback_sha256 = feedback_sha
         if terminal.exists():
             saved = read(terminal)
             if (saved["request_sha256"] != request_sha or saved.get("feedback_sha256") != feedback_sha
@@ -79,7 +83,9 @@ def main():
                         if saved["bundle_sha256"] != digest(bundle):
                             parser.error("saved approval no longer matches the brief")
                         require_legacy_bundle(bundle)
+                        verify_snapshots(bundle["evidence"], args.out / "retrieval")
                     if saved["status"] == "accepted" or "repair_budget" in saved:
+                        research_history(args.out, saved)
                         verify_budget(repair_settings(args.out), saved)
                         if saved.get("review_profile") != (os.getenv("BRIEFGEN_REVIEW_PROFILE") or None):
                             parser.error("reviewer changed; use a new run directory")
@@ -118,6 +124,7 @@ def main():
             result = {"status": status, "reason": str(error)}
         if web_config:
             web_config["repair_history"] = ticket_history(budget)
+            web_config.update(research_history(args.out))
         save(terminal, {**result, **web_config, "request_sha256": request_sha, "feedback_sha256": feedback_sha,
                         **({"web": True} if args.web else {})})
         print(terminal.read_text(), end="")

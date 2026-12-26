@@ -3,7 +3,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 
-from .contracts import choices, digest, obj, read, save, seq, validate, WEB_EVIDENCE, verify_snapshots
+from .contracts import choices, digest, obj, read, save, seq, validate, WEB_EVIDENCE, WEB_PADDING, verify_snapshots
 from .web import open_page, search, sections
 
 SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
@@ -384,7 +384,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
                                          "retrieved_at": page["retrieved"], "raw_sha256": page["sha256"],
                                          "text_sha256": sha256(page["text"].encode()).hexdigest()})
             retained[identity] = {"id": label.replace(".", "-"), "source_id": doc_id, "quote": quote,
-                                  "context": page["text"][max(0, start-180):end+180][:3000],
+                                  "context": page["text"][max(0, start-WEB_PADDING):end+WEB_PADDING][:3000],
                                   "start": start, "end": end, "requirements": list(mark["requirements"])}
             evidence.append(retained[identity])
             evidence_ids[retained[identity]["id"]] = retained[identity]

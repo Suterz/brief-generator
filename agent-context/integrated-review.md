@@ -1,5 +1,41 @@
 # Integrated reviewer research
 
+## 26 December · bind the research history used by a resumed job
+
+At `6a0e2cb`, changing a browser note on a copy of 15 changed the actual
+`synthesize-01` request at 23:51:46 UTC on 25 December. The public CLI
+still returned its cached terminal on resume and gave a fresh run the
+same input digest. Substituting the question in the failed draft and
+changing the job's request identity also passed. On 08 a changed gap
+altered the plan and patch requests. On 14 a changed saved hit reached
+the next browser call. Additional document records altered 16 and 28.
+
+Bind the revision, saved transactions, available raw documents and support
+files together. Check the copied history through the original revision,
+allowing later repair rounds. Verify the complete failed drafting packet
+and separately bind the packet with restored notes. The legacy exception
+is for the old revision-one lookup with empty notes and gaps. A preexisting
+job without a history digest cannot prove the original notes on first
+import. Use the authenticated archive for those comparisons. Subsequent
+changes must invalidate the selection. A new budgeted receipt requires
+the history, including after a return from intake.
+
+At 23:50 UTC a changed continuation of the doorway quotation passed the
+snapshot check. The original check also missed dangling passage sources.
+Check the entire preview at the selected occurrence, including repeated
+phrases in both window sizes. All 111 previews across 33 originals still
+match. All 333 changed sources, prefixes and suffixes failed. The intake
+CLI stopped on changed continuations of 28 and 02. Original 28 and 16
+reached the deliberately unavailable model.
+
+`prepare --web --research-from` reproduced all four restored requests.
+Each altered history failed under the new receipts, including in a fresh
+directory. The staged and direct draft routes both reject a changed gap.
+The 53 calls and nine author inputs replayed unchanged; only the code
+identity differs in `integrated-research-v1/checkpoint-replay.json`
+(`87e3478e…bc58f75e`). The 90 transport records and three frozen request
+orders are unchanged. Tests: 407 brief, 123 story. No new inference here.
+
 ## 25 December · reserve a first attempt across code changes
 
 At 23:44 UTC `05576ab` reached the simulated server for both the relation

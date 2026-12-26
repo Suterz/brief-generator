@@ -140,6 +140,28 @@ def reject_echoed_transfer(question, proposed):
         raise ValueError("transfer repeats the central question; ask for a prediction or application in a changed case")
 
 
+WEB_PADDING = 180
+EXCERPT_PADDING = 90
+
+
+def passage_neighbors(passage):
+    """Keep the selected occurrence when a short excerpt repeats in its own preview."""
+    context, quote = passage["context"], passage["quote"]
+    if not quote or quote not in context:
+        raise ValueError("missing quotation in passage context")
+    # add_passage names its shorter windows passage-N. Both offsets can
+    # contain the same words, including at the very end of a 90-character window.
+    sizes = (EXCERPT_PADDING, WEB_PADDING) if passage.get("id", "").startswith("passage-") else (
+        WEB_PADDING, EXCERPT_PADDING)
+    for padding in sizes:
+        offset = min(int(passage["start"]), padding)
+        if context.startswith(quote, offset) and len(context) <= offset + len(quote) + padding:
+            break
+    else:
+        offset = context.index(quote)
+    return context[:offset], context[offset + len(quote):]
+
+
 def verify_snapshots(pack, store):
     documents = {}
     for path in store.glob("r*-*.json"):
@@ -147,16 +169,24 @@ def verify_snapshots(pack, store):
         if receipt["action"] == "document" and "text" in receipt["result"]:
             document = receipt["result"]
             documents[(document["page"], document["sha256"])] = document["text"]
-    for source in pack["sources"]:
+    texts = {}
+    for source in index(pack["sources"]).values():
         raw_hash = source["raw_sha256"]
         text = documents.get((source["url"], raw_hash))
         raw = store / f"{raw_hash}.raw"
         if (not raw.is_file() or hashlib.sha256(raw.read_bytes()).hexdigest() != raw_hash
                 or text is None or hashlib.sha256(text.encode()).hexdigest() != source["text_sha256"]):
             raise ValueError(f"{source['id']}: retrieved snapshot and extracted text do not bind")
-        for passage in pack["passages"]:
-            if passage["source_id"] == source["id"] and text[passage["start"]:passage["end"]] != passage["quote"]:
-                raise ValueError(f"{passage['id']}: quotation differs from the saved source snapshot")
+        texts[source["id"]] = text
+    for passage in index(pack["passages"]).values():
+        text = texts.get(passage["source_id"])
+        start, end = (int(validate(PASSAGE["properties"][key], passage[key])) for key in ("start", "end"))
+        if text is None or not start < end <= len(text) or text[start:end] != passage["quote"]:
+            raise ValueError(f"{passage['id']}: quotation differs from the saved source snapshot")
+        before, after = passage_neighbors(passage)
+        left = start - len(before)
+        if left < 0 or text[left:end + len(after)] != passage["context"]:
+            raise ValueError(f"{passage['id']}: context differs from the saved source snapshot")
 
 
 UNIT_SCALE = {"Wh": ("energy", 1), "kWh": ("energy", 1000), "MWh": ("energy", 10**6),

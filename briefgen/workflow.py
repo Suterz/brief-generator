@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 
 from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, DERIVATION, EVIDENCE, ID, REQUEST, TEXT,
                         check_brief, check_literal_transfer, choices, cite_measured_values, digest, index, measured_values, obj, read, reject_echoed_transfer,
-                        request_input, save, seq,
+                        EXCERPT_PADDING, request_input, save, seq,
                         stated_percentages, validate, verify_snapshots)
 from .repair_budget import repair_limit
 from .runtime import Calls
@@ -198,7 +198,7 @@ def add_passage(passages, source_id, text, start, quote, applies, requirements):
     end = start + len(quote)
     passages.append({"id": f"passage-{len(passages)+1}", "source_id": source_id,
                      "quote": quote, "start": start, "end": end,
-                     "context": text[max(0, start-90):end+90], "requirements": applies})
+                     "context": text[max(0, start-EXCERPT_PADDING):end+EXCERPT_PADDING], "requirements": applies})
 
 
 def relevant_link(url, queries):

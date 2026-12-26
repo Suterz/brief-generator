@@ -123,6 +123,11 @@ class RepairBudgetTests(unittest.TestCase):
                 self.assertEqual(len(receipt["repair_history"]), 1)
                 cli.main()
                 prepare_job.assert_called_once()
+                note = out / "support-01.json"
+                save(note, {"support_notes": [], "open_gaps": ["Unrelated question"]})
+                with self.assertRaises(SystemExit):
+                    cli.main()
+                note.unlink()
                 for change in ({"BRIEFGEN_REPAIR_LIMIT": "3"}, {ENVIRONMENT_KEY: str(out / "other.sqlite")},
                                {"BRIEFGEN_REVIEW_PROFILE": "integrated"}):
                     with patch.dict(os.environ, change), self.assertRaises(SystemExit):
@@ -139,8 +144,13 @@ class RepairBudgetTests(unittest.TestCase):
                 raise cli.Stop("resource_limit_reached", "shared content repair limit")
 
             args = [*first[:-1], str(other), "--prior-run", str(out), "--rejection", str(rejection)]
-            with patch.object(sys, "argv", args), patch.object(cli, "prepare", side_effect=return_to_brief), \
-                    redirect_stdout(io.StringIO()):
+            with patch.object(sys, "argv", args), patch.object(cli, "prepare", side_effect=return_to_brief) as job, \
+                    redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                save(note, {"support_notes": [], "open_gaps": ["Unrelated question"]})
+                with self.assertRaises(SystemExit):
+                    cli.main()
+                job.assert_not_called()
+                note.unlink()
                 cli.main()
             self.assertEqual(read(other / "terminal.json")["status"], "resource_limit_reached")
             self.assertFalse((other / "repair-ledger.sqlite3").exists())
@@ -161,3 +171,34 @@ class RepairBudgetTests(unittest.TestCase):
                 self.assertEqual(path, ledger)
                 self.assertIsNone(claim(path, "another", "revise", 2))
                 self.assertEqual(read(out / "job-configuration.json")["repair_budget"], repair_settings(out))
+
+    def test_staged_and_public_draft_resume_detect_a_changed_research_gap(self):
+        with TemporaryDirectory() as root, patch.dict(os.environ, {}, clear=True):
+            root = Path(root)
+            source = root / "original"
+            original = make_bundle(source, ("display", "fact", "What does it say?",
+                                   "It reads 7.", "It reads 7.", "It reads 8.", "Record."), True)
+            save(source / "content-brief-01.json", original["brief"])
+            save(source / "research-assignment.json", original["assignment"])
+            save(source / "evidence-01.json", original["evidence"])
+            save(source / "support-01.json", {"support_notes": [], "open_gaps": []})
+            args = SimpleNamespace(input=root / "original.json", out=root / "job", text=False, lab=root)
+            save(args.input, original["request"])
+            args.out.mkdir()
+            command = ["briefgen", "prepare", str(args.input), "--web", "--draft-from", str(source),
+                       "--out", str(root / "direct")]
+            with patch.dict(os.environ, {"BRIEFGEN_REUSE_DRAFTS": str(root)}), \
+                    patch.object(staged_web_job, "candidate_configuration", return_value={}), \
+                    patch.object(staged_web_job, "process", return_value={"status": "interrupted"}) as stage, \
+                    patch.object(sys, "argv", command), patch.object(cli, "prepare", side_effect=cli.Stop(
+                        "captured", "offline test")) as direct, redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                staged_web_job.run(args)
+                cli.main()
+                cli.main()
+                save(source / "support-01.json", {"support_notes": [], "open_gaps": ["Unrelated question"]})
+                with self.assertRaisesRegex(SystemExit, "configuration changed"):
+                    staged_web_job.run(args)
+                with self.assertRaises(SystemExit):
+                    cli.main()
+                stage.assert_called_once()
+                direct.assert_called_once()

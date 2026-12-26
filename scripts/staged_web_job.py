@@ -12,7 +12,7 @@ import time
 from briefgen.contracts import digest, read, request_input, save
 from briefgen.repair_budget import ENVIRONMENT_KEY, bind_budget, repair_limit, verify_budget
 from briefgen.runtime import sha, tandem_context
-from briefgen.semantic import saved_research
+from briefgen.semantic import research_history, saved_draft, saved_research
 
 
 def process(command, path, env):
@@ -104,6 +104,7 @@ def run(args):
         if any(prior.glob("content-brief-*.json")) and any(prior.glob("evidence-*.json")):
             draft_source = prior.resolve()
             config["draft_source"] = str(draft_source)
+            config["draft_checkpoint_sha256"] = digest(saved_draft(draft_source, request_hash))
             if inspection_root := os.getenv("BRIEFGEN_INDEPENDENT_INSPECTIONS"):
                 candidate_note = Path(inspection_root) / f"{args.input.stem}.json"
                 if candidate_note.is_file():
@@ -149,6 +150,7 @@ def run(args):
             result = terminal
             break
         verify_budget(settings, terminal)
+        research_history(stage, terminal)
         bundle = stage / "bundle.json"
         if (not bundle.is_file() or digest(read(bundle)) != terminal["bundle_sha256"]
                 or terminal["request_sha256"] != request_hash):

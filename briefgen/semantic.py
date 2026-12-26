@@ -6,9 +6,11 @@ import re
 import shutil
 
 from .browser import passage_preview, research
-from .contracts import ID, WEB_BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, read, save, seq, verify_snapshots
+from .contracts import (ID, WEB_BODY, CONCISE_CRITIQUE, TEXT, check_brief, choices, digest, obj, passage_neighbors,
+                        read, save, seq, verify_snapshots)
 from .educational_quality import check_bundle
 from .repair_budget import claim, repair_settings
+from .runtime import sha
 from .workflow import SKILLS, Stop, numbered_content, numbered_content_schema, readable_brief
 
 SYNTH = SKILLS / "synthesize"
@@ -40,7 +42,7 @@ def repair_plan_schema(content, *, citation_only=False):
 
 def prompt_passage(row):
     """Expose the quote and nearby text once while preserving exact offsets."""
-    before, _, after = row["context"].partition(row["quote"])
+    before, after = passage_neighbors(row)
     return {**{key: value for key, value in row.items() if key != "context"},
             "before_quote": before, "after_quote": after}
 
@@ -350,6 +352,38 @@ def field_text(content, path):
     return value
 
 
+def research_history(directory, receipt=None, *, through=None):
+    """Bind both the notes used for drafting and the leads a browser can reopen."""
+    store = directory / "retrieval"
+    revision = latest_research_revision(directory) if through is None else through
+    files = {path.name: sha(path) for path in directory.glob("support-*.json")
+             if int(path.stem.rsplit("-", 1)[1]) <= revision}
+    for path in store.glob("r*-*.json"):
+        match = re.fullmatch(r"r(\d+)-\d+\.json", path.name)
+        if not match or int(match[1]) > revision:
+            continue
+        files[path.name] = sha(path)
+        record = read(path)
+        if record["action"] == "document":
+            key = record["result"].get("sha256", "")
+            if isinstance(key, str) and re.fullmatch(r"[0-9a-f]{64}", key):
+                raw = store / f"{key}.raw"
+                files[raw.name] = sha(raw) if raw.is_file() else None
+    state = {"research_revision": revision, "research_sha256": digest({"through": revision, "files": files})}
+    if receipt is not None and ("repair_budget" in receipt or state.keys() & receipt.keys()) and any(
+            receipt.get(k) != v for k, v in state.items()):
+        raise ValueError("saved research history changed")
+    return state
+
+
+def copy_research(source, out, checkpoint):
+    shutil.copytree(source / "retrieval", out / "retrieval", dirs_exist_ok=True)
+    for path in source.glob("support-*.json"):
+        shutil.copyfile(path, out / path.name)
+    # A resumed repair can already have its own later research rounds.
+    research_history(out, checkpoint, through=checkpoint["research_revision"])
+
+
 def saved_draft(source, request_hash):
     if (source / "bundle.json").is_file():
         require_legacy_bundle(read(source / "bundle.json"))
@@ -360,9 +394,12 @@ def saved_draft(source, request_hash):
         evidence = read(path)
         if digest(evidence) == draft["evidence_sha256"]:
             assignment = read(source / "research-assignment.json")
-            if digest(assignment) != evidence["assignment_sha256"]:
-                raise ValueError("saved evidence does not bind to its assignment")
-            return {"brief": draft, "evidence": evidence, "assignment": assignment}
+            if evidence["request_sha256"] != request_hash or digest(assignment) != evidence["assignment_sha256"]:
+                raise ValueError("saved evidence does not bind to its request and assignment")
+            verify_snapshots(evidence, source / "retrieval")
+            terminal = source / "terminal.json"
+            return {"brief": draft, "evidence": evidence, "assignment": assignment,
+                    **research_history(source, read(terminal) if terminal.is_file() else None)}
     raise ValueError("saved draft has no matching evidence packet")
 
 
@@ -371,26 +408,37 @@ def saved_research(source, request_hash):
     outcome = read(source / "job-outcome.json")
     status = outcome["status"]
     assignment = read(source / "research-assignment.json")
-    if digest(request) != request_hash:
+    # An external cancellation can precede the first terminal receipt.
+    recorded = outcome.get("request_sha256", request_hash if status == "interrupted" else None)
+    if digest(request) != request_hash or recorded != request_hash:
         raise ValueError("saved research does not bind to the original request")
+    history = research_history(source, outcome)
     if status == "resource_limit_reached" and outcome.get("reason", "").startswith("synthesize-01:"):
-        revision = latest_research_revision(source)
+        revision = history["research_revision"]
         support = read(source / f"support-{revision:02}.json")
         pack = read(source / f"evidence-{revision:02}.json")
         attempt = read(source / "synthesize-01.input.json")
         response = read(source / "synthesize-01.response.json")
+        verify_snapshots(pack, source / "retrieval")
+        current = packet_for(source, request, assignment, pack, research_revision=revision)
+        attempted, resumed = digest(attempt["packet"]), digest(current)
+        # Older jobs looked up revision one when drafting after a research restart.
+        # Keep that attempt intact and bind the restored notes and gaps separately.
+        omitted = (revision > 1 and "repair_budget" not in outcome and not (source / "repair-budget.json").exists()
+                   and not (source / "support-01.json").exists()
+                   and attempted == digest({**current, "support_notes": [], "research_open_gaps": []}))
         if (support["disposition"] != "finish_and_write" or response["choices"][0]["finish_reason"] != "length" or
                 pack["request_sha256"] != request_hash or pack["assignment_sha256"] != digest(assignment) or
-                attempt["packet"]["passages"] != [prompt_passage(row) for row in pack["passages"]]):
+                attempt["call"]["input_sha256"] != attempted or (attempted != resumed and not omitted)):
             raise ValueError("completed research does not bind to the failed drafting attempt")
-        verify_snapshots(pack, source / "retrieval")
-        return {"assignment": assignment, "completed_evidence": pack, "drafting_attempt_sha256": digest(attempt)}
+        return {**history, "assignment": assignment, "completed_evidence": pack,
+                "drafting_attempt_sha256": digest(attempt), "synthesis_input_sha256": resumed}
     path = max(source.glob("research-interruption-*.json"))
     interruption = read(path)
     expected = interruption.get("partial_evidence_sha256")
     if not (status == "interrupted" or (status == "resource_limit_reached" and expected)):
         raise ValueError("saved research does not bind to an interrupted run of the original request")
-    checkpoint = {"assignment": assignment, "interruption": interruption}
+    checkpoint = {**history, "assignment": assignment, "interruption": interruption}
     pointer = source / "source-checkpoint.json"
     if pointer.is_file():
         checkpoint["source_checkpoint"] = read(pointer)
@@ -413,20 +461,30 @@ def latest_research_revision(source):
     return max(revisions, default=1)
 
 
+def check_selected(args, inputs):
+    expected = getattr(args, "feedback_sha256", None)
+    if expected is not None and digest(inputs) != expected:
+        raise ValueError("selected web checkpoint changed")
+
+
 def resume_research(args, call, request):
     source = args.research_from
     checkpoint = saved_research(source, digest(request))
-    shutil.copytree(source / "retrieval", args.out / "retrieval", dirs_exist_ok=True)
+    check_selected(args, checkpoint)
+    copy_research(source, args.out, checkpoint)
     save(args.out / "resumed-research.json", {"source": str(source), **checkpoint})
     save(args.out / "topic-request.json", request)
     save(args.out / "research-assignment.json", checkpoint["assignment"])
-    revision = latest_research_revision(source)
+    revision = checkpoint["research_revision"]
     if "completed_evidence" in checkpoint:
-        for path in source.glob("support-*.json"):
-            shutil.copyfile(path, args.out / path.name)
-        save(args.out / f"evidence-{revision:02}.json", checkpoint["completed_evidence"])
+        pack = checkpoint["completed_evidence"]
+        verify_snapshots(pack, args.out / "retrieval")
+        current = packet_for(args.out, request, checkpoint["assignment"], pack, research_revision=revision)
+        if digest(current) != checkpoint["synthesis_input_sha256"]:
+            raise ValueError("copied research differs from the selected synthesis input")
+        save(args.out / f"evidence-{revision:02}.json", pack)
         return run(args.out, call, request, checkpoint["assignment"], [], research_revision=revision,
-                   completed_evidence=checkpoint["completed_evidence"])
+                   completed_evidence=pack)
     feedback = [{"prior_research_interruption": checkpoint["interruption"]}]
     return run(args.out, call, request, checkpoint["assignment"], feedback,
                research_revision=revision + 1,
@@ -438,16 +496,15 @@ def resume_draft(args, call, request):
     source = args.draft_from
     previous = saved_draft(source, digest(request))
     inspection = read(args.feedback) if args.feedback else None
+    check_selected(args, {"draft": previous, "inspection": inspection})
     if inspection and inspection["brief_sha256"] != digest(previous["brief"]):
         raise ValueError("independent inspection does not bind to the saved draft")
-    verify_snapshots(previous["evidence"], source / "retrieval")
-    shutil.copytree(source / "retrieval", args.out / "retrieval", dirs_exist_ok=True)
-    for path in source.glob("support-*.json"):
-        shutil.copyfile(path, args.out / path.name)
+    copy_research(source, args.out, previous)
+    verify_snapshots(previous["evidence"], args.out / "retrieval")
+    revision = previous["research_revision"]
     resume = {"source": str(source), **previous}
     save(args.out / "topic-request.json", request)
     save(args.out / "research-assignment.json", previous["assignment"])
-    revision = latest_research_revision(source)
     if inspection and (expected := inspection.get("partial_evidence_sha256")):
         pack = next((candidate for path in source.glob("partial-evidence-*.json")
                      if digest(candidate := read(path)) == expected), None)
@@ -476,12 +533,11 @@ def respond_to_intake(args, call, incoming):
             or terminal["request_sha256"] != digest(incoming) or rejection["bundle_sha256"] != binding
             or rejection["status"] != "brief_repair_required" or not rejection.get("findings")):
         raise ValueError("intake rejection does not bind to the exact accepted brief and request")
+    history = research_history(args.prior_run, terminal)
+    check_selected(args, {"rejection": rejection, "prior": previous, **history})
     verify_snapshots(previous["evidence"], args.prior_run / "retrieval")
-    shutil.copytree(args.prior_run / "retrieval", args.out / "retrieval", dirs_exist_ok=True)
-    for path in args.prior_run.glob("support-*.json"):
-        shutil.copyfile(path, args.out / path.name)
+    copy_research(args.prior_run, args.out, history)
     save(args.out / "rejected-bundle.json", previous)
     save(args.out / "rejected-intake.json", rejection)
-    revisions = [int(path.stem.split("-")[1]) for path in args.prior_run.glob("support-*.json")]
     return run(args.out, call, previous["request"], previous["assignment"], rejection["findings"],
-               previous=previous, research_revision=max(revisions, default=0), rejection=rejection)
+               previous=previous, research_revision=history["research_revision"], rejection=rejection)
