@@ -12,8 +12,8 @@ from analysis.integrated_layout import recover
 from briefgen import semantic, story_intake
 from briefgen.contracts import digest, read, save
 from briefgen.repair_budget import ENVIRONMENT_KEY, bind_budget, claim, ticket_history, verify_budget
-from briefgen.review_bundle import bind, evaluate
-from briefgen.reviewer_integrated import messages
+from briefgen.review_bundle import bind, evaluate, read_packet_trial
+from briefgen.reviewer_integrated import PACKET, messages
 from briefgen.workflow import prepare, Stop
 from scripts import research_integrated_workflow as workflow
 from scripts.research_benchmark import make_bundle
@@ -332,6 +332,104 @@ class WorkflowTests(TestCase):
         self.assertEqual(result["status"], "incomplete")
         self.assertIsNone(result["accepted_sha256"])
         self.assertFalse((self.out / "review-01/explanation.md").exists())
+
+    def test_packet_trial_preserves_the_sources_without_publishing_draft_citations(self):
+        result = trial(self.bundle, self.store, self.out, replay(final()), packet_evidence=True)
+        self.assertFalse(result["release"])
+        self.assertEqual(result["repair_history"], [])
+        self.assertEqual(result["accepted_sha256"], self.hash)
+        saved = read(self.out / "bundle.json")
+        self.assertEqual(saved["schema_version"], PACKET)
+        self.assertEqual(read_packet_trial(saved, self.out), (self.bundle, result["repair_budget"]))
+        self.assertFalse((self.out / "terminal.json").exists())
+        text = (self.out / "explanation.md").read_text()
+        self.assertNotIn("f2 → s1", text)
+        self.assertNotIn("Evidence:", text)
+        for row in self.bundle["evidence"]["passages"]:
+            self.assertIn(f"`{row['id']}`", text)
+            self.assertIn(row["quote"], text)
+        with self.assertRaises(ValueError):
+            bind(saved, self.store)
+        for version in (PACKET, "BriefBundle/1"):
+            with self.assertRaises(Stop) as stopped:
+                semantic.require_legacy_bundle({**saved, "schema_version": version})
+            self.assertEqual(stopped.exception.status, "unsupported_brief_version")
+
+    def test_packet_trial_rechecks_the_repaired_revision_and_explicit_attribution(self):
+        question = "Which record supplies the scale reading?"
+        self.bundle = make_bundle(self.root / "attribution", ("scale", "citation", question,
+                                  "The scale was checked.", READING, READING, "Record."), False)
+        source = self.root / "attribution/retrieval"
+        attribution = "The second record (s2) states that the final reading was 50."
+        edit = {"location": LOC, "replacement": attribution, "reason": "The caller asks for the record."}
+        result = trial(self.bundle, source, self.out, replay(final(edit), final()),
+                       packet_evidence=True, lesson_first=True, ledger=self.ledger)
+        self.assertEqual([e["decision"] for e in result["history"]], ["material_correction", "accept"])
+        self.assertEqual([e.get("ticket") for e in result["history"]], [1, None])
+        saved = read(self.out / "bundle.json")
+        after, settings = read_packet_trial(saved, self.out)
+        self.assertEqual(settings["ledger"], str(self.ledger.resolve()))
+        self.assertEqual(after["brief"]["content"]["conclusion"]["explanation"], attribution)
+        self.assertEqual(after["brief"]["content"]["facts"], self.bundle["brief"]["content"]["facts"])
+        self.assertEqual(after["evidence"], self.bundle["evidence"])
+        self.assertIn(attribution, (self.out / "explanation.md").read_text())
+        with self.assertRaises(ValueError):
+            read_packet_trial({**saved, "reviewed_bundle": self.bundle}, self.out)
+        for part in ("return", "reservation", "decision", "bundle"):
+            with self.subTest(changed=part):
+                path = self.out / "review-02" / f"{part}.json"
+                original = read(path)
+                save(path, read(self.out / "review-01" / f"{part}.json"))
+                with self.assertRaises(ValueError):
+                    read_packet_trial(saved, self.out)
+                save(path, original)
+        for changed in ({"release": True}, {"status": "incomplete"}, {"lesson_first": False},
+                        {"evidence_policy": "other"}, {"history": result["history"][:1]}):
+            report = {**result, **changed}
+            save(self.out / "outcome.json", report)
+            with self.assertRaises(ValueError):
+                read_packet_trial({**saved, "outcome_sha256": digest(report)}, self.out)
+        save(self.out / "outcome.json", result)
+        self.ledger.unlink()
+        with self.assertRaisesRegex(ValueError, "prior tickets"):
+            read_packet_trial(saved, self.out)
+
+    def test_packet_key_distinguishes_assumptions_and_excludes_unverified_inputs(self):
+        request, pack, draft = (self.bundle[k] for k in ("request", "evidence", "brief"))
+        request["material"] = [{"id": status, "text": f"{status} measurement", "status": status}
+                               for status in ("approved", "lead", "hypothetical", "uncertain")]
+        pack.update(material=request["material"], request_sha256=digest(request))
+        draft.update(request_sha256=digest(request), evidence_sha256=digest(pack))
+        draft["content"]["derivations"] = [{"id": "example", "expression": "2*25",
+                                           "operands": ["hypothetical"], "result": "50"}]
+        draft["content"]["example"] = {"scenario": "Suppose we double the value.", "steps": ["step-1"],
+                                       "origin": ["s1"], "result": READING, "assumptions": "Start at 25.",
+                                       "limits": "For that assumption."}
+        trial(self.bundle, self.store, self.out, replay(final()), packet_evidence=True)
+        saved, _ = read_packet_trial(read(self.out / "bundle.json"), self.out)
+        self.assertEqual(saved, self.bundle)
+        text = (self.out / "explanation.md").read_text()
+        self.assertIn("caller material (approved)", text)
+        self.assertIn("caller material (hypothetical)", text)
+        self.assertIn("`2*25 = 50` from hypothetical", text)
+        self.assertNotIn("lead measurement", text)
+        self.assertNotIn("uncertain measurement", text)
+        self.assertNotIn("Origin:", text)
+
+    def test_packet_rejection_cannot_supply_a_handoff(self):
+        for status, response in [
+            ("withhold", json.dumps({"basis": "Unclear.", "findings": [], "unresolved": ["Which value?"]})),
+            ("incomplete", final(attach(LOC))),
+        ]:
+            out = self.root / status
+            outcome = trial(self.bundle, self.store, out, replay(response), packet_evidence=True)
+            self.assertEqual(outcome["status"], status)
+            self.assertIsNone(outcome["accepted_sha256"])
+            self.assertFalse((out / "bundle.json").exists())
+            self.assertFalse((out / "explanation.md").exists())
+            with self.assertRaises(ValueError):
+                read_packet_trial({"schema_version": PACKET, "reviewed_bundle": self.bundle,
+                                   "outcome_sha256": digest(outcome)}, out)
 
 
 class Q8TransportTests(TestCase):

@@ -39,7 +39,7 @@ def fixture_input(root, bundle, retrieval, revision):
     return saved, snapshots
 
 
-def transport(folder, profile, tokenizer, items, comparisons):
+def transport(folder, profile, tokenizer, items, comparisons, *, unresolved=()):
     """Use a temporary capture folder. Do not mix test replies with workstation receipts."""
     for name in ("runtime.json", "loaded.json", "native-probes.json", "environment.json"):
         (folder / name).symlink_to((profile / name).resolve())
@@ -62,6 +62,8 @@ def transport(folder, profile, tokenizer, items, comparisons):
         label = binding["label"]
         first_write(folder / f"{label}.attempt.json", binding)
         answer = json.loads(fixture_answer(items if label == "review-01" else []))
+        if unresolved:
+            answer["unresolved"] = list(unresolved)
         if comparisons:
             answer["basis"] = [dict.fromkeys(("asserted", "established", "impact"), answer["basis"])]
         final = json.dumps(answer, ensure_ascii=False)

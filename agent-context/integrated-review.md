@@ -1,5 +1,56 @@
 # Integrated reviewer research
 
+## 26 December · same teaching edits, fewer source operations in a scripted trial
+
+At 07:04:37 UTC the readable explanation for transfer 04 cited `f1 → s1`
+for a 12 mm observation. That record identifies the unit; only `s2` gives
+the value. The story reader at `86f2a60` had both complete records and
+still rejected the numeral even with every fact. This also happened on
+the inherited and direct controls (15 and 23). The value occurs in the
+conclusion, outside both fact propositions.
+
+Prediction: a separate research handoff can remove the misleading label
+and avoid spending a repair on a pointer, while preserving each passage,
+observation, assumption, calculation, revision and ticket. A reference
+requested in the question is a teaching obligation. Answer both library
+questions in the conclusion with `s2` and Sunday closure, regardless of
+the author's pointer. Retain the permanent v3 and transfer keys separately.
+
+`trial(..., packet_evidence=True)` writes `PacketEvidence/1` only after a
+fresh acceptance of the exact final draft. It contains the unmodified
+native bundle and the digest of the trial outcome. `read_packet_trial`
+rebuilds the last request and checks the response, decision, snapshots,
+revision, original ledger and prior spend. The display includes a single
+source key with conditional inputs and calculation operands. It omits
+draft pointers and unverified leads. No web approval is written.
+
+Use `python3 -B -m analysis.integrated_packet_transport`, then
+`-m analysis.integrated_packet_cost`, each with `--archive <receipts>
+--source <cohort-root> --tokenizer <tokenizer> --out <file>`. The inputs
+are 33 originals with the prospective corrections, 26 classroom transfers
+and six compact briefs. Both conditions use the same 36 teaching edits
+and withhold the illegible reading. The bound comparison also requires
+the existing attachments. This is an interface test with fixed answers.
+
+| 65 jobs, identical final teaching | Bound | Packet |
+|---|---:|---:|
+| Submitted actions / attachments | 55 / 23 | 36 / 0 |
+| Local links in changed drafts | 12 | 0 |
+| Repair tickets / reviews including fresh checks | 31 / 96 | 24 / 89 |
+| First prompts, tokens | 234,357 | 193,788 |
+| All prompts, tokens | 338,826 | 256,974 |
+
+The 24.2% reduction includes seven fewer fresh checks. Generation and
+reasoning costs require live trials. All 64 available copies matched,
+including the changed measurement and the lamp's own running time.
+They retain 179 passages and 33 derivations. The six compact web inputs
+still differ from their frozen renderings solely in excerpt field order.
+Both 90-request legacy transports reproduced all requests, revisions and
+tickets; all four frozen orders matched. Tests: 429 brief, 127 story.
+Receipts under `reports-1214`: `integrated-packet-transport-v1.json`
+(`3bc46a8f…3ba597d9`) and `integrated-packet-cost-v1.json`
+(`1a627a2a…7b2677f6`). No inference or qualification credit here.
+
 ## 26 December · test support from the complete evidence packet
 
 The research and scientific questions in both printing answers still

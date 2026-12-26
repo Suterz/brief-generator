@@ -4,7 +4,7 @@ from pathlib import Path
 from briefgen.contracts import digest, read, save
 from briefgen.repair_budget import bind_budget, claim, repair_settings, ticket_history, verify_budget
 from briefgen.review_bundle import bind, evaluate, readable_bundle
-from briefgen.reviewer_integrated import messages, schema_for
+from briefgen.reviewer_integrated import PACKET, messages, schema_for
 from scripts.research_q8_audit import read_session
 from scripts.research_q8_capture import body
 from scripts.research_q8_diagnostic_ledger import settlement
@@ -44,13 +44,15 @@ def q8_reviewer(tokenizer, transact, *, seed, prior_ids):
     return invoke
 
 
-def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, lesson_first=False):
+def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, lesson_first=False,
+          packet_evidence=False):
     """The caller owns execution authentication; this trial has no power to publish a brief."""
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     settings = bind_budget(out, source=retrieval.parent, ledger=ledger)
     limit, ledger = settings["limit"], Path(settings["ledger"])
     spending = {"repair_budget": settings, "repair_history": ticket_history(settings)}
     seen, responses, history = set(), set(), []
+    options = {"comparisons": comparisons, "packet_evidence": packet_evidence}
     status = "incomplete"
     for attempt in range(1, limit + 2):
         revision = bind(bundle, retrieval)
@@ -61,8 +63,8 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, les
         root = out / f"review-{attempt:02}"
         root.mkdir()
         save(root / "bundle.json", bundle)
-        inputs = messages(revision, comparisons=comparisons, lesson_first=lesson_first)
-        schema = schema_for(revision, comparisons=comparisons)
+        inputs = messages(revision, lesson_first=lesson_first, **options)
+        schema = schema_for(revision, **options)
         request = {"bundle": bundle, "messages": inputs, "schema": schema}
         token = digest(request)
         reservation = {"token": token, "revision": revision.revision, "bundle_sha256": digest(bundle)}
@@ -79,7 +81,7 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, les
             break
         responses.add(result["id"])
         decision, candidate = evaluate(bundle, retrieval, reservation["bundle_sha256"],
-                                       result["final"], execution=result["execution"], comparisons=comparisons)
+                                       result["final"], execution=result["execution"], **options)
         save(root / "decision.json", decision)
         history.append({"bundle_sha256": digest(bundle), "review": digest(decision), "token": token,
                         "return_sha256": digest(result),
@@ -87,7 +89,7 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, les
         if candidate is None:
             status = decision["decision"]
             if status == "accept":
-                readable_bundle(root, bundle, retrieval)
+                readable_bundle(root, bundle, retrieval, packet_evidence=packet_evidence)
             break
         if decision["candidate"]["revision"] in seen:
             status = "repeated_revision"
@@ -109,5 +111,16 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, les
     report = {"status": status, "history": history, "repair_budget": settings,
               "repair_history": ticket_history(settings), "qualification_credit": 0, "release": False,
               "accepted_sha256": digest(bundle) if status == "accept" else None}
+    if packet_evidence:
+        report.update(evidence_policy=PACKET, comparisons=comparisons, lesson_first=lesson_first)
     save(out / "outcome.json", report)
+    if packet_evidence and status == "accept":
+        # Deliberately distinct from a public web approval or a v1/v2 bundle.
+        if retrieval.is_dir():
+            (out / "retrieval").symlink_to(retrieval.resolve(strict=True), target_is_directory=True)
+        else:
+            (out / "retrieval").mkdir()
+        (out / "explanation.md").symlink_to(root.name + "/explanation.md")
+        save(out / "bundle.json", {"schema_version": PACKET, "reviewed_bundle": bundle,
+                                   "outcome_sha256": digest(report)})
     return report

@@ -182,8 +182,10 @@ def bundle_for(request, assignment, pack, brief):
 
 
 def require_legacy_bundle(bundle, *, draft=False):
-    """The v1 planner and intake both project away any statement-level citations."""
+    """The v1 planner and intake only understand the original fact bindings."""
     check_bundle(bundle)
+    if "reviewed_bundle" in bundle:
+        raise Stop("unsupported_brief_version", "This web workflow requires a brief with fact-level citations.")
     if bundle.get("schema_version", "BriefBundle/1") != "BriefBundle/1" or "claim_citations" in bundle:
         raise Stop("unsupported_brief_version", "This web workflow cannot preserve statement citations.")
     if not draft:

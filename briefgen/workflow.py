@@ -211,19 +211,28 @@ def relevant_link(url, queries):
     return len(lead & sought) >= 2
 
 
-def readable_brief(out, request, pack, content, *, local_claims=None):
+def readable_brief(out, request, pack, content, *, local_claims=None, packet_evidence=False):
     caller, passages, calculations = index_evidence(pack["material"], pack["passages"], content["derivations"])
     sources = index(pack["sources"])
     facts = index(content["facts"])
+    if packet_evidence:
+        if local_claims:
+            raise ValueError("cannot display draft pointers as verified citations")
+        caller = {k: v for k, v in caller.items() if v["status"] in {"approved", "hypothetical"}}
     evidence = {**passages, **caller, **calculations}
     lines = [f"# {request['question']}", f"Audience: {request['audience']}", ""]
     for step in [content["introduction"], *content["steps"], content["conclusion"]]:
-        refs = ", ".join(f"{key} → {', '.join(facts[key]['evidence_ids'])}" for key in step["fact_ids"])
-        lines.extend([f"## {step['id']}", step["explanation"], "", f"Evidence: {refs}", ""])
+        lines.extend([f"## {step['id']}", step["explanation"], ""])
+        if not packet_evidence:
+            refs = ", ".join(f"{key} → {', '.join(facts[key]['evidence_ids'])}" for key in step["fact_ids"])
+            lines.extend([f"Evidence: {refs}", ""])
     example = content["example"]
     if example is not None:
         lines.extend(["## Worked example", example["scenario"], example["assumptions"], example["result"],
-                      example["limits"], f"Origin: {', '.join(example['origin'])}", ""])
+                      example["limits"]])
+        if not packet_evidence:
+            lines.append(f"Origin: {', '.join(example['origin'])}")
+        lines.append("")
     if content["terms"]:
         lines.append("## Terms")
         lines.extend(f"- **{row['term']}** ({row['first_step']}): {row['definition']}" for row in content["terms"])
@@ -236,6 +245,9 @@ def readable_brief(out, request, pack, content, *, local_claims=None):
             references = ", ".join(f"`{key}`" for key in record["added_sources"])
             lines.append(f"- `{loc}`: {record['text']} — {references}")
     lines.extend(["", "## Source and calculation key"])
+    if packet_evidence:
+        lines.extend(["", "These records accompany the whole lesson. Hypothetical inputs apply only to the "
+                      "stated examples.", ""])
     for key, item in evidence.items():
         if "source_id" in item:
             source = sources[item["source_id"]]

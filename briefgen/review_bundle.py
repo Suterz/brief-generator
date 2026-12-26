@@ -7,10 +7,11 @@ requires a reader that understands claim-level evidence.
 from copy import deepcopy
 import json
 
-from .contracts import ASSIGNMENT, canonical, check_brief, digest, validate, verify_snapshots
+from .contracts import ASSIGNMENT, canonical, check_brief, digest, read, validate, verify_snapshots
 from .educational_quality import check_bundle
+from .repair_budget import repair_settings, verify_budget
 from .review_revision import Revision, inventory, origins_for
-from .reviewer_integrated import decide
+from .reviewer_integrated import PACKET, decide, messages, schema_for
 
 
 FIELDS = {"schema_version", "workflow", "request", "assignment", "evidence", "brief"}
@@ -22,7 +23,7 @@ def bind(bundle, retrieval):
     # Normalize the caller's objects just as saving and loading the bundle does.
     bundle = json.loads(canonical(bundle))
     check_bundle(bundle)
-    if bundle["workflow"] != "semantic-web-v1":
+    if bundle.get("workflow") != "semantic-web-v1":
         raise ValueError("expected a web brief")
     request, assignment, pack, brief = (bundle[k] for k in ("request", "assignment", "evidence", "brief"))
     validate(ASSIGNMENT, assignment)
@@ -52,20 +53,21 @@ def bind(bundle, retrieval):
     return Revision(packet)
 
 
-def readable_bundle(out, bundle, retrieval):
-    """Include each claim-specific addition alongside the ordinary fact and calculation key."""
+def readable_bundle(out, bundle, retrieval, *, packet_evidence=False):
+    """A draft pointer is not a verified attribution under whole-packet review."""
     from .workflow import readable_brief
 
     revision = bind(bundle, retrieval)
-    readable_brief(out, bundle["request"], bundle["evidence"], revision.content, local_claims=revision.local_claims())
+    readable_brief(out, bundle["request"], bundle["evidence"], revision.content,
+                   local_claims=None if packet_evidence else revision.local_claims(), packet_evidence=packet_evidence)
 
 
-def evaluate(bundle, retrieval, bundle_sha256, final, *, execution, comparisons=False):
+def evaluate(bundle, retrieval, bundle_sha256, final, *, execution, comparisons=False, packet_evidence=False):
     """Apply only the original submitted actions to an isolated copy of the exact reviewed object."""
     if digest(bundle) != bundle_sha256:
         raise ValueError("stale bundle, including revision or source metadata")
     revision = bind(bundle, retrieval)
-    outcome = decide(revision, final, execution=execution, comparisons=comparisons)
+    outcome = decide(revision, final, execution=execution, comparisons=comparisons, packet_evidence=packet_evidence)
     outcome["bundle_sha256"] = bundle_sha256
     if "candidate" not in outcome:
         return outcome, None
@@ -89,3 +91,46 @@ def evaluate(bundle, retrieval, bundle_sha256, final, *, execution, comparisons=
         return outcome, None
     outcome["candidate_sha256"] = digest(copy)
     return outcome, copy
+
+
+def read_packet_trial(document, directory):
+    """Open a research handoff only with the matching final review and original repair allowance.
+
+    The nested draft remains in its native format. A local citation or a
+    version change on a draft alone cannot grant packet-wide access.
+    """
+    if (document.get("schema_version") != PACKET
+            or set(document) != {"schema_version", "reviewed_bundle", "outcome_sha256"}):
+        raise ValueError("expected a complete packet trial")
+    bundle = document["reviewed_bundle"]
+    report = read(directory / "outcome.json")
+    if (digest(report) != document["outcome_sha256"] or report.get("evidence_policy") != PACKET
+            or report.get("release") is not False or report.get("qualification_credit") != 0
+            or report.get("status") != "accept" or report.get("accepted_sha256") != digest(bundle)
+            or not report.get("history")):
+        raise ValueError("missing or stale packet trial clearance")
+    settings = repair_settings(directory)
+    if not (directory / "repair-budget.json").is_file():
+        raise ValueError("missing packet trial repair budget")
+    verify_budget(settings, report)
+    history = report["history"]
+    root = directory / f"review-{len(history):02}"
+    revision = bind(bundle, directory / "retrieval")
+    options = {"comparisons": report["comparisons"], "packet_evidence": True}
+    inputs = messages(revision, lesson_first=report["lesson_first"], **options)
+    token = digest({"bundle": bundle, "messages": inputs, "schema": schema_for(revision, **options)})
+    result = read(root / "return.json")
+    last = history[-1]
+    reservation = {"token": token, "revision": revision.revision, "bundle_sha256": digest(bundle)}
+    if (read(root / "reservation.json") != reservation or read(root / "bundle.json") != bundle
+            or result.get("execution") is not True
+            or last.get("decision") != "accept" or last.get("bundle_sha256") != digest(bundle)
+            or last.get("return_sha256") != digest(result) or last.get("response_id") != result.get("id")
+            or last.get("token") != token or result.get("token") != token):
+        raise ValueError("final review differs from the packet trial")
+    decision = decide(revision, result["final"], execution=True, **options)
+    decision["bundle_sha256"] = digest(bundle)
+    if (decision["decision"] != "accept" or digest(decision) != last.get("review")
+            or decision != read(root / "decision.json")):
+        raise ValueError("packet trial has no matching clearance for the final revision")
+    return bundle, settings
