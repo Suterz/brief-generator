@@ -41,7 +41,9 @@ nonempty subset of its originally eligible passages (seven trials total).
 Writing an unapproved reference or altering its witness blocks the entire
 printing transaction at `facts/f6`, a different edit. This checks
 reference eligibility and quotation fidelity; it does not establish
-entailment. The receipts agree at `82497d9` and `648ca58`.
+entailment. The receipts agree at `82497d9` and `648ca58` on both hosts.
+All 462 Brief Generator tests passed locally. The cost and consequence
+receipts also reproduced on the workstation.
 
 Keep packet mode experimental. Run the already frozen lesson-first
 comparison to test the remaining printer-order question: the learner needs
@@ -53,6 +55,17 @@ not help, do not repeat the tactic: test excluding optional planning
 metadata or separating detection from repair while retaining all teaching
 and evidence. Keep essential questions blocking and require fresh review
 of all changed text.
+
+Both hosts reproduced the lesson-first inventory and the ordered request
+digest `afb3e1d1…6ebe1696`. Workstation tests passed (431). Dispatched
+`q8-1214-integrated-science-packet-lesson-24e947d` with first-answer and
+completion listeners. The 21,209 prompt tokens are 492 more than packet
+mode. The original cases, semantic policy, response schema, model and
+budget match.
+
+Separately, Story Generator `45c7491` now checks the final against the
+saved accepted attempt on resume and audit. All 147 story tests passed.
+A `StoryCues/3` artifact written by `9a039b2` still resumes without calls.
 
 Receipts: `reports-1214/q8-1214-integrated-science-packet-648ca58/report.md`,
 `integrated-workload-v2.json` (`a43caa17…c2b2ad68`),
