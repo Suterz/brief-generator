@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 
 from analysis.integrated_assessment import exact_copy, link_readings, obligations, score
+from analysis.integrated_consequences import proposals
 from analysis.integrated_pair import measures, replay
 from analysis.integrated_report import changes, trace
 from analysis.integrated_workload import projection, summary
@@ -184,6 +185,48 @@ class AssessmentTests(TestCase):
                          [2, 1, 1, 0])
         counts = measures(grade, actions, {LOC: {"sufficient": False, "usable": False}})
         self.assertEqual((counts["necessary_locations_proposed"], counts["sufficient_targets"]), (1, 0))
+
+    def test_a_valid_but_harmful_edit_can_be_blocked_by_two_independent_problems(self):
+        rev = revision(True)
+        # The second passage was never authorized at the fact. The incorrect
+        # revision at the conclusion only uses authorized references.
+        items = [action("facts/f2", grounds=["s2"], replacement="A reading of 50 was recorded."),
+                 action(LOC, grounds=["s1"], replacement="The final reading was 75.")]
+        original = deepcopy(items)
+        for packet, questions, execution in [(False, ["When?"], True), (True, ["When?"], True),
+                                              (True, [], True), (True, [], False)]:
+            edits = [{k: v for k, v in a.items() if k != "grounds"} for a in items] if packet else items
+            final = json.dumps({"basis": "A reading.", "findings": edits, "unresolved": questions})
+            saved = decide(rev, final, execution=execution, packet_evidence=packet)
+            reading = {"final_sha256": digest(final), "actions": [
+                {"location": a["location"], "item_sha256": digest(a), "harmful": a["location"] == LOC,
+                 "quality": "unnecessary", "warranted": False} for a in edits]}
+            row = proposals(rev, final, saved, reading, packet_evidence=packet)
+            self.assertEqual(row["counts"]["harmful_valid"], 1)
+            self.assertEqual(row["counts"]["harmful_copied"], int(execution and not questions))
+            self.assertEqual(row["counts"]["harmful_extra_if_questions_ignored"], int(execution and bool(questions)))
+            if not packet:
+                self.assertEqual(row["actions"][0]["outside_access"], ["s2"])
+                self.assertEqual(row["actions"][1]["outside_access"], [])
+                self.assertEqual(row["without_questions"], "incomplete")
+                self.assertEqual(row["without_grounds"], "withhold")
+                self.assertEqual(row["also_without_questions"], "material_correction")
+            self.assertNotIn("candidate", row)
+            self.assertEqual(items, original)
+            reading["actions"].reverse()
+            with self.assertRaisesRegex(ValueError, "different action"):
+                proposals(rev, final, saved, reading, packet_evidence=packet)
+
+    def test_consequences_require_a_matching_text_submission(self):
+        rev, _, _, text, saved, reading, _ = self.sample()
+        row = proposals(rev, text, saved, reading)
+        self.assertEqual((row["counts"]["sufficient_copied"], row["counts"]["unnecessary_copied"]), (1, 0))
+        self.assertEqual(row["counts"]["extra_copies_if_questions_ignored"], 0)
+        with self.assertRaisesRegex(ValueError, "different submission"):
+            proposals(rev, text + " ", saved, reading)
+        rev, _, _, text, saved, reading, _ = self.sample(True)
+        with self.assertRaisesRegex(ValueError, "evidence change"):
+            proposals(rev, text, saved, reading)
 
     def test_workload_reports_ground_fields_separately_from_scientific_credit(self):
         sample = self.sample()

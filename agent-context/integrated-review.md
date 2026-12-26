@@ -1,5 +1,40 @@
 # Integrated reviewer research
 
+## 26 December · which proposals reach the next review?
+
+At 23:22:47 UTC on 25 December the first integrated reviewer proposed
+two unsupported teaching changes to the sound printing lesson. Did the
+reference check catch them? If it did, the offending changes should
+themselves have failed validation. Both cited `d3-1-3` and `d3-1-8` at
+locations already authorized for both. Both passed. A separate proposal
+at `facts/f6` named an unauthorized source, and the reviewer also wanted
+an answer about printing order. Each independently prevented the copy.
+
+`analysis.integrated_consequences` reconstructs the eight original web
+bundles and checks every action against the independent readings and
+the actual copies. In an isolated parser replay, removing either the
+grounds field or all questions alone adds no copy in either study.
+Removing both from the initial submissions adds the needed order fix
+alongside **15 unnecessary edits including both harmful ones**. Applied
+to the comparison submissions it adds the order fix, six unnecessary
+edits and one acceptance. Neither capped submission yields a copy. Keep
+essential questions blocking. Reconsider the model's reasons to intervene.
+No projected decision enters a grade or a job.
+
+The initial study produced four real candidates. Their fresh prompts
+would cost 13,772 tokens (13,774 via the web reader), including 5,526
+for the unnecessary folding revision. The comparison study produced
+two, costing 3,258 in either presentation. Fewer copies here partly
+reflect failed corrections. These are prompt sizes, with no estimate
+of the fresh verdicts or time. The compact originals' web requests
+differ in excerpt field order; all eight decoded inputs match.
+
+Reproduce with `python3 -B -m analysis.integrated_consequences --through
+science-relations --workload <integrated-workload-v1.json> --archive
+<receipts> --tokenizer <tokenizer> --out <file>`. Receipt
+`reports-1214/integrated-consequences-v1.json` (`d921ab94…135abd37`).
+457 tests passed. No inference or qualification credit.
+
 ## 26 December · separate authoring cost from review cost
 
 At 08:32:15 UTC `q8_integrated_draft_ids.py` reconstructed the nine
