@@ -75,6 +75,7 @@ PANELS = {
 PANELS["science-relations"] = PANELS["science"]
 PANELS["science-packet"] = PANELS["science"]
 PANELS["science-packet-lesson"] = PANELS["science"]
+PANELS["science-packet-detect"] = PANELS["science"]
 
 
 def baseline(archive):
@@ -157,15 +158,17 @@ def prepare(archive, tokenizer, panel):
         return {"config": config, "order": list(jobs), "renders": renders, "sources": sources}, jobs, ids
     seed, hours, positions = PANELS[panel]
     comparisons = panel == "science-relations"
-    lesson_first = panel == "science-packet-lesson"
+    detection_only = panel == "science-packet-detect"
+    lesson_first = panel == "science-packet-lesson" or detection_only
     packet_evidence = panel == "science-packet" or lesson_first
     jobs, renders, sources = {}, {}, {}
     cases = authored(root, positions) if panel == "transfer" else originals(root, manifest, positions)
     for i, (ref, revision) in enumerate(cases, 1):
         label = f"review-{i:03}"
         messages = reviewer.messages(revision, comparisons=comparisons, packet_evidence=packet_evidence,
-                                     lesson_first=lesson_first)
-        schema = reviewer.schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence)
+                                     lesson_first=lesson_first, detection_only=detection_only)
+        schema = reviewer.schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence,
+                                     detection_only=detection_only)
         request = body(messages, schema=schema, seed=seed)
         if any(Path(ref["case"]).name in m["content"] or label in m["content"] for m in messages):
             raise ValueError("exposed case label")
@@ -189,6 +192,9 @@ def prepare(archive, tokenizer, panel):
     if lesson_first:
         config["lesson_first"] = True
         config["layout_rubric_sha256"] = sha(RUBRIC.with_name("packet-lesson.md"))
+    if detection_only:
+        config["detection_only"] = True
+        config["detection_rubric_sha256"] = sha(RUBRIC.with_name("packet-detection.md"))
     inventory = {"config": config, "order": list(jobs), "renders": renders, "sources": sources}
     return inventory, jobs, ids
 
@@ -275,8 +281,9 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
             decision = author.generation(inputs, final, execution=audit["execution"])
         else:
             decision = reviewer.decide(inputs, final, execution=audit["execution"],
-                                       comparisons=config.get("basis") == "comparisons",
-                                       packet_evidence=config.get("evidence_policy") == reviewer.PACKET)
+                                        comparisons=config.get("basis") == "comparisons",
+                                        packet_evidence=config.get("evidence_policy") == reviewer.PACKET,
+                                        detection_only=config.get("detection_only", False))
         decision_path = folder / (label + ".decision.json")
         event["decision_sha256"] = digest(decision)
         budget.settle(event)

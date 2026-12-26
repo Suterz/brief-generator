@@ -1,5 +1,36 @@
 # Integrated reviewer research
 
+## 26 December · lesson-first helps execution cost; test detection separately
+
+The frozen layout comparison ended at 19:49 UTC with **5/8 strict** and
+8/8 verified execution. No question blocked a copy (previously one).
+All five required repairs reached the six candidates. Only two of four
+controls stayed untouched. In both printing briefs the reviewer again
+treated the ordinary method as universal and inferred that a shared block
+necessarily transfers two colors in one impression. Four unsupported
+drafts reached candidates. The folding control's three revisions were
+editorial. The conditional concentration control was correctly left intact.
+
+At 21,209 input tokens (+2.4% versus the comparison packet), the run used
+25,858 reasoning tokens (−21.9%) and 6,972 model seconds (−20.3%).
+Compared with the original reviewer, it used 12.3% fewer model seconds
+but let four unsupported drafts reach copies versus zero. It produced 16
+unnecessary edits, all copied. Its six hypothetical fresh reviews would
+cost 19,268 further prompt tokens, or 19,634 through the web presentation.
+Do not interpret this as time, approval or qualification credit.
+
+Stop permuting input fields. Optional planner questions explain a
+withholding failure, but cannot explain the simultaneous-transfer
+inference once no question is asked. Since all five required edits were
+both recognized and drafted, test whether writing repairs encourages
+unnecessary intervention: remove drafting from the reviewer contract
+and leave the full lesson-first packets fixed. Judge material detection
+before asking any separate author to write. See `packet-detection.md`.
+
+Both hosts reproduced the scores, candidate consequences and workloads
+(`integrated-workload-v3.json`, `f45afbe9…f0bba6d`;
+`integrated-consequences-v3.json`, `d5226217…5aae06f8`).
+
 ## 26 December · packet review saves input tokens but overcorrects
 
 The eight packet calls ended at 09:29 UTC. Both hosts reproduced the

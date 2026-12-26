@@ -40,14 +40,18 @@ short unique verbatim quote supplying the missing premise. Omit replacement on c
 Do not add merely redundant support. Use both actions together where necessary."""
 
 PACKET = "PacketEvidence/1"
-WHOLE_PACKET = """Check support against all retained passages together. Draft references are hints only. No citation
+PACKET_SUPPORT = """Check support against all retained passages together. Draft references are hints only. No citation
 attachments are required. Only approved caller material can establish actual givens; hypothetical material
 supplies conditional inputs. Leads and uncertain items are not evidence. Arithmetic verifies a result for
-its operands. For each independently affected location give one finding with the exact ID, the decisive
+its operands."""
+WHOLE_PACKET = PACKET_SUPPORT + """ For each independently affected location give one finding with the exact ID, the decisive
 reason and replacement teaching text for that exact target only, preserving the unaffected content,
 quantity roles and qualifications. If the evidence leaves a result open, teach what can be concluded
 and what it depends on. For a derivation change use calculation instead of replacement and retain the
 operand sources."""
+DETECT = PACKET_SUPPORT + """ For each independently affected location give one finding with the exact ID and the decisive
+reason. Identify the material error or missing teaching link. Do not write replacement teaching text,
+new calculations or citation attachments."""
 
 VERDICT = f"""{SUMMARY} Put every required
 action in findings. Empty findings and unresolved mean the lesson can stand as supplied. Use unresolved
@@ -55,6 +59,7 @@ only for specific essential questions that cannot be settled or corrected with t
 
 POLICY = "\n\n".join((REVIEW, ATTACHMENTS, VERDICT))
 PACKET_POLICY = "\n\n".join((REVIEW, WHOLE_PACKET, VERDICT))
+DETECT_POLICY = "\n\n".join((REVIEW, DETECT, VERDICT.replace("every required\naction", "every required\nobjection")))
 
 TEXT = {"type": "string", "minLength": 1}
 
@@ -63,10 +68,12 @@ def array(items):
     return {"type": "array", "items": items}
 
 
-def schema_for(revision, *, comparisons=False, packet_evidence=False):
+def schema_for(revision, *, comparisons=False, packet_evidence=False, detection_only=False):
     sources = sorted(revision.origins)
     source = {"enum": sources} if sources else TEXT
     location = {"enum": list(revision.targets)}
+    if detection_only:
+        return obj(basis=TEXT, findings=array(obj(location=location, reason=TEXT)), unresolved=array(TEXT))
     if packet_evidence:
         item = obj(location=location, reason=TEXT, replacement=TEXT)
         if revision.content["derivations"]:
@@ -113,7 +120,7 @@ def _lesson_first(revision):
             **{k: packet[k] for k in ("material_roles", "retained_excerpts", "checked_calculations", "evidence_rule")}}
 
 
-def messages(revision, *, comparisons=False, lesson_first=False, packet_evidence=False):
+def messages(revision, *, comparisons=False, lesson_first=False, packet_evidence=False, detection_only=False):
     """A lossless compact presentation. Short starts disambiguate sentence numbers."""
     packet = revision.packet
     if lesson_first:
@@ -135,7 +142,7 @@ def messages(revision, *, comparisons=False, lesson_first=False, packet_evidence
         data["locations"] = mapping
         if "web_sources" in packet:
             data["web_sources"] = packet["web_sources"]
-        policy = PACKET_POLICY
+        policy = DETECT_POLICY if detection_only else PACKET_POLICY
     else:
         data["citation_map"] = mapping
         policy = POLICY
@@ -168,10 +175,14 @@ def evidence_witness(source, quote):
     return {"start": start, "end": end, "text": source[start:end]}
 
 
-def validate_item(revision, item, schema, *, packet_evidence=False):
+def validate_item(revision, item, schema, *, packet_evidence=False, detection_only=False):
     validate(schema, item)
     loc = item["location"]
     target = revision.targets[loc]
+    if detection_only:
+        if not item["reason"].strip():
+            raise ValueError("missing reason")
+        return {"target_sha256": target.identity(loc), "witnesses": {}}
     grounds, additions = item.get("grounds", []), item.get("add_evidence", [])
     allowed = revision.authorized(loc)
     if not item["reason"].strip() or len(grounds) != len(set(grounds)) or set(grounds) - allowed:
@@ -206,7 +217,7 @@ def validate_item(revision, item, schema, *, packet_evidence=False):
     return {"target_sha256": target.identity(loc), "witnesses": witnesses}
 
 
-def decide(revision, final, *, execution, comparisons=False, packet_evidence=False):
+def decide(revision, final, *, execution, comparisons=False, packet_evidence=False, detection_only=False):
     """Retain every submitted item. Any invalid required action blocks the entire transaction."""
     result = {"revision": revision.revision, "final_sha256": digest(final), "execution": execution,
               "decision": "incomplete", "errors": [], "items": []}
@@ -214,7 +225,8 @@ def decide(revision, final, *, execution, comparisons=False, packet_evidence=Fal
         result["evidence_policy"] = PACKET
     if not execution:
         result["errors"].append("unverified execution")
-    schema = schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence)
+    schema = schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence,
+                        detection_only=detection_only)
     try:
         answer = json.loads(final, object_pairs_hook=unique, parse_constant=invalid)
     except (TypeError, ValueError) as error:
@@ -243,7 +255,7 @@ def decide(revision, final, *, execution, comparisons=False, packet_evidence=Fal
         result["items"].append(row)
         try:
             row.update(validate_item(revision, item, schema["properties"]["findings"]["items"],
-                                     packet_evidence=packet_evidence))
+                                     packet_evidence=packet_evidence, detection_only=detection_only))
             if counts[item["location"]] != 1:
                 raise ValueError("conflicting actions: combine findings for one location")
             row["valid"] = True
@@ -254,6 +266,8 @@ def decide(revision, final, *, execution, comparisons=False, packet_evidence=Fal
         return result
     if answer["unresolved"]:
         result["decision"] = "withhold"
+    elif detection_only:
+        result["decision"] = "objections" if items else "no_objections"
     elif not items:
         result["decision"] = "accept"
     else:
