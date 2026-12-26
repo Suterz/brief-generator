@@ -41,11 +41,14 @@ INSTALL = "q8-install-1214-a51f315"
 RUBRIC = REPO / "agent-context/integrated-rubric.md"
 TRANSFER = "60494715e4674c0f96e1ab84244ea539496e4c54d048c17090f6b8165020a426"
 INITIAL_REQUESTS = "b9f7f77a866af47e71faaf99e630df36d60037f562120425acf271eef898ee8e"
-# These checkouts use the older, implementation-dependent reservation names.
+PACKET_REQUESTS = "ccefc93542d56bc9270c73f793dab683e4424b196faa6105759cc34dec2aeff2"
+# Keep dispatched orders with their generating checkout, including older
+# experiments that predate the reservation by ordered request digest.
 FROZEN_REQUESTS = {
     INITIAL_REQUESTS: "82497d9",
     "792755bf2f1f1c44b0a0be035eba3a231c85237d72924383d0ec7ba8b32b62e9": "d58153a",
     "30ddf4231795cd727a1b7912cf8ddd65cae84224fd8b55737c86837fbaaa53aa": "fccdd9f",
+    PACKET_REQUESTS: "648ca58",
 }
 PANELS = {
     # Seed, serving hours and one-based positions in the published order, never label order.
@@ -71,6 +74,7 @@ PANELS = {
 }
 PANELS["science-relations"] = PANELS["science"]
 PANELS["science-packet"] = PANELS["science"]
+PANELS["science-packet-lesson"] = PANELS["science"]
 
 
 def baseline(archive):
@@ -153,12 +157,14 @@ def prepare(archive, tokenizer, panel):
         return {"config": config, "order": list(jobs), "renders": renders, "sources": sources}, jobs, ids
     seed, hours, positions = PANELS[panel]
     comparisons = panel == "science-relations"
-    packet_evidence = panel == "science-packet"
+    lesson_first = panel == "science-packet-lesson"
+    packet_evidence = panel == "science-packet" or lesson_first
     jobs, renders, sources = {}, {}, {}
     cases = authored(root, positions) if panel == "transfer" else originals(root, manifest, positions)
     for i, (ref, revision) in enumerate(cases, 1):
         label = f"review-{i:03}"
-        messages = reviewer.messages(revision, comparisons=comparisons, packet_evidence=packet_evidence)
+        messages = reviewer.messages(revision, comparisons=comparisons, packet_evidence=packet_evidence,
+                                     lesson_first=lesson_first)
         schema = reviewer.schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence)
         request = body(messages, schema=schema, seed=seed)
         if any(Path(ref["case"]).name in m["content"] or label in m["content"] for m in messages):
@@ -180,6 +186,9 @@ def prepare(archive, tokenizer, panel):
     if packet_evidence:
         config["evidence_policy"] = reviewer.PACKET
         config["packet_rubric_sha256"] = sha(RUBRIC.with_name("packet-evidence.md"))
+    if lesson_first:
+        config["lesson_first"] = True
+        config["layout_rubric_sha256"] = sha(RUBRIC.with_name("packet-lesson.md"))
     inventory = {"config": config, "order": list(jobs), "renders": renders, "sources": sources}
     return inventory, jobs, ids
 

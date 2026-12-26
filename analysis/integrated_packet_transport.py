@@ -107,7 +107,7 @@ def verify_copy(before, after, actions):
         raise ValueError("unexpected source changes")
 
 
-def exercise(path, key, before, actions, questions, tmp, profile, tokenizer, prior):
+def exercise(path, key, before, actions, questions, tmp, profile, tokenizer, prior, *, lesson_first=False):
     original = read(path / "bundle.json")
     if digest(original) != key["bundle_sha256"]:
         raise ValueError("different input bundle")
@@ -115,17 +115,19 @@ def exercise(path, key, before, actions, questions, tmp, profile, tokenizer, pri
     out = tmp / "trial"
     send = transport(tmp, profile, tokenizer, actions, False, unresolved=questions)
     invoke = workflow.q8_reviewer(tokenizer, send, seed=437, prior_ids=prior)
-    report = workflow.trial(saved, snapshots, out, invoke, packet_evidence=True)
+    report = workflow.trial(saved, snapshots, out, invoke, packet_evidence=True, lesson_first=lesson_first)
     verify_budget(report["repair_budget"], report)
     if (report["status"] != ("withhold" if questions else "accept") or report["qualification_credit"]
-            or report["release"] or len(report["history"]) != 1 + bool(actions)
+            or report["release"] or report["lesson_first"] is not lesson_first
+            or len(report["history"]) != 1 + bool(actions)
             or len(report["repair_history"]) != int(bool(actions))):
         raise ValueError("incorrect transaction or resource use")
     attempts = []
     for n, row in enumerate(report["history"], 1):
         step = out / f"review-{n:02}"
         rev = bind(read(step / "bundle.json"), snapshots)
-        expected = study.body(messages(rev, packet_evidence=True), schema=schema_for(rev, packet_evidence=True))
+        expected = study.body(messages(rev, packet_evidence=True, lesson_first=lesson_first),
+                              schema=schema_for(rev, packet_evidence=True))
         result = read(step / "return.json")
         audit = result["receipt"]["audit"]
         decision = read(step / "decision.json")
@@ -159,7 +161,7 @@ def exercise(path, key, before, actions, questions, tmp, profile, tokenizer, pri
             "calculations": len(after.content["derivations"]), "teaching": digest(after.content)}
 
 
-def check(archive, source, tokenizer):
+def check(archive, source, tokenizer, *, lesson_first=False):
     if ENVIRONMENT_KEY in os.environ:
         raise ValueError("disposable jobs only")
     _, _, prior = study.baseline(archive)
@@ -169,7 +171,8 @@ def check(archive, source, tokenizer):
         for ref, before, path, key, actions, questions in fixtures(archive, source, Path(bank)):
             with TemporaryDirectory() as job:
                 name = f'{ref["block"]}/{ref["position"]}'
-                rows[name] = exercise(path, key, before, actions, questions, Path(job), profile, tokenizer, prior)
+                rows[name] = exercise(path, key, before, actions, questions, Path(job), profile, tokenizer, prior,
+                                      lesson_first=lesson_first)
     for block, i, j in (("matched", 3, 10), ("matched", 16, 18), ("development", 3, 20),
                         ("transfer", 4, 15), ("transfer", 4, 23), ("transfer", 2, 25)):
         a, b = (rows[f"{block}/{pos}"] for pos in (i, j))
@@ -177,7 +180,8 @@ def check(archive, source, tokenizer):
             raise ValueError("a draft hint affected the displayed answer or disappeared from review")
     if len(rows) != 65 or rows["transfer/4"]["key"] == rows["transfer/25"]["key"]:
         raise ValueError("incomplete comparison or ineffective measurement change")
-    return {"policy": PACKET, "http": "simulated", "qualification_credit": 0, "model_calls": 0,
+    return {"policy": PACKET, "lesson_first": lesson_first, "http": "simulated",
+            "qualification_credit": 0, "model_calls": 0,
             "code": sha(Path(__file__)), "workflow": sha(Path(workflow.__file__)), "cases": rows}
 
 
@@ -185,8 +189,9 @@ if __name__ == "__main__":
     parser = ArgumentParser(description=__doc__)
     for arg in ("archive", "source", "tokenizer", "out"):
         parser.add_argument("--" + arg, type=Path, required=True)
+    parser.add_argument("--lesson-first", action="store_true")
     args = parser.parse_args()
-    result = check(args.archive, args.source, study.upstream(args.tokenizer))
+    result = check(args.archive, args.source, study.upstream(args.tokenizer), lesson_first=args.lesson_first)
     if not args.out.exists():
         first_write(args.out, result)
     if read(args.out) != result:

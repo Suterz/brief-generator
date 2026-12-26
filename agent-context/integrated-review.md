@@ -1,5 +1,56 @@
 # Integrated reviewer research
 
+## 26 December · isolate the effect of reading the lesson first
+
+At 07:31:22 UTC the first `648ca58` answer removed the unsupported
+printing order, proposed ten further edits and asked for the order
+anyway. The visitor asks how successive impressions form an aligned
+image. The planner asks about order. The printing account and the
+carving exception are available together. Their availability does
+not establish how many applications a shared block requires.
+Keep the independent reading with the first submission. Finish the
+eight readings before inspecting decisions and choosing a live test.
+
+In all 33 historical originals, the plan contains questions distinct
+from the caller's (126 in total). That also happens in two matched
+briefs. In the other 98 of 133, each requirement repeats the question.
+With the existing lesson presentation, the printing introduction moves
+from token 1,703 to 129 in the user message, the assignment from 123 to
+1,030. The folded-sheet introduction moves from 1,826 to 145. Test the
+whole presentation as one intervention; plan position alone is confounded
+with paragraph order and separation of the authoring links.
+
+* [Collacciani et al., §5](https://aclanthology.org/2024.acl-long.636.pdf)
+  observed Llama-2 and Mistral shift toward “most” and “all” given a
+  generic premise. They tested quantified alternatives, without these
+  sources or this model. Separately assess whether an answer overstates
+  the domain and whether it invents a requirement.
+* [Xu et al., Table 5](https://aclanthology.org/2025.acl-long.470.pdf):
+  a planning strategy on GPT-4o-mini raised consistent accuracy on
+  answerable refusal pairs from 71.2 to 84.0 and lowered it on unanswerable
+  pairs from 22.8 to 20.8. Check both unnecessary questions here and
+  essential missing observations on transfer before drawing conclusions.
+
+`science-packet-lesson` is prepared offline under `packet-lesson.md`.
+Prediction: presenting the teaching goal alongside the lesson reduces
+unnecessary questions. Same acceptance criteria, actions, evidence and
+runtime. All four reserved orders matched. Only the user message differs
+in each of the eight requests: 21,209 tokens (+492), minimum spare 6,123.
+Inventory `18c52733795b191225479ac0a0a1961ed072497bbe5a6c0d8bfefcb5884f6638`,
+order `afb3e1d15f59f92191ffe284b6a06e2788326afc386486fd3c65cf9c6ebe1696`.
+
+`analysis.integrated_layout --packet` recovered 133 originals and 13
+copies, including 2,588 locations and nine statement hints. Perturbing
+16 fields per science input gave 80 refusals and 48 distinct revisions.
+`analysis.integrated_packet_transport --lesson-first` reproduced the
+65 outcomes, 24 tickets and 89 decisions using scripted replies. The
+requests cost 262,759 prompt tokens (+5,785). All 59 original web inputs
+matched the new presentation; the six compact reconstructions still
+differ in passage member order. No change to the ordinary transport or
+cost records. See `reports-1214/integrated-packet-layout-v1.json`
+(`0c35a169…71a8bb72`) and `integrated-packet-layout-transport-v1.json`
+(`53e317a8…595d6eda`). Tests: 431 brief and 140 story. No gate credit.
+
 ## 26 December · same teaching edits, fewer source operations in a scripted trial
 
 At 07:04:37 UTC the readable explanation for transfer 04 cited `f1 → s1`

@@ -1,12 +1,14 @@
 from copy import deepcopy
 import json
 from unittest import TestCase
+from unittest.mock import patch
 
+from analysis.integrated_layout import recover
 from analysis.integrated_packet import replay
 from briefgen.contracts import digest
 from briefgen.review_revision import Revision
 from briefgen.reviewer_integrated import PACKET, decide, messages, schema_for
-from scripts.research_q8_integrated import PANELS
+from scripts import research_q8_integrated as study
 from test_integrated_reviewer import attach, rebuild, review, revision
 from test_q8_resolution import LOC, READING
 
@@ -19,7 +21,7 @@ def submit(rev, *findings, execution=True, unresolved=()):
 class PacketTests(TestCase):
     def test_every_authored_field_and_passage_survives(self):
         rev = revision(True)
-        self.assertEqual(PANELS["science-packet"], PANELS["science"])
+        self.assertEqual(study.PANELS["science-packet"], study.PANELS["science"])
         packet = json.loads(messages(rev, packet_evidence=True)[1]["content"])
         for k in rev.packet.keys() - {"citation_map", "evidence_rule"}:
             self.assertEqual(packet[k], rev.packet[k])
@@ -65,6 +67,60 @@ class PacketTests(TestCase):
         self.assertEqual(submit(rev, attach(LOC))["decision"], "incomplete")
         self.assertEqual(submit(linked, attach("steps/0[0]"))["decision"], "incomplete")
         self.assertNotIn("s2", linked.authorized("facts/f2"))
+
+    def test_lesson_first_recovers_the_actual_draft_and_local_hints(self):
+        rev = revision(True)
+        linked = Revision(review(rev, attach(LOC))["candidate"]["packet"])
+        policy, user = messages(linked, lesson_first=True, packet_evidence=True)
+        original, before = messages(linked, packet_evidence=True)
+        self.assertEqual(policy, original)
+        data = json.loads(user["content"])
+        self.assertEqual(data["locations"], json.loads(before["content"])["locations"])
+        self.assertEqual(data["authoring_record"]["statement_citations"], {LOC: ["s2"]})
+        self.assertEqual(list(data)[:3], ["original_request", "complete_brief", "authoring_record"])
+        rule = linked.packet["evidence_rule"]
+        restored = recover(user, legacy_rule=rule)
+        self.assertEqual((restored.revision, restored.packet), (linked.revision, linked.packet))
+        for kind in ("starts", "extra", "missing", "stale", "plan", "access"):
+            bad = deepcopy(data)
+            if kind == "starts":
+                bad["locations"][LOC]["starts"] = "Other value."
+            elif kind == "extra":
+                bad["locations"][LOC]["direct"] = ["s2"]
+            elif kind == "missing":
+                del bad["locations"]["scopes/f1"]
+            elif kind == "stale":
+                bad["authoring_record"]["statement_citations"][LOC] = ["unknown"]
+            elif kind == "plan":
+                bad["assignment"] = {"requirements": []}
+            else:
+                bad["citation_map"] = {}
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                recover({**user, "content": json.dumps(bad)}, legacy_rule=rule)
+
+    def test_lesson_experiment_changes_only_the_user_presentation(self):
+        panel = "science-packet-lesson"
+        self.assertEqual(study.PANELS[panel], study.PANELS["science-packet"])
+        bank = []
+        for i, (block, pos) in enumerate(study.PANELS[panel][2]):
+            draft = revision(True).packet
+            draft["original_request"]["question"] = f"What was reading {i}?"
+            bank.append(({"block": block, "position": pos, "case": f"private-{i}"}, rebuild(draft)))
+        with patch.object(study, "baseline", return_value=(None, None, set())), \
+                patch.object(study, "originals", return_value=bank), \
+                patch.object(study, "offline_render", return_value={}):
+            left, before, _ = study.prepare(None, None, "science-packet")
+            right, after, _ = study.prepare(None, None, panel)
+        self.assertEqual(left["sources"], right["sources"])
+        self.assertEqual(right["config"]["evidence_policy"], PACKET)
+        self.assertTrue(right["config"]["lesson_first"])
+        self.assertNotEqual(study.request_order(left), study.request_order(right))
+        for label, (wire, rev) in after.items():
+            old, _ = before[label]
+            self.assertEqual(wire["messages"], messages(rev, packet_evidence=True, lesson_first=True))
+            self.assertEqual(wire["messages"][0], old["messages"][0])
+            self.assertNotEqual(wire["messages"][1], old["messages"][1])
+            self.assertEqual({**wire, "messages": old["messages"]}, old)
 
     def test_arithmetic_keeps_roles_and_operand_bindings(self):
         before = revision(True).packet
