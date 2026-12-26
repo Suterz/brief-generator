@@ -70,6 +70,7 @@ PANELS = {
     "transfer": (437, 18, [("transfer", i) for i in range(1, 27)]),
 }
 PANELS["science-relations"] = PANELS["science"]
+PANELS["science-packet"] = PANELS["science"]
 
 
 def baseline(archive):
@@ -152,12 +153,13 @@ def prepare(archive, tokenizer, panel):
         return {"config": config, "order": list(jobs), "renders": renders, "sources": sources}, jobs, ids
     seed, hours, positions = PANELS[panel]
     comparisons = panel == "science-relations"
+    packet_evidence = panel == "science-packet"
     jobs, renders, sources = {}, {}, {}
     cases = authored(root, positions) if panel == "transfer" else originals(root, manifest, positions)
     for i, (ref, revision) in enumerate(cases, 1):
         label = f"review-{i:03}"
-        messages = reviewer.messages(revision, comparisons=comparisons)
-        schema = reviewer.schema_for(revision, comparisons=comparisons)
+        messages = reviewer.messages(revision, comparisons=comparisons, packet_evidence=packet_evidence)
+        schema = reviewer.schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence)
         request = body(messages, schema=schema, seed=seed)
         if any(Path(ref["case"]).name in m["content"] or label in m["content"] for m in messages):
             raise ValueError("exposed case label")
@@ -175,6 +177,9 @@ def prepare(archive, tokenizer, panel):
         config["transfer"] = TRANSFER
     if comparisons:
         config["basis"] = "comparisons"
+    if packet_evidence:
+        config["evidence_policy"] = reviewer.PACKET
+        config["packet_rubric_sha256"] = sha(RUBRIC.with_name("packet-evidence.md"))
     inventory = {"config": config, "order": list(jobs), "renders": renders, "sources": sources}
     return inventory, jobs, ids
 
@@ -261,7 +266,8 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
             decision = author.generation(inputs, final, execution=audit["execution"])
         else:
             decision = reviewer.decide(inputs, final, execution=audit["execution"],
-                                       comparisons=config.get("basis") == "comparisons")
+                                       comparisons=config.get("basis") == "comparisons",
+                                       packet_evidence=config.get("evidence_policy") == reviewer.PACKET)
         decision_path = folder / (label + ".decision.json")
         event["decision_sha256"] = digest(decision)
         budget.settle(event)

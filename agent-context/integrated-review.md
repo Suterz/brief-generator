@@ -1,5 +1,125 @@
 # Integrated reviewer research
 
+## 26 December · test support from the complete evidence packet
+
+The research and scientific questions in both printing answers still
+diverged. Reconsider which work belongs to the reviewer. Separate
+**deciding whether a claim follows** from **maintaining a local reference
+for every claim**. A draft reference may be incomplete or misleading.
+The full retained evidence is available for the first task. Keep
+calculation operands, material roles and requests for attribution explicit.
+
+In the earlier diagnostic the 91 binding calls used 300,746 prompt and
+118,743 generated tokens in 30,912.198 seconds. The eight citation-screen
+calls among them used 20,745 and 7,686 in 2,053.612 seconds. The role
+supplied all eight required additions across the four distinct defects.
+Ten competing text actions used unbound sources and no required attachment
+survived. Integrated review has already removed the extra role. These
+costs cannot be counted again as savings from changing its contract.
+
+Offline, remove just `grounds` from the 33 submitted text actions across
+both integrated screens. Preserve all reasons, wording, questions, bases
+and execution failures. Three incomplete printing reviews now withhold.
+**No additional usable copy.** The six actual copies and all other
+decisions are unchanged. This isolates the recording problem. A fresh
+test is needed to measure effects on what the model chooses to do.
+
+In `analysis.integrated_packet`, 133 original requests fell from 341,503
+to 286,673 prompt tokens (−16.1%); all shrank. All 2,134 locations, 253
+passages, 33 calculations and the full authored inputs remain. The new
+scope makes another 2,407 location/source pairs available for consideration
+across 1,221 locations in 66 inputs. Eligibility does not establish support.
+Fifteen inputs contain 25 passages outside all fact lists. Hiding the
+author's pointers too saved another 3,714 tokens but made three previously
+distinct pairs identical. Keep the hints. Thirteen edited copies also
+retained all nine statement references. No assertions were relabeled.
+
+The Story Generator at `86f2a60` now supplies all 169 complete quotations,
+33 calculations and caller statuses on 59 prospective inputs. Its spoken
+review still limits support to utterance references. A whole-packet
+judgment cannot automatically go to this reader: it could receive a
+passage and be forbidden to use it, or a displayed draft link could
+incorrectly credit the wrong source. Compare the actual handoff and
+negative controls before proposing any change to delivery. Both hosts
+matched the 15 material records (`8ea1f81d…2e132c0d`), 420 brief and 127
+story tests. The seven story stages on 33 simulated scripts cost 1,009,409
+prompt tokens, up from 717,796. No live story quality result.
+
+**Decision.** Freeze `science-packet` under `packet-evidence.md`. Use
+the original free-text basis, order, runtime, paragraphs and planning
+questions. Remove the generated per-location access lists and attachment
+actions. Prediction: lower prompt cost and fewer opportunities for
+invalid submissions. Optional research questions may still drive incorrect
+withholding. Keep the 8/8 criterion and compare science and time with
+the first intervention. The eight prompts cost 20,717 tokens (−15.2%),
+minimum spare 6,225. Inventory
+`c94a96b03d9f3a5e5ba0e8a97f87adbe70465d68a3292b82271026043e09ec8b`,
+ordered requests `ccefc93542d56bc9270c73f793dab683e4424b196faa6105759cc34dec2aeff2`.
+Receipt `reports-1214/integrated-packet-v1.json`, `0f13e08d…147d179b`.
+The three frozen request orders still match. Tests: 425. No activation.
+
+* [LongCite, Table 2](https://aclanthology.org/2025.findings-acl.264.pdf):
+  GPT-4o answer correctness fell from 78.2 to 69.4 in the joint citation
+  task. The trained LongCite-8B scored 71.7 versus 67.6 for its comparison.
+* [L-CiteEval, Table 16](https://aclanthology.org/2025.acl-long.263.pdf):
+  prompting Llama 3.1 8B for citations increased multi-document QA recall
+  from 55.00 to 68.84. Dialogue recall fell from 59.09 to 58.84.
+  Neither study tested this model or brief correction.
+* [CiteEval, §§2.2–2.4](https://aclanthology.org/2025.acl-long.1574.pdf)
+  motivates checking the quality of the wider source set and separating
+  user-supplied premises from retrieved support. In this pipeline a
+  lead, guess or stipulated value cannot establish an observed result.
+
+## 26 December · relationship comparison complete, 4/8 strict
+
+**Do not progress this variant.** Requiring comparisons halved the
+proposal count, but both folded-sheet responses reached 12,000 reasoning
+tokens. All eight responses were valid JSON within the schema. Both
+parsers reproduced all 16 complete decisions with identical actions.
+The relationship list was encoded reversibly for the older text field.
+
+| First attempt on the same eight | B-direct/1 | Free text | Comparisons |
+|---|---:|---:|---:|
+| Strict | 5 | 5 | 4 |
+| Verified execution | 8 | 8 | 6 |
+| Grounded / educational / faithful | 5 / 6 / 8 | 5 / 7 / 6 | 5 / 8 / 7 |
+| Sufficient required proposals | 2/5 | 5/5 | 5/5 |
+| Usable required corrections | 2/5 | 4/5 | 2/5 |
+| Strict controls | 3/4 | 2/4 | 2/4 |
+| Unnecessary / harmful actions | 2 / 0 | 17 / 2 | 6 / 0 |
+| Calls | 28 | 8 | 8 |
+| Prompt / generated / reasoning tokens | 102,495 / 62,672 / 56,955 | 24,441 / 33,704 / 29,797 | 25,513 / 42,119 / 38,690 |
+| Model seconds | 15,151.448 | 7,950.836 | 9,805.504 |
+
+At 00:27:38 UTC six of the earlier unnecessary edits recurred on the
+faulty print, including use of `d3-1-3` at f6. The answer conflated
+sharing a carved block with sharing one impression. At 01:51:21 the
+printing control received no edits. The answer accurately explained
+alignment but withheld because of the planner's order question. Both
+printing answers still demand that information. At 01:15:41 the faulty
+folded-sheet response corrected the two stress claims, then demanded
+a buckling threshold the learner does not need. At 02:40:14 the supported
+folded-sheet clearance was substantively sound. Both are execution
+failures despite `stop`. No extra reasoning credit. Both simple pairs
+passed; the dated-event correction and all three sentences of the
+concentration correction matched exactly. Every unaffected assertion and
+authorization survived. All 11 proposals were recorded, ten valid.
+
+The cost increase versus free text was 23.33% in model seconds and 29.85%
+in reasoning tokens. Serving time 9,845.863 s, zero repeats or spend.
+Same library digest `7e2a8d9b…d0e5bb12`, peak 56°C, 23,786 MiB VRAM,
+57.8723 GiB RSS, minimum available 9.7789 GiB. Process swap peaked at
+147,720 KiB after load and 165,744 KiB including startup. At 06:55:19
+all three locks were available, no compute clients remained and all nine
+model stamps matched.
+
+See `reports-1214/q8-1214-integrated-science-relations-d58153a/report.md`.
+Both hosts verified 91 raw files (`cee858a5…a7959d73`), 13 result files
+(`9bb51957…20b30546`), execution `b5a6d380…063c2b9d`, linked readings
+`384ea8c9…48e1a0f1`, scores `b554d592…d0aa7e30` and comparison
+`9c54d36f…d899e403`. Both original checkouts on both hosts reproduced
+`integrated-pair-v1.json`, `5f420902…b41b53bf`. Zero qualification credit.
+
 ## 26 December · keep caller IDs distinct from passages and calculations
 
 At 00:33:27 UTC on `646dd4e`, caller items marked `lead` or `uncertain`
