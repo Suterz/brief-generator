@@ -1,5 +1,34 @@
 # Integrated reviewer research
 
+## 26 December · detection improves restraint; the printing inference persists
+
+At 22:14 UTC the detection-only run finished with **6/8 strict detection**.
+All eight executions and recordings verified. It found all five required
+objections and left three of four controls clear, including the repeated
+folding step and the valid concentration conditional. Seven unnecessary
+objections remained (five on faulty printing, two on sound printing).
+Four rested on the unsupported inference that colors sharing a block
+transfer in one impression. No required clarification was identified.
+No drafts were requested or applied.
+
+Compared with lesson-first, the detector used 20,777 prompt tokens (−2.0%),
+35,428 reasoning tokens (+37.0%), and 8,486 model seconds (+21.7%).
+It reduced unnecessary interventions from 16 to seven but did not
+improve scientific correctness or grounding (both still six of eight).
+Both hosts reproduced the independent `detection-scores.json`
+(`c3a7ffb6…8c0794bb`). A standalone detection score cannot establish
+successful repair or qualification.
+
+The same printing premise survives with and without drafting. Test
+conditional adjudication on the actual reasons from the two printing
+briefs and the flawed concentration brief, plus the earlier unnecessary
+objection to the sound concentration brief. Keep the full input and
+challenge the scope and support of each objection. This four-case screen
+has two warranted and eight unwarranted objections; merely rejecting all
+objections fails. See `packet-objections.md`. Do not add a pipeline stage
+unless it demonstrably improves the decisions and the added cost is
+accounted for.
+
 ## 26 December · lesson-first helps execution cost; test detection separately
 
 The frozen layout comparison ended at 19:49 UTC with **5/8 strict** and

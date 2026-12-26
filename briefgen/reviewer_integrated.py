@@ -68,10 +68,10 @@ def array(items):
     return {"type": "array", "items": items}
 
 
-def schema_for(revision, *, comparisons=False, packet_evidence=False, detection_only=False):
+def schema_for(revision, *, comparisons=False, packet_evidence=False, detection_only=False, locations=None):
     sources = sorted(revision.origins)
     source = {"enum": sources} if sources else TEXT
-    location = {"enum": list(revision.targets)}
+    location = {"enum": list(revision.targets if locations is None else locations)}
     if detection_only:
         return obj(basis=TEXT, findings=array(obj(location=location, reason=TEXT)), unresolved=array(TEXT))
     if packet_evidence:
@@ -217,7 +217,7 @@ def validate_item(revision, item, schema, *, packet_evidence=False, detection_on
     return {"target_sha256": target.identity(loc), "witnesses": witnesses}
 
 
-def decide(revision, final, *, execution, comparisons=False, packet_evidence=False, detection_only=False):
+def decide(revision, final, *, execution, comparisons=False, packet_evidence=False, detection_only=False, locations=None):
     """Retain every submitted item. Any invalid required action blocks the entire transaction."""
     result = {"revision": revision.revision, "final_sha256": digest(final), "execution": execution,
               "decision": "incomplete", "errors": [], "items": []}
@@ -226,7 +226,7 @@ def decide(revision, final, *, execution, comparisons=False, packet_evidence=Fal
     if not execution:
         result["errors"].append("unverified execution")
     schema = schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence,
-                        detection_only=detection_only)
+                        detection_only=detection_only, locations=locations)
     try:
         answer = json.loads(final, object_pairs_hook=unique, parse_constant=invalid)
     except (TypeError, ValueError) as error:

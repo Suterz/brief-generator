@@ -43,3 +43,12 @@ class DetectionOnly(TestCase):
                 result = self.decide(dict(self.answer, findings=invalid))
                 self.assertEqual(result["decision"], "incomplete")
                 self.assertEqual([row["submitted"] for row in result["items"]], invalid)
+
+    def test_challenge_cannot_confirm_an_objection_outside_its_candidates(self):
+        result = review.decide(self.revision, json.dumps(self.answer), execution=True,
+                               packet_evidence=True, detection_only=True, locations=["facts/f1"])
+        item, = result["items"]
+        self.assertFalse(item["valid"])
+        self.assertEqual(item["submitted"], self.answer["findings"][0])
+        self.assertEqual(result["decision"], "incomplete")
+        self.assertNotIn("candidate", result)

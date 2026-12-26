@@ -16,6 +16,7 @@ from briefgen.review_revision import Revision
 from briefgen import reviewer_integrated as reviewer
 from briefgen.runtime import process_identity, sha
 from scripts import research_integrated_author as author
+from scripts import research_q8_objections as objections
 from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_benchmark_scope import check_active_request
 from scripts.research_q8_audit import check_sequence, read_session, upstream
@@ -76,6 +77,7 @@ PANELS["science-relations"] = PANELS["science"]
 PANELS["science-packet"] = PANELS["science"]
 PANELS["science-packet-lesson"] = PANELS["science"]
 PANELS["science-packet-detect"] = PANELS["science"]
+PANELS["science-packet-challenge"] = (437, 6, list(objections.SOURCES))
 
 
 def baseline(archive):
@@ -158,7 +160,8 @@ def prepare(archive, tokenizer, panel):
         return {"config": config, "order": list(jobs), "renders": renders, "sources": sources}, jobs, ids
     seed, hours, positions = PANELS[panel]
     comparisons = panel == "science-relations"
-    detection_only = panel == "science-packet-detect"
+    challenge = panel == "science-packet-challenge"
+    detection_only = panel == "science-packet-detect" or challenge
     lesson_first = panel == "science-packet-lesson" or detection_only
     packet_evidence = panel == "science-packet" or lesson_first
     jobs, renders, sources = {}, {}, {}
@@ -167,14 +170,17 @@ def prepare(archive, tokenizer, panel):
         label = f"review-{i:03}"
         messages = reviewer.messages(revision, comparisons=comparisons, packet_evidence=packet_evidence,
                                      lesson_first=lesson_first, detection_only=detection_only)
+        locations = None
+        if challenge:
+            messages, locations = objections.inputs(archive, messages, ref, revision)
         schema = reviewer.schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence,
-                                     detection_only=detection_only)
+                                     detection_only=detection_only, locations=locations)
         request = body(messages, schema=schema, seed=seed)
         if any(Path(ref["case"]).name in m["content"] or label in m["content"] for m in messages):
             raise ValueError("exposed case label")
         renders[label] = {**offline_render(tokenizer, request), "request_sha256": digest(request)}
         sources[label] = {**ref, "revision": revision.revision}
-        jobs[label] = (request, revision)
+        jobs[label] = (request, (revision, locations) if challenge else revision)
     if len({s["revision"] for s in sources.values()}) != len(positions):
         raise ValueError("duplicate brief in the panel")
     config = {"protocol": PROTOCOL, "panel": panel, "seed": seed, "model": MODEL, "model_sha256": WEIGHTS,
@@ -195,6 +201,9 @@ def prepare(archive, tokenizer, panel):
     if detection_only:
         config["detection_only"] = True
         config["detection_rubric_sha256"] = sha(RUBRIC.with_name("packet-detection.md"))
+    if challenge:
+        config["challenge"] = True
+        config["challenge_rubric_sha256"] = sha(RUBRIC.with_name("packet-objections.md"))
     inventory = {"config": config, "order": list(jobs), "renders": renders, "sources": sources}
     return inventory, jobs, ids
 
@@ -280,10 +289,11 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
         if config["protocol"] == author.PROTOCOL:
             decision = author.generation(inputs, final, execution=audit["execution"])
         else:
-            decision = reviewer.decide(inputs, final, execution=audit["execution"],
+            revision, locations = inputs if config.get("challenge") else (inputs, None)
+            decision = reviewer.decide(revision, final, execution=audit["execution"],
                                         comparisons=config.get("basis") == "comparisons",
                                         packet_evidence=config.get("evidence_policy") == reviewer.PACKET,
-                                        detection_only=config.get("detection_only", False))
+                                        detection_only=config.get("detection_only", False), locations=locations)
         decision_path = folder / (label + ".decision.json")
         event["decision_sha256"] = digest(decision)
         budget.settle(event)

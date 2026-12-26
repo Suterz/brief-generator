@@ -16,21 +16,24 @@ REFERENCE_GRADES = "f8419cfb71af7a812076b0db1711121db7a9ad0ece5140897e0e989daf2b
 def publication(archive, worker, cases, readings):
     panel = archive / worker / "panel"
     configuration = read(panel / "experiment.json")["inventory"]["config"]
-    if configuration["panel"] != "science-packet-detect" or not configuration["detection_only"]:
-        raise ValueError("expected the frozen detection screen")
-    originals = experiment.PANELS["science"][2]
+    mode = configuration["panel"]
+    if mode not in {"science-packet-detect", "science-packet-challenge"} or not configuration["detection_only"]:
+        raise ValueError("expected a frozen objection screen")
+    originals = experiment.PANELS[mode][2]
     if [(source["block"], source["position"]) for _, source, *_ in cases] != originals:
         raise ValueError("different scientific originals or order")
     complete = read(panel / "complete.json")
     prior = read(archive / "reports-1214" / REFERENCE / "scores.json")
-    if digest(prior) != REFERENCE_GRADES or set(prior["records"]) != {case[0] for case in cases}:
+    if digest(prior) != REFERENCE_GRADES:
         raise ValueError("different lesson-first grading obligations")
-    required = {label: set(row["required"]) for label, row in prior["records"].items()}
+    prior_rows = {digest(row["source"]): row for row in prior["records"].values()}
+    required = {label: set(prior_rows[digest(source)]["required"]) for label, source, *_ in cases}
     records, totals = {}, Counter()
-    for label, source, revision, text, decision, audit, identity in cases:
+    for label, source, inputs, text, decision, audit, identity in cases:
+        revision = inputs[0] if configuration.get("challenge") else inputs
         reading = readings[label]
         targets = required[label]
-        if "candidate" in decision or reading["identity"] != identity or prior["records"][label]["source"] != source:
+        if "candidate" in decision or reading["identity"] != identity:
             raise ValueError("unexpected candidate, input or reading")
         exact = assessment.exact_record(revision, assessment.raw(text), decision)
         expected = "objections" if targets else "no_objections"
@@ -52,10 +55,13 @@ def publication(archive, worker, cases, readings):
         totals.update({**axes, **counts})
         records[label] = {"source": source, "required": sorted(targets), "decision": decision["decision"],
                           "identity": identity, "axes": axes, "counts": counts, "reading": reading}
-    return {"worker": worker, "complete_sha256": digest(complete), "budget": complete["budget"],
+    result = {"worker": worker, "complete_sha256": digest(complete), "budget": complete["budget"],
             "reference_grades": REFERENCE_GRADES, "required": sum(map(len, required.values())),
             "controls": sum(not targets for targets in required.values()),
             "totals": dict(totals), "records": records, "qualification_credit": 0}
+    if mode == "science-packet-challenge":
+        result["mode"] = "conditional_objection_check"
+    return result
 
 
 def main():
@@ -66,8 +72,9 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()
     worker = args.worker
-    if Path(worker).name != worker or not worker.startswith("q8-1214-integrated-science-packet-detect-"):
-        parser.error("expected a single detection-only worker")
+    if Path(worker).name != worker or not worker.startswith(
+            ("q8-1214-integrated-science-packet-detect-", "q8-1214-integrated-science-packet-challenge-")):
+        parser.error("expected a single objection-screen worker")
     folder = args.archive / "reports-1214" / worker
     cases = list(assessment.answers(args.archive, worker, assessment.upstream(args.tokenizer)))
     readings = assessment.link_readings(cases, folder / "independent")
