@@ -213,6 +213,24 @@ class WorkflowTests(TestCase):
         self.assertEqual(reordered.revision, same.revision)
         self.assertEqual(messages(reordered), messages(same))
 
+    def test_caller_ids_remain_unambiguous_even_when_the_item_cannot_be_cited(self):
+        for status in ("approved", "hypothetical", "lead", "uncertain"):
+            for key in ("s1", "c1", "given"):
+                with self.subTest(status=status, key=key):
+                    b = deepcopy(self.bundle)
+                    request, pack = b["request"], b["evidence"]
+                    request["material"] = [{"id": key, "status": status, "text": "A second reading."},
+                                           {"id": "given", "status": "approved", "text": READING}]
+                    pack.update(material=request["material"], request_sha256=digest(request))
+                    content = b["brief"]["content"]
+                    content["derivations"] = [{"id": "c1", "expression": "1+1", "result": "2", "operands": ["s1"]}]
+                    b["brief"] = semantic.make_brief(request, pack, content, 1)
+                    for inspect in (lambda: semantic.require_legacy_bundle(b), lambda: bind(b, self.store),
+                                    lambda: semantic.readable_brief(self.root, request, pack, content)):
+                        with self.assertRaisesRegex(ValueError, "collide|duplicate artifact"):
+                            inspect()
+        self.assertFalse((self.root / "explanation.md").exists())
+
     def test_exhausted_shared_budget_blocks_copy(self):
         for i in range(3):
             self.assertTrue(claim(self.ledger, "story", "revision", i))

@@ -9,10 +9,11 @@ import sys
 from urllib.parse import urlsplit
 
 from .arithmetic import ROUNDED_DECIMAL
-from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, DERIVATION, EVIDENCE, ID, REQUEST, TEXT,
-                        check_brief, check_literal_transfer, choices, cite_measured_values, digest, index, measured_values, obj, read, reject_echoed_transfer,
-                        EXCERPT_PADDING, equation_text, request_input, save, seq,
-                        stated_percentages, validate, verify_snapshots)
+from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, DERIVATION, EVIDENCE, EXCERPT_PADDING, ID,
+                        REQUEST, TEXT, available_ids, calculation_slots, check_brief, check_literal_transfer, choices,
+                        cite_measured_values, digest, equation_text, index, index_evidence, measured_values, obj,
+                        read, reject_echoed_transfer, request_input, save, seq, stated_percentages, validate,
+                        verify_snapshots)
 from .repair_budget import repair_limit
 from .runtime import Calls
 
@@ -192,12 +193,13 @@ def candidate_passages(text, assignment, *, diversify=False, preserve_conditions
             for i, (_, offset, excerpt) in enumerate(best, 1)]
 
 
-def add_passage(passages, source_id, text, start, quote, applies, requirements):
+def add_passage(passages, source_id, text, start, quote, applies, requirements, *, reserved=()):
     if (start < 0 or len(quote.split()) < 6 or set(applies) - requirements.keys()
             or any(p["quote"] == quote for p in passages)):
         return
     end = start + len(quote)
-    passages.append({"id": f"passage-{len(passages)+1}", "source_id": source_id,
+    key = next(available_ids("passage", index(passages).keys() | set(reserved)))
+    passages.append({"id": key, "source_id": source_id,
                      "quote": quote, "start": start, "end": end,
                      "context": text[max(0, start-EXCERPT_PADDING):end+EXCERPT_PADDING], "requirements": applies})
 
@@ -210,10 +212,10 @@ def relevant_link(url, queries):
 
 
 def readable_brief(out, request, pack, content, *, local_claims=None):
-    passages = index(pack["passages"])
+    caller, passages, calculations = index_evidence(pack["material"], pack["passages"], content["derivations"])
     sources = index(pack["sources"])
     facts = index(content["facts"])
-    evidence = {**passages, **index(pack["material"]), **index(content["derivations"])}
+    evidence = {**passages, **caller, **calculations}
     lines = [f"# {request['question']}", f"Audience: {request['audience']}", ""]
     for step in [content["introduction"], *content["steps"], content["conclusion"]]:
         refs = ", ".join(f"{key} → {', '.join(facts[key]['evidence_ids'])}" for key in step["fact_ids"])
@@ -256,7 +258,7 @@ def bound_content_schema(packet):
     sources = [item["id"] for item in packet["passages"]]
     sources.extend(row["id"] for row in packet["request"]["material"]
                    if row["status"] in {"approved", "hypothetical"})
-    calculations = [f"calc-{n}" for n in range(1, 9)]
+    calculations = calculation_slots(packet)
     fact = fields["facts"]["items"]["properties"]
     fact["evidence_ids"] = seq(choices(*sources, *calculations), 1)
     fact["requirements"] = seq(choices(*(row["id"] for row in packet["requirements"])), 1)
@@ -600,6 +602,7 @@ def research(out, call, request, assignment, revision, feedback=()):
         return result
 
     sources, passages, options, opened = [], [], {}, set()
+    reserved = index(request["material"])
     native_urls = set()
     indexed_urls = set()
     allowed = json.loads(os.getenv("DAILY_PUBLISHERS", "{}"))
@@ -688,7 +691,7 @@ def research(out, call, request, assignment, revision, feedback=()):
                     selected = candidates.get(row["id"])
                     if selected is not None:
                         add_passage(passages, source_id, text, selected["offset"], selected["quote"],
-                                    row["requirements"], requirements)
+                                    row["requirements"], requirements, reserved=reserved)
                     if len(passages) == 14:
                         break
                 if len(passages) == 14:
@@ -702,7 +705,8 @@ def research(out, call, request, assignment, revision, feedback=()):
                 for row in extracted["excerpts"]:
                     quote = row["quote"].strip()
                     offset = text.find(quote, max(0, start-180), start+5500)
-                    add_passage(passages, source_id, text, offset, quote, row["requirements"], requirements)
+                    add_passage(passages, source_id, text, offset, quote, row["requirements"], requirements,
+                                reserved=reserved)
                     if len(passages) == 14:
                         break
                 if len(passages) == 14:

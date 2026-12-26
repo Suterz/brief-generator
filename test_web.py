@@ -161,6 +161,45 @@ class PublicWebTests(unittest.TestCase):
         self.assertIn("applies unless the following", text)
         self.assertEqual("".join(text[a:b] for a, b in web.sections(text, 28)), text)
 
+    def test_web_section_ids_avoid_caller_material_before_the_browser_shows_them(self):
+        from hashlib import sha256
+
+        text = "The strip is measured from the zero mark."
+        url = "https://example.org/ruler"
+        checksum = sha256(text.encode()).hexdigest()
+        page = {"page": url, "text": text, "publisher": "Example", "retrieved": "2026-12-01",
+                "links": {}, "sha256": checksum}
+        request = {"question": "Where to start?", "objective": "Read the ruler.", "audience": "Students",
+                   "scope": [], "material": [{"status": "lead", "id": "d1-1-1", "text": "Check the ruler."},
+                                              {"status": "uncertain", "id": "d2-1-1", "text": "Old reading."}]}
+        assignment = {"searches": ["ruler"], "requirements": [{"id": "rule", "question": "Where to start?"}]}
+        hits = {"provider": "offline", "admitted": [{"url": url, "title": "Ruler", "snippet": "scale"}]}
+
+        def choose(name, _, packet, *rest):
+            observation = packet["recent_observation"]
+            if "saved_documents" in observation:
+                self.assertEqual(observation["saved_documents"][0]["id"], "d2-2")
+                return {"action": "read", "value": "d2-2", "keep": [], "open_gaps": []}
+            if "sections" not in observation:
+                return {"action": "open", "value": "h1", "keep": [], "open_gaps": []}
+            section = observation["sections"][0]["section"]
+            self.assertIn(section, {"d1-2.1", "d2-2.1"})
+            return {"action": "finish_and_write", "value": "Located.", "open_gaps": [], "keep": [
+                {"section": section, "requirements": ["rule"], "claim": text, "rationale": "The origin."}]}
+
+        with TemporaryDirectory() as folder, patch.object(browser, "search", return_value=hits), \
+                patch.object(browser, "open_page", return_value=page) as fetch:
+            out = Path(folder)
+            (out / "retrieval").mkdir()
+            (out / "retrieval" / f"{checksum}.raw").write_text(text)
+            first = browser.research(out, choose, request, assignment, 1, [])
+            self.assertEqual(first["passages"][0]["id"], "d1-2-1")
+            resumed = browser.research(out, choose, request, assignment, 2, [], prior=first)
+            self.assertEqual(first, resumed)
+            fetch.assert_called_once()
+            self.assertEqual(json.loads((out / "support-02.json").read_text())["support_notes"][0]["section"],
+                             "d1-2.1")
+
     def test_empty_search_reformulates_then_reads_real_snapshot(self):
         text = "An educational rule with a complete exception. " * 12
         from hashlib import sha256

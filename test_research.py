@@ -295,6 +295,39 @@ class ResearchControls(unittest.TestCase):
         self.assertIn("calc-1", fact["evidence_ids"]["items"]["enum"])
         self.assertNotIn("enum", props["transfer"]["properties"]["fact_ids"]["items"])
 
+    def test_author_and_precomputed_results_use_the_same_unclaimed_ids(self):
+        from briefgen.quantity_roles import round_trip_derivations
+        from briefgen.speed_cases import speed_derivations
+
+        for prepare, rule, case in (
+            (speed_derivations, "Average speed is the distance traveled divided by the time during which "
+                                "the motion occurs.", "Elm travels 8 km in 30 minutes."),
+            (round_trip_derivations, "RTE is the ratio of net energy that is discharged to the net energy used "
+                                     "to charge it.", "Tank A receives 20 kWh and delivers 12 kWh."),
+        ):
+            packet = {"request": {"material": [
+                           {"id": "calc-1", "text": "Unverified.", "status": "lead"},
+                           {"id": "calc-2", "text": case, "status": "hypothetical"}]},
+                      "requirements": [{"id": "method"}], "passages": [{"id": "calc-3", "quote": rule}]}
+            props = bound_content_schema(packet)["properties"]
+            slots = props["derivations"]["items"]["properties"]["id"]["enum"]
+            self.assertEqual(slots, tuple(f"calc-{n}" for n in range(4, 12)))
+            refs = props["facts"]["items"]["properties"]["evidence_ids"]["items"]["enum"]
+            self.assertEqual(refs, ("calc-3", "calc-2", *slots))
+            derivations, examples = prepare(packet)
+            self.assertEqual(derivations[0]["id"], slots[0])
+            self.assertEqual(derivations[0]["operands"], ["calc-2"])
+            self.assertEqual(examples[0]["calculation"], slots[0])
+
+    def test_native_excerpts_skip_caller_ids(self):
+        from briefgen.workflow import add_passage
+
+        rows = []
+        for quote in ("One sample came from the first pond.", "Another sample came from the second pond."):
+            add_passage(rows, "source", quote, 0, quote, ["rule"], {"rule": "Which sample?"},
+                        reserved={"passage-1", "passage-3"})
+        self.assertEqual([r["id"] for r in rows], ["passage-2", "passage-4"])
+
     def test_transfer_cannot_simply_repeat_the_opening_question(self):
         with self.assertRaisesRegex(ValueError, "repeats"):
             reject_echoed_transfer("Why is the shadow soft?", "Why is the shadow soft?")

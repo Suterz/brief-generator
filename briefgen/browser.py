@@ -3,7 +3,8 @@ from hashlib import sha256
 from pathlib import Path
 import re
 
-from .contracts import choices, digest, obj, read, save, seq, validate, WEB_EVIDENCE, WEB_PADDING, verify_snapshots
+from .contracts import (WEB_EVIDENCE, WEB_PADDING, available_ids, choices, digest, index_evidence, obj, read, save,
+                        seq, validate, verify_snapshots)
 from .web import open_page, search, sections
 
 SKILL = Path(__file__).resolve().parents[1] / "skills/research/browser.md"
@@ -51,7 +52,11 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
     hits, docs, seen_sections, queries, attempted = {}, {}, {}, set(), set()
     sources = {row["id"]: row for row in prior["sources"]} if prior else {}
     evidence = [{**row, "requirements": list(row["requirements"])} for row in prior["passages"]] if prior else []
-    evidence_ids = {row["id"]: row for row in evidence}
+    caller, evidence_ids, _ = index_evidence(request["material"], evidence)
+    # Section dN-M.K always becomes passage dN-M-K. Reserve the entire
+    # document number before exposing any of its section labels.
+    reserved = {k.rpartition("-")[0] for k in caller.keys() | evidence_ids.keys()}
+    documents = available_ids(f"d{revision}", sources.keys() | reserved)
     retained = {}
     for row in evidence:
         source = sources[row["source_id"]]
@@ -64,7 +69,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
     archived = list(saved_transactions(store, revision)) if revision > 1 else []
     restored = list(saved_documents(store, archived))
     for page in restored:
-        docs[f"d{revision}-{len(docs) + 1}"] = page, list(sections(page["text"]))
+        docs[next(documents)] = page, list(sections(page["text"]))
 
     def evidence_pack():
         pack = {"schema_version": "EvidencePack/1", "request_sha256": digest(request),
@@ -186,7 +191,7 @@ def research(out, call, request, assignment, revision, feedback, prior=None, sou
         page = transaction("document", hit["url"], lambda: open_page(hit["url"], store))
         if "error" in page:
             return page
-        doc_id = f"d{revision}-{len(docs) + 1}"
+        doc_id = next(documents)
         spans = list(sections(page["text"]))
         docs[doc_id] = page, spans
         if len(spans) <= 2:

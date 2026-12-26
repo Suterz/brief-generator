@@ -181,11 +181,14 @@ def bundle_for(request, assignment, pack, brief):
             "assignment": assignment, "evidence": pack, "brief": brief}
 
 
-def require_legacy_bundle(bundle):
+def require_legacy_bundle(bundle, *, draft=False):
     """The v1 planner and intake both project away any statement-level citations."""
     check_bundle(bundle)
     if bundle.get("schema_version", "BriefBundle/1") != "BriefBundle/1" or "claim_citations" in bundle:
         raise Stop("unsupported_brief_version", "This web workflow cannot preserve statement citations.")
+    if not draft:
+        # An older approval can have ambiguous references even when its hashes still match.
+        check_brief(bundle["request"], bundle["evidence"], bundle["brief"], mechanical_only=True)
 
 
 def run(out, call, request, assignment, feedback, *, previous=None, research_revision=1, rejection=None,
@@ -194,7 +197,7 @@ def run(out, call, request, assignment, feedback, *, previous=None, research_rev
     budget = repair_settings(out)
     limit = budget["limit"]
     if previous is not None:
-        require_legacy_bundle(previous)
+        require_legacy_bundle(previous, draft=True)
     if frozen_research and (previous is None or source_checkpoint is not None):
         raise ValueError("frozen repair requires an existing bundle and no research checkpoint")
     if candidate_reviewer is None:

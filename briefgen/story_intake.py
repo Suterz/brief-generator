@@ -2,7 +2,7 @@
 from argparse import ArgumentParser
 from pathlib import Path
 
-from .contracts import CONCISE_CRITIQUE, check_brief, digest, obj, read, save, verify_snapshots
+from .contracts import CONCISE_CRITIQUE, digest, obj, read, save, verify_snapshots
 from .runtime import Calls
 from .semantic import SYNTH, prompt_passage, require_legacy_bundle
 from .workflow import Stop
@@ -21,7 +21,6 @@ def main():
         require_legacy_bundle(bundle)
         request, brief, evidence = (bundle[key] for key in ("request", "brief", "evidence"))
         verify_snapshots(evidence, args.bundle.parent / "retrieval")
-        check_brief(request, evidence, brief, mechanical_only=True)
         if digest(bundle["assignment"]) != evidence["assignment_sha256"]:
             raise ValueError("bundle assignment does not bind its evidence")
         packet = {"request": request, "brief": brief["content"], "sources": evidence["sources"],

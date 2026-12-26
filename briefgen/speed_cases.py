@@ -2,6 +2,8 @@
 from fractions import Fraction
 import re
 
+from .contracts import calculation_slots
+
 METHOD = re.compile(r"\b(?:average speed[^.]{0,90} )?is the distance travell?ed divided by "
                     r"the time during which the motion occurs\b", re.I)
 TRIP = re.compile(
@@ -17,6 +19,7 @@ def speed_derivations(packet):
     rule = next((p for p in packet["passages"] if METHOD.search(p["quote"])), None)
     if rule is None:
         return [], []
+    slots = calculation_slots(packet)
     derivations, examples = [], []
     for origin in packet["request"]["material"]:
         if origin["status"] not in {"approved", "hypothetical"}:
@@ -29,7 +32,7 @@ def speed_derivations(packet):
             elapsed = Fraction(trip["time"])
             if not elapsed:
                 raise ValueError(f"{origin['id']}: {entity} has zero elapsed time; speed is undefined")
-            ref = f"calc-{len(derivations) + 1}"
+            ref = slots[len(derivations)]
             exact = Fraction(trip["distance"]) / elapsed
             time_unit = trip["time_unit"].casefold()
             if time_unit.startswith("min"):
@@ -48,6 +51,6 @@ def speed_derivations(packet):
                              "elapsed_time": {"value": trip["time"], "unit": time_unit,
                                               "span": list(trip.span("time"))},
                              "exact_speed": str(exact), "speed_unit": output_unit})
-            if len(derivations) == 8:
+            if len(derivations) == len(slots):
                 return derivations, examples
     return derivations, examples

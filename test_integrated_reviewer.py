@@ -284,6 +284,14 @@ class IntegratedTests(TestCase):
                 with self.assertRaisesRegex(ValueError, "unavailable"):
                     rebuild(p)
 
+    def test_uncitable_material_cannot_share_a_calculation_id(self):
+        p = revision().packet
+        p["complete_brief"]["derivations"] = [{"id": "c", "expression": "3*2", "result": "6", "operands": ["s1"]}]
+        p["original_request"]["material"] = [{"id": "c", "status": "lead", "text": "Try this reference."}]
+        p["material_roles"]["c"] = "lead"
+        with self.assertRaisesRegex(ValueError, "derivation IDs collide"):
+            rebuild(p)
+
     def test_first_panel_and_server_bounds(self):
         seed, hours, cases = PANELS["science"]
         self.assertEqual((seed, hours, len(cases), len(set(cases))), (437, 10, 8, 8))

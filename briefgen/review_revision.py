@@ -9,8 +9,8 @@ from collections import defaultdict
 from copy import deepcopy
 from dataclasses import dataclass
 
-from .contracts import (HASH, ID, REQUEST, WEB_BODY, check_equation, digest, index, obj, stated_percentages,
-                        validate, verify_teaching_order)
+from .contracts import (HASH, ID, REQUEST, WEB_BODY, check_equation, digest, index, index_evidence, obj,
+                        stated_percentages, validate, verify_teaching_order)
 from .reviewer_v8 import _split_sentences
 
 
@@ -52,12 +52,10 @@ def get(root, path):
 
 def origins_for(packet):
     request = validate(REQUEST, packet["original_request"])
-    material = index(request["material"])
-    excerpts = index(packet["retained_excerpts"])
+    material, excerpts, _ = index_evidence(request["material"], packet["retained_excerpts"],
+                                           packet["complete_brief"]["derivations"])
     if packet["material_roles"] != {k: v["status"] for k, v in material.items()}:
         raise ValueError("caller material status changed")
-    if material.keys() & excerpts.keys():
-        raise ValueError("caller and passage IDs collide")
     for entry in excerpts.values():
         if not entry["quote"].strip() or entry["start"] < 0 or entry["end"] - entry["start"] != len(entry["quote"]):
             raise ValueError("invalid retained passage")

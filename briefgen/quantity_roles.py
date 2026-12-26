@@ -6,6 +6,8 @@ equivalence, or experimental conditions from unresolved prose.
 from fractions import Fraction
 import re
 
+from .contracts import calculation_slots
+
 FLOW = {
     "takes in": "input", "receives": "input", "uses": "input",
     "returns": "return", "delivers": "return", "discharges": "return",
@@ -78,6 +80,7 @@ def round_trip_derivations(packet):
     rule = next((p for p in packet["passages"] if ROUND_TRIP_RULE.search(p["quote"])), None)
     if rule is None:
         return [], []
+    slots = calculation_slots(packet)
     derivations, examples = [], []
     for material in packet["request"]["material"]:
         if material["status"] not in {"approved", "hypothetical"}:
@@ -94,7 +97,7 @@ def round_trip_derivations(packet):
             if not supplied["watt_hours"]:
                 raise ValueError(f"{material['id']}: {entity} has zero input energy; efficiency is undefined")
             exact = 100 * returned["watt_hours"] / supplied["watt_hours"]
-            ref = f"calc-{len(derivations) + 1}"
+            ref = slots[len(derivations)]
             expression = (f"({returned['value']} {returned['unit']} / "
                           f"{supplied['value']} {supplied['unit']}) * 100")
             derivations.append({"id": ref, "expression": expression, "result": f"{exact}%",
@@ -104,6 +107,6 @@ def round_trip_derivations(packet):
                              "input": {k: supplied[k] for k in ("value", "unit", "span")},
                              "return": {k: returned[k] for k in ("value", "unit", "span")},
                              "exact_percent": str(exact)})
-            if len(derivations) == 8:
+            if len(derivations) == len(slots):
                 return derivations, examples
     return derivations, examples

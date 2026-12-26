@@ -1,6 +1,7 @@
 """Contracts shared with the independent content intake."""
 import hashlib
 from difflib import SequenceMatcher
+from itertools import count, islice
 import json
 import os
 from pathlib import Path
@@ -112,6 +113,29 @@ def index(rows):
     if len(result) != len(rows):
         raise ValueError("duplicate artifact IDs")
     return result
+
+
+def index_evidence(material, passages, derivations=()):
+    """A reference must have a single meaning even when a caller item is only a lead."""
+    caller, excerpts, calculations = index(material), index(passages), index(derivations)
+    if caller.keys() & excerpts.keys():
+        raise ValueError("caller and passage IDs collide")
+    if (caller.keys() | excerpts.keys()) & calculations.keys():
+        raise ValueError("evidence and derivation IDs collide")
+    return caller, excerpts, calculations
+
+
+def available_ids(prefix, reserved):
+    for i in count(1):
+        key = f"{prefix}-{i}"
+        if key not in reserved:
+            yield key
+
+
+def calculation_slots(packet):
+    """Use the same eight available names for generated and precomputed examples."""
+    caller, passages, _ = index_evidence(packet["request"]["material"], packet["passages"])
+    return list(islice(available_ids("calc", caller.keys() | passages.keys()), 8))
 
 
 def words(text):
@@ -321,21 +345,17 @@ def check_brief(request, pack, brief, *, role_check=False, mechanical_only=False
     if not (digest(request) == brief["request_sha256"] == pack["request_sha256"]
             and digest(pack) == brief["evidence_sha256"] and pack["material"] == request["material"]):
         raise ValueError("request, evidence and content revision do not bind")
-    sources, passages = index(pack["sources"]), index(pack["passages"])
+    content = brief["content"]
+    sources = index(pack["sources"])
+    material, passages, calculations = index_evidence(pack["material"], pack["passages"], content["derivations"])
     for passage in passages.values():
         if (passage["source_id"] not in sources or passage["quote"] not in passage["context"]
                 or passage["end"] - passage["start"] != len(passage["quote"])):
             raise ValueError(f"{passage['id']}: unbound passage")
-    approved = {row["id"]: row["text"] for row in pack["material"]
-                if row["status"] in {"approved", "hypothetical"}}
-    if set(approved) & passages.keys():
-        raise ValueError("caller and passage IDs collide")
-    origins = {**{key: row["quote"] for key, row in passages.items()}, **approved}
-    content = brief["content"]
+    origins = {key: row["quote"] for key, row in passages.items()}
+    origins.update({key: row["text"] for key, row in material.items()
+                    if row["status"] in {"approved", "hypothetical"}})
     facts = index(content["facts"])
-    calculations = index(content["derivations"])
-    if origins.keys() & calculations.keys():
-        raise ValueError("evidence and derivation IDs collide")
     arithmetic_errors = []
     for position, row in enumerate(calculations.values()):
         # The result is a magnitude in the calculation's output unit. A

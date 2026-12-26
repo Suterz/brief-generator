@@ -1,5 +1,40 @@
 # Integrated reviewer research
 
+## 26 December · keep caller IDs distinct from passages and calculations
+
+At 00:33:27 UTC on `646dd4e`, caller items marked `lead` or `uncertain`
+could have the same ID as a calculation. Both the bundle check and the
+integrated reviewer permitted it. The bundle check also accepted duplicate
+caller IDs and overlaps with passages. At 00:37:09 a scripted `prepare
+--web` retained the ruler rule as `d1-1-1` but its delivered source key
+showed a lead with the same ID in place of the rule. A calculation hid
+an uncertain item in the same key. The story accepted the input and
+the integrated reader refused it.
+
+Index every item before filtering for citation rights. For new work,
+allocate document numbers before showing sections, and reserve free
+passage and calculation IDs. The synthesis schema and the two arithmetic
+helpers now share the eight available calculation names. Retain the
+caller's ID and status. Refuse ambiguous imports and saved approvals.
+
+All four readers refused all 12 collisions (previously the bundle and two
+story paths allowed eight each, the integrated reader two). Only approved
+and hypothetical items could supply a fact. On the same web request the
+rule became `d1-2-1` and the calculation `calc-2`. Both appeared alongside
+the two original caller entries and the stipulated measurement. Resume
+made no further calls. A copy of the old approval failed on resume before
+model selection. Ordinary approved and hypothetical jobs reproduced their
+original requests and receipts. The story fact reviewer still lost the
+difference between their roles; track this in Story Generator.
+
+The 33 historical and 26 transfer inputs and their story views matched
+before and after this change. The 133 lesson presentations, 13 edited
+copies, three frozen request orders and both 90-request transport runs
+also matched. The default CLI reproduced all 90 earlier inputs and 24
+tickets (`integrated-transport-v3.json`, `224114b6…432ebcb9`). See
+`reports-1214/integrated-material-v1/`, records `c3936381…13327d9c`
+and `c69c3310…118aa9db`. Tests: 420. No live calls or qualification.
+
 ## 26 December · separate the reading order from the author's links
 
 At 00:27:38 UTC `d58153a` identified the unsupported first impression
