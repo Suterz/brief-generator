@@ -1,5 +1,131 @@
 # Integrated reviewer research
 
+## 26 December · initial scientific screen complete, 5/8 strict
+
+**Keep `82497d9` unqualified.** One full-context reviewer found all five
+necessary corrections. Three reviews still failed. Relative to B-direct/1
+on these eight original inputs, it gained the faulty folded-sheet lesson
+and lost its supported counterpart. Both printing reviews failed again.
+Both dated-event and both concentration reviews passed. Four pairs at
+one seed cannot establish a general improvement.
+
+| Same eight briefs, first attempts | B-direct/1 | Integrated/1 |
+|---|---:|---:|
+| Strict | 5 | 5 |
+| Correct scientific assessment | 5 | 5 |
+| Grounded | 5 | 5 |
+| Educationally sufficient | 6 | 7 |
+| Faithful record | 8 | 6 |
+| Supported controls preserved | 3/4 | 2/4 |
+| Required locations with a sufficient proposal | 2/5 | 5/5 |
+| Usable required corrections | 2/5 | 4/5 |
+| Unnecessary proposals | 2 | 17 |
+| Calls | 28 | 8 |
+| Prompt / generated / reasoning tokens | 102,495 / 62,672 / 56,955 | 24,441 / 33,704 / 29,797 |
+| Model seconds | 15,151.448 | 7,950.836 |
+
+B-direct/1's six proposals include two roles drafting each of its two
+successful corrections. Counting distinct (brief, location) pairs with
+proposals gives two necessary out of four versus five out of 22. Every
+integrated proposal survived for inspection. Twenty passed individual
+validation. The two harmful drafts were among the unnecessary proposals
+on the printing control. Neither was applied. No authorization changed.
+
+* At 22:56:11 UTC on 25 December the corrected bending argument retained
+  the location factor in both sentences. At fixed moment, folding can
+  change both `y` and `I` in `My/I`. The edit separates bending stiffness,
+  stress and load at a stress limit. The concentration answer independently
+  derived the correct threshold for the two final volumes.
+* Both printing answers treated an ordinary process described verbatim
+  in `d3-1-8` as a claim about all practice. Sharing a block for two
+  separated colors in `d3-1-3` leaves the number of applications open.
+  The supported lesson never commits to a keyblock-first order. The
+  control's new drafts at `steps/3[1]` and `conclusion[2]` equate colors
+  on a block with colors transferred in an impression. The answer also
+  insists on answering the planner's order question. The disputed order
+  first appears as a research question on 3 December, then as an
+  unsupported assertion at synthesis on 4 December (provenance below).
+* At 23:55:42 the folded-sheet control received two scientifically sound
+  but unnecessary edits. A step can use facts and prerequisites without
+  restating every linked proposition. The conclusion, example and transfer
+  already explain the magnitude and support limitation. All eight
+  submissions stopped naturally, including this one after 7,642 reasoning
+  tokens. No budget exhaustion or missing physics explains this decision.
+
+Replaying the eight identical raw finals at `d58153a` reproduced every
+complete decision at `82497d9`. In both printing cases `facts/f6` uses
+`d3-1-3` without attaching it. With only this invalid item omitted, both
+still withhold, each with seven findings and respectively two and one
+unresolved questions. Retain the original incomplete transactions.
+All eight intent readings agree with what was recorded; the two invalid
+records fail the separate exactness check. All original bundle identities
+and decisions also reproduce at `8b1fc7b`. The web format puts quotations
+last; four compact science prompts change excerpt member order when
+reconstructed that way. Keep the frozen presentation for both experiments.
+Across the original banks this affects 16/18 matched and 40/40 development
+inputs; all 33 historical and 16 classroom inputs match byte for byte.
+Token counts alone miss all 56 differences.
+
+Model time fell 47.52%, prompt tokens 76.15%, generated tokens 46.22% and
+calls 71.43%. The new run used 7,991.711 serving seconds, no repeats and
+$0. Peak 60°C, 23,750 MiB VRAM, 57.9691 GiB RSS; minimum 8.2109 GiB
+available. Process swap peaked at 147,972 KiB after load and 165,992 KiB
+including startup. At 23:58:18 UTC both processes were gone, all three
+locks available and no compute applications remained. All nine shard
+stamps matched. Library inventory `7e2a8d9b…d0e5bb12`.
+
+Both hosts verified 91 raw files (`da2bf241…7cbb66c9`) and 13 result
+files (`6dfed1f4…8f2b9647`). See `reports-1214/` followed by
+`q8-1214-integrated-science-82497d9/report.md`. Replay with analysis
+`d4a86b4`: execution `0e3d6700…318280ad`, linked readings
+`36bd4334…2568daa7`, scores `d189dd25…73b2a645`, comparison
+`41ec0cf1…f59818f2`. Zero qualification credit. Keep both holdouts sealed.
+
+### Origin of the repetition
+
+The supported 02 draft originally had different steps 3 and 4. A repair
+plan named five fields for attribution of the upper stiffness figure and
+the status of the ridge direction. On 3 December at 12:36:01 UTC the raw
+`web-patch-01.response.json` (`3a044ee4…88e8b469`) supplied step 3 verbatim
+as `/steps/3/explanation`. Applying its five fields reproduces the next
+saved content exactly. At 12:37:34 `web-review-02` saw that content and
+returned no findings. The delivered bundle matches. This is the only
+identical pair of entire steps among 130 steps in the 33 originals. Ten
+archived files under `reports-1214/integrated-patch-v1/` match the source
+workstation (`8c4e132a…4d7eb71d`). The repair introduced the repetition.
+Its presence alone does not establish a missing teaching link.
+
+### Decision and supporting research
+
+Run the frozen relationship comparison at `d58153a` (pin
+`3e157de035bf017e3f5ef3200e121e5068c14be8f1e4fcea2a914c904a36e23a`).
+The outstanding question is whether the reviewer can distinguish what
+the lesson actually asserts and needs from optional qualifications.
+Keep 8/8 strict, the five corrections and four preserved controls. If
+the same failures recur, reconsider the representation and the decision
+to intervene before adding any more review calls.
+
+* [Lazaridou-Chatzigoga et al., Table 1](https://doi.org/10.1093/jos/ffz009):
+  English readers agreed with statements using “each” 79.17% of the time
+  in neutral contexts, 30.83% in contradictory ones and 85.83% in supportive
+  ones. This motivates checking the domain in context. It does not settle
+  any individual lesson or justify ignoring explicit universals.
+* [MedFact, Tables 4–5](https://aclanthology.org/2026.gem-main.59.pdf):
+  on veracity classification, debate raised DeepSeek-R1 recall from
+  .9101 to .9565 and lowered precision from .5488 to .5310. Budget forcing
+  helped one smaller model and hurt another. Neither intervention has a
+  demonstrated advantage for our precision problem.
+* [SAFE, Tables 2–5](https://aclanthology.org/2026.emnlp-main.853.pdf):
+  trained intermediate verification gained 8.8 points in average multi-hop
+  answer accuracy. Guidance alone often approached full feedback. Transfer
+  to an untrained brief reviewer remains an open question.
+* [Streaming verification, Table 1](https://aclanthology.org/2025.emnlp-main.1753.pdf):
+  GPT-4o closed-book ASQA Disambig-F1 fell from 34.8 to 29.6 or 29.4
+  after refinement. [FERRANTI, §7.1](https://aclanthology.org/2023.acl-long.779.pdf)
+  shows how aggregate factuality can conceal false edits on dialogue
+  summaries. Keep edit necessity, sufficiency and control preservation
+  separate from catching the original error.
+
 ## 26 December · bind the research history used by a resumed job
 
 At `6a0e2cb`, changing a browser note on a copy of 15 changed the actual
