@@ -303,6 +303,11 @@ def build(out):
     """Freeze independently of model outputs. No arm, key or contrast appears in a learner packet."""
     samples = [entry for family in (dispatch, lamps, cart, drawer, gauge, survey, pads) for entry in family()]
     random.Random(91753).shuffle(samples)
+    return freeze(out, samples, "ClassroomTransfer/1", "25 December 2026")
+
+
+def freeze(out, samples, edition, date):
+    """Write new, unsealed classroom records and bind all their original snapshots."""
     out.mkdir(mode=0o700)
     bank = out / "bundles"
     bank.mkdir()
@@ -321,7 +326,7 @@ def build(out):
         assignment["requirements"][0]["question"] = source["question"]
         pack.update(request_sha256=digest(request), assignment_sha256=digest(assignment), material=request["material"])
         for record in pack["sources"]:
-            record["retrieved_at"] = "Authored classroom exercise, 25 December 2026"
+            record["retrieved_at"] = "Authored classroom exercise, " + date
         brief = make_brief(request, pack, source["content"], 1)
         bundle = bundle_for(request, assignment, pack, brief)
         save(folder / "bundle.json", bundle)
@@ -338,7 +343,7 @@ def build(out):
         raise ValueError("duplicate transfer sample")
     save(out / "packets.json", prompts)
     save(out / "grading-key.json", keys)
-    manifest = {"edition": "ClassroomTransfer/1", "unsealed": True, "qualification_credit": 0,
+    manifest = {"edition": edition, "unsealed": True, "qualification_credit": 0,
                 "cases": len(keys), "balance": dict(Counter(v["expected"] for v in keys.values())),
                 "inputs": digest(prompts), "keys": digest(keys), "files": index_files(out)}
     save(out / "manifest.json", manifest)

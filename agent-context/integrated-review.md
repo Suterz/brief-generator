@@ -1,5 +1,51 @@
 # Integrated reviewer research
 
+## 26 December · vary the evidence behind identical teaching
+
+In the eight original citation cases, all necessary records are present.
+An indiscriminate clearance would match six prospective dispositions.
+Both library questions explicitly ask for the reference. Keeping the
+right day while leaving the answer to the source key is insufficient.
+Retain the original labels, grades and nine expanded attachment
+obligations, and use a separate prospective key for the new task.
+The 26 transfer inputs retain all teaching corrections and the one
+essential missing observation; keep three attachment obligations separate.
+
+Prediction and reading rules: `packet-support.md`. In `PacketSupport/1`,
+ten tray B lessons and five tile J lessons are identical within each
+group. Change the record or caller status. A further lesson uses the
+same hypothetical reading in an explicitly conditional question. Keep
+all 16 cases separate from both existing panels. Full requests are
+distinct. With only the task and lesson, a deterministic decision could
+match at most 9/16 dispositions. Retaining only passages linked somewhere
+in the draft, even with all caller information, allows at most 10/16.
+Removing just caller status makes the approved reading indistinguishable
+from a lead, an uncertain entry and a hypothetical (at most 15/16).
+These bounds use identical inputs with conflicting required decisions.
+They measure information loss, without predicting model performance.
+
+| Unsealed inputs | Bound tokens | Packet tokens | Lesson first | Required accept / correct / withhold |
+|---|---:|---:|---:|---:|
+| Eight original citation cases | 17,775 | 15,107 | 15,463 | 6 / 2 / 0 |
+| Sixteen changed records | 26,218 | 22,616 | 23,208 | 5 / 4 / 7 |
+| Classroom transfer | 52,753 | 43,651 | 44,858 | 12 / 13 / 1 |
+
+With scripted judgments the 16 new examples spent four tickets and 20
+reviews, preserved all sources on nine copies and withheld seven. The
+reader still accepts an indiscriminate scripted clearance on every input.
+At 07:52:03 UTC the story reader also accepted empty or interchanged draft
+links on the approved mass, unlinked mass and different-target kiln
+examples. Missing fields and nonexistent IDs failed the native format
+checks. Preserve the full evidence set regardless of the hints.
+
+`python3 -B -m analysis.integrated_support --out <new-directory>`:
+`reports-1214/integrated-support-v1/`, manifest `4e3d8fcb…93a4b336`.
+`-m analysis.integrated_support_assessment --archive <receipts>
+--tokenizer <tokenizer> --out <file>`: `integrated-packet-support-v1.json`
+(`4f731994…550ec175`). All 114 indexed files checked. The original
+transfer manifest reproduced unchanged. Tests: 440. No inference or gate
+credit. No support panel may advance before the scientific screen.
+
 ## 26 December · bind trial repairs to the reviewed revisions
 
 At 07:39:25 UTC the `56fc382` reader accepted a repaired packet with a
