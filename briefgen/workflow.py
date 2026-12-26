@@ -13,7 +13,7 @@ from .contracts import (ASSIGNMENT, BODY, CONCISE_CRITIQUE, CRITIQUE, DERIVATION
                         REQUEST, TEXT, available_ids, calculation_slots, check_brief, check_literal_transfer, choices,
                         cite_measured_values, digest, equation_text, index, index_evidence, measured_values, obj,
                         read, reject_echoed_transfer, request_input, save, seq, stated_percentages, validate,
-                        verify_snapshots)
+                        verify_snapshots, web_sources)
 from .repair_budget import repair_limit
 from .runtime import Calls
 
@@ -215,6 +215,7 @@ def readable_brief(out, request, pack, content, *, local_claims=None, packet_evi
     caller, passages, calculations = index_evidence(pack["material"], pack["passages"], content["derivations"])
     sources = index(pack["sources"])
     facts = index(content["facts"])
+    records = web_sources(pack["sources"], pack["passages"]) if packet_evidence else {}
     if packet_evidence:
         if local_claims:
             raise ValueError("cannot display draft pointers as verified citations")
@@ -252,7 +253,8 @@ def readable_brief(out, request, pack, content, *, local_claims=None, packet_evi
         if "source_id" in item:
             source = sources[item["source_id"]]
             quote = " ".join(item["quote"].split())
-            lines.append(f"- `{key}`: [{source['publisher']}]({source['url']}) — {quote}")
+            date = f" (retrieved {source['retrieved_at']})" if source["id"] in records else ""
+            lines.append(f"- `{key}`: [{source['publisher']}]({source['url']}){date} — {quote}")
         elif "status" in item:
             lines.append(f"- `{key}`: caller material ({item['status']}) — {item['text']}")
         else:

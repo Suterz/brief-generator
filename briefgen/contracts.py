@@ -197,6 +197,13 @@ def _same_attribution(source, document):
             and document.get("retrieved") == source.get("retrieved_at"))
 
 
+def web_sources(sources, passages):
+    """Project the verified acquisition details for retained passages, once per source ID."""
+    used = {p["source_id"] for p in passages}
+    return {s["id"]: {k: s[k] for k in ("publisher", "url", "retrieved_at")}
+            for s in sources if s["id"] in used and not s["url"].startswith("urn:synthetic-control:")}
+
+
 def verify_snapshots(pack, store):
     documents = {}
     for path in store.glob("r*-*.json"):

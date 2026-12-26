@@ -55,7 +55,7 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, les
     options = {"comparisons": comparisons, "packet_evidence": packet_evidence}
     status = "incomplete"
     for attempt in range(1, limit + 2):
-        revision = bind(bundle, retrieval)
+        revision = bind(bundle, retrieval, packet_evidence=packet_evidence)
         if revision.revision in seen:
             status = "repeated_revision"
             break

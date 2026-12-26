@@ -7,7 +7,7 @@ requires a reader that understands claim-level evidence.
 from copy import deepcopy
 import json
 
-from .contracts import ASSIGNMENT, canonical, check_brief, digest, read, validate, verify_snapshots
+from .contracts import ASSIGNMENT, canonical, check_brief, digest, read, validate, verify_snapshots, web_sources
 from .educational_quality import check_bundle
 from .repair_budget import repair_settings, verify_budget
 from .review_revision import Revision, inventory, origins_for
@@ -17,7 +17,7 @@ from .reviewer_integrated import PACKET, decide, messages, schema_for
 FIELDS = {"schema_version", "workflow", "request", "assignment", "evidence", "brief"}
 
 
-def bind(bundle, retrieval):
+def bind(bundle, retrieval, *, packet_evidence=False):
     """Authenticate the original evidence and rebuild every dependency from the persisted artifact."""
     # The reviewer presents the excerpts in document order with each quote last.
     # Normalize the caller's objects just as saving and loading the bundle does.
@@ -48,6 +48,8 @@ def bind(bundle, retrieval):
               "evidence_rule": "For each claim, excerpts outside its citation map are collected but uncited."}
     if local:
         packet["local_evidence"] = local
+    if packet_evidence and (sources := web_sources(pack["sources"], pack["passages"])):
+        packet["web_sources"] = sources
     _, mapping, _, checked = inventory(brief["content"], origins_for(packet), local)
     packet.update(citation_map=mapping, checked_calculations=checked)
     return Revision(packet)
@@ -57,7 +59,7 @@ def readable_bundle(out, bundle, retrieval, *, packet_evidence=False):
     """A draft pointer is not a verified attribution under whole-packet review."""
     from .workflow import readable_brief
 
-    revision = bind(bundle, retrieval)
+    revision = bind(bundle, retrieval, packet_evidence=packet_evidence)
     readable_brief(out, bundle["request"], bundle["evidence"], revision.content,
                    local_claims=None if packet_evidence else revision.local_claims(), packet_evidence=packet_evidence)
 
@@ -66,7 +68,7 @@ def evaluate(bundle, retrieval, bundle_sha256, final, *, execution, comparisons=
     """Apply only the original submitted actions to an isolated copy of the exact reviewed object."""
     if digest(bundle) != bundle_sha256:
         raise ValueError("stale bundle, including revision or source metadata")
-    revision = bind(bundle, retrieval)
+    revision = bind(bundle, retrieval, packet_evidence=packet_evidence)
     outcome = decide(revision, final, execution=execution, comparisons=comparisons, packet_evidence=packet_evidence)
     outcome["bundle_sha256"] = bundle_sha256
     if "candidate" not in outcome:
@@ -83,7 +85,7 @@ def evaluate(bundle, retrieval, bundle_sha256, final, *, execution, comparisons=
         copy["schema_version"] = "BriefBundle/1"
         copy.pop("claim_citations", None)
     try:
-        if bind(copy, retrieval).revision != change["revision"]:
+        if bind(copy, retrieval, packet_evidence=packet_evidence).revision != change["revision"]:
             raise ValueError("persisted evidence map differs from reviewed candidate")
     except ValueError as error:
         outcome["errors"].append(str(error))
@@ -117,7 +119,7 @@ def read_packet_trial(document, directory):
             or len(history) > settings["limit"] + 1 or "ticket" in history[-1]):
         raise ValueError("invalid packet trial review history")
     root = directory / f"review-{len(history):02}"
-    revision = bind(bundle, directory / "retrieval")
+    revision = bind(bundle, directory / "retrieval", packet_evidence=True)
     initial_revision = bundle["brief"]["revision"] - len(history) + 1
     charges = [(row.get("ticket"), str(directory.resolve()), "integrated_revision", initial_revision + n)
                for n, row in enumerate(history[:-1], 1)]

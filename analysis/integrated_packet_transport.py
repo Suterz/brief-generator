@@ -6,6 +6,7 @@ actions here test the interface and make no claim about reviewer performance.
 from argparse import ArgumentParser
 from collections import Counter
 from copy import deepcopy
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -122,12 +123,17 @@ def exercise(path, key, before, actions, questions, tmp, profile, tokenizer, pri
             or len(report["history"]) != 1 + bool(actions)
             or len(report["repair_history"]) != int(bool(actions))):
         raise ValueError("incorrect transaction or resource use")
+    docs = {r["id"]: {k: r[k] for k in ("publisher", "url", "retrieved_at")}
+            for r in original["evidence"]["sources"] if not r["url"].startswith("urn:")}
     attempts = []
     for n, row in enumerate(report["history"], 1):
         step = out / f"review-{n:02}"
-        rev = bind(read(step / "bundle.json"), snapshots)
+        rev = bind(read(step / "bundle.json"), snapshots, packet_evidence=True)
         expected = study.body(messages(rev, packet_evidence=True, lesson_first=lesson_first),
                               schema=schema_for(rev, packet_evidence=True))
+        data = json.loads(expected["messages"][1]["content"])
+        if data.get("web_sources", {}) != docs or rev.packet.get("web_sources", {}) != docs:
+            raise ValueError("missing source metadata in the review")
         result = read(step / "return.json")
         audit = result["receipt"]["audit"]
         decision = read(step / "decision.json")
@@ -150,6 +156,8 @@ def exercise(path, key, before, actions, questions, tmp, profile, tokenizer, pri
     after = bind(accepted, snapshots)
     verify_copy(before, after, actions)
     text = (out / "explanation.md").read_text()
+    if any(f"[{d['publisher']}]({d['url']}) (retrieved {d['retrieved_at']})" not in text for d in docs.values()):
+        raise ValueError("missing acquisition details")
     if (settings != report["repair_budget"] or accepted["evidence"] != original["evidence"]
             or accepted["brief"]["revision"] != original["brief"]["revision"] + bool(actions)
             or any(tag in text for tag in ("Evidence: ", "Origin: ", "## Additional citations"))

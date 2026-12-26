@@ -1,5 +1,45 @@
 # Integrated reviewer research
 
+## 26 December · give the reviewer the verified web source key
+
+At 08:11:22 UTC, three pairs of authored records at `94cc702` gave
+identical review requests despite different correct answers. Only the
+credited publisher, saved page or retrieval date changed within a pair.
+Each record matched its own simulated acquisition. Both presentations
+lost the distinction. The story reader saw only the publisher change;
+the displayed key also distinguished the two pages. Among 69 historical
+sources, only one has its exact publisher string in one of its excerpts.
+The CDC and NIST box-plot texts both lack those labels.
+
+Prediction: supplying the three verified values once per source ID
+will make every pair distinguishable without asking the model to return
+a citation. Include only documents with a retained passage. A retrieval
+date records access to the page. It cannot date the event in the text.
+
+Use `bind(bundle, retrieval, packet_evidence=True)` for web trials. The
+revision now covers `web_sources`. Fresh reviews, the reader and the
+display use the same acquisition. The three pairs are distinguishable
+in both presentations, narration, fact review and the displayed key.
+The same scripted agreement still passes on the false statements. This
+test establishes visibility only. The public intake still stops before
+model selection on the three false historical credits. Use the original
+checkouts to reproduce older web trials. All five frozen request orders,
+both legacy transports, layout, support and prior workload reproduced.
+
+Across 33 original web briefs the three fields cost 3,947 prompt tokens
+(142,701 → 146,648). Across all 65 jobs, 42 of 89 requests changed,
+including fresh reviews. Teaching, accepted bundles, evidence, actions,
+24 tickets and the one justified refusal were identical. The 89 prompts
+now cost 261,906 tokens, 22.7% below the scripted bound condition
+(338,826). Lesson-first costs 267,691. These numbers include seven
+avoided fresh reviews. No inference, qualification or changes to the
+running experiment. Tests: 450 brief.
+
+Receipts under `reports-1214/integrated-packet-`: `directory-before-v1`
+(`470b27b8…49f2f60a`), `directory-after-v2` (`b061b695…8eb19fe2`),
+`transport-v2` (`a49ee606…da6a18bc`), `layout-transport-v2`
+(`37d69160…d9b682d7`) and `cost-v2` (`9a71c911…6364b19a`), all JSON.
+
 ## 26 December · verify the publisher on the source key
 
 At 08:00:22 UTC a copy of historical 11 credited the CDC for a NIST

@@ -133,6 +133,8 @@ def messages(revision, *, comparisons=False, lesson_first=False, packet_evidence
         if revision.local and not lesson_first:
             data["statement_citations"] = {loc: row["sources"] for loc, row in revision.local.items()}
         data["locations"] = mapping
+        if "web_sources" in packet:
+            data["web_sources"] = packet["web_sources"]
         policy = PACKET_POLICY
     else:
         data["citation_map"] = mapping

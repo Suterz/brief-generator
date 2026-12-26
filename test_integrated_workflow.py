@@ -206,7 +206,71 @@ class WorkflowTests(TestCase):
             self.assertIn("publisher or retrieval date", intake["reason"])
         trial(self.bundle, self.store, self.root / "valid", replay(final()), packet_evidence=True)
         text = (self.root / "valid/explanation.md").read_text()
-        self.assertIn(f"`s2`: [{source['publisher']}]({source['url']}) — {READING}", text)
+        self.assertIn(f"`s2`: [{source['publisher']}]({source['url']}) (retrieved 2026-12-03) — {READING}", text)
+        self.assertNotIn("retrieved sealed fixture", text)
+
+    def test_verified_record_distinguishes_identical_quotations(self):
+        source, receipt, document = self.web_record()
+        legacy = bind(self.bundle, self.store)
+        original = bind(self.bundle, self.store, packet_evidence=True)
+        self.assertNotIn("web_sources", legacy.packet)
+        for field, value, key in (("publisher", "City library", "publisher"),
+                                  ("url", "https://archive.example/lab", "page"),
+                                  ("retrieved_at", "2026-12-07", "retrieved")):
+            with self.subTest(field=field):
+                other = deepcopy(self.bundle)
+                row = other["evidence"]["sources"][-1]
+                row[field] = value
+                other["brief"]["evidence_sha256"] = digest(other["evidence"])
+                current = deepcopy(document)
+                current["result"][key] = value
+                save(receipt, current)
+                self.assertEqual(bind(other, self.store).revision, legacy.revision)
+                rev = bind(other, self.store, packet_evidence=True)
+                self.assertNotEqual(rev.revision, original.revision)
+                self.assertEqual(rev.content, original.content)
+                self.assertEqual(rev.origins, original.origins)
+                self.assertEqual(rev.packet["citation_map"], original.packet["citation_map"])
+                for first in (False, True):
+                    user = messages(rev, packet_evidence=True, lesson_first=first)[1]
+                    payload = json.loads(user["content"])
+                    self.assertEqual(payload["web_sources"], {
+                        source["id"]: {k: row[k] for k in ("publisher", "url", "retrieved_at")}})
+                    self.assertNotIn("citation_map", payload)
+                    if first:
+                        recovered = recover(user, legacy_rule=rev.packet["evidence_rule"])
+                        self.assertEqual(recovered.revision, rev.revision)
+
+    def test_acquisition_stays_bound_across_a_packet_edit(self):
+        source, receipt, document = self.web_record()
+        initial = bind(self.bundle, self.store, packet_evidence=True)
+        seen = []
+
+        def answer(label, inputs, schema, token):
+            seen.append(json.loads(inputs[1]["content"])["web_sources"])
+            item = {"location": LOC, "reason": "Identify the record.",
+                    "replacement": "The School archive reports a reading of 50."}
+            return dict(token=token, id=label, execution=True, final=final(item) if label == "review-01" else final())
+
+        trial(self.bundle, self.store, self.out, answer, packet_evidence=True)
+        self.assertEqual(seen, [initial.packet["web_sources"]] * 2)
+        first = read(self.out / "review-01/decision.json")
+        self.assertEqual(first["candidate"]["packet"]["web_sources"], seen[0])
+        wrapped = read(self.out / "bundle.json")
+        accepted, _ = read_packet_trial(wrapped, self.out)
+        self.assertEqual(first["candidate"]["revision"], bind(accepted, self.store, packet_evidence=True).revision)
+        document["result"]["publisher"] = "City archive"
+        save(receipt, document)
+        with self.assertRaisesRegex(ValueError, "publisher"):
+            read_packet_trial(wrapped, self.out)
+
+    def test_directory_omits_web_sources_with_no_retained_passage(self):
+        source, _, _ = self.web_record()
+        spare = {**source, "id": "unused"}
+        self.bundle["evidence"]["sources"].append(spare)
+        self.bundle["brief"]["evidence_sha256"] = digest(self.bundle["evidence"])
+        rev = bind(self.bundle, self.store, packet_evidence=True)
+        self.assertEqual(set(rev.packet["web_sources"]), {source["id"]})
 
     def test_one_retrieval_must_supply_all_document_metadata(self):
         source, receipt, document = self.web_record()
