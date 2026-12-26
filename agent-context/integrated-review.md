@@ -1,5 +1,64 @@
 # Integrated reviewer research
 
+## 26 December · packet review saves input tokens but overcorrects
+
+The eight packet calls ended at 09:29 UTC. Both hosts reproduced the
+raw receipts and independent grades. Every required correction was
+proposed sufficiently. One was withheld over an optional printing-order
+question, and three sound lessons were changed. All three unsupported
+printing edits reached a candidate: the source allows a block to be
+shared, but does not establish that the two colors transfer together.
+The other changed controls were the folding lesson (repetition and
+orientation wording) and the valid conditional concentration answer.
+
+| Measure | Original | Relationships | Packet |
+|---|---:|---:|---:|
+| Strict / verified execution | 5/8 · 8/8 | 4/8 · 6/8 | 4/8 · 8/8 |
+| Scientifically correct / grounded | 5 · 5 | 4 · 5 | 6 · 6 |
+| Sufficient required proposals / copied | 5 · 4 | 5 · 2 | 5 · 4 |
+| Supported controls unchanged | 2/4 | 2/4 | 1/4 |
+| Unnecessary proposals / copied | 17 · 2 | 6 · 0 | 22 · 12 |
+| Harmful proposals / copied | 2 · 0 | 0 · 0 | 3 · 3 |
+| Unresolved questions / invalid actions | 3 · 2 | 3 · 1 | 1 · 0 |
+| Input / reasoning tokens | 24,441 · 29,797 | 25,513 · 38,690 | 20,717 · 33,113 |
+| Model seconds | 7,951 | 9,806 | 8,749 |
+| Candidate copies / hypothetical fresh prompt tokens | 4 · 13,772 | 2 · 3,258 | 6 · 16,658 |
+
+Packet mode uses 15.2% fewer input tokens than the original but 11.1%
+more reasoning tokens and 10.0% more model time. The two relationship
+calls that reached the reasoning cap have no packet counterpart at the
+cap. Counting a hypothetical fresh prompt for every actual candidate
+reduces the input advantage over the original to 2.2%; no such fresh
+calls were made. The full evidence remains available downstream in
+scripted transport. Neither experiment establishes downstream model
+reliability without bindings.
+
+`analysis.integrated_rebinding` restores references chosen by the reader
+for the same 27 proposals. It adds 38 ground IDs and two exact attachments
+(465 canonical answer tokens). The same six drafts pass and the same
+printing brief is withheld. Each harmful edit passes alone under every
+nonempty subset of its originally eligible passages (seven trials total).
+Writing an unapproved reference or altering its witness blocks the entire
+printing transaction at `facts/f6`, a different edit. This checks
+reference eligibility and quotation fidelity; it does not establish
+entailment. The receipts agree at `82497d9` and `648ca58`.
+
+Keep packet mode experimental. Run the already frozen lesson-first
+comparison to test the remaining printer-order question: the learner needs
+registration, and putting that task next to the explanation may prevent
+the planner's question from blocking the one needed edit. Separately
+expect the universal reading of the ordinary printing process and the
+editorial interventions to need stronger criteria. If the layout does
+not help, do not repeat the tactic: test excluding optional planning
+metadata or separating detection from repair while retaining all teaching
+and evidence. Keep essential questions blocking and require fresh review
+of all changed text.
+
+Receipts: `reports-1214/q8-1214-integrated-science-packet-648ca58/report.md`,
+`integrated-workload-v2.json` (`a43caa17…c2b2ad68`),
+`integrated-consequences-v2.json` (`621daae5…c2b3b9a9`), and
+`integrated-rebinding-v1.json` (`c5b27f31…3d95aae`).
+
 ## 26 December · which proposals reach the next review?
 
 At 23:22:47 UTC on 25 December the first integrated reviewer proposed
