@@ -31,6 +31,12 @@ Both hosts reproduced the scores, candidate consequences and workloads
 (`integrated-workload-v3.json`, `f45afbe9…f0bba6d`;
 `integrated-consequences-v3.json`, `d5226217…5aae06f8`).
 
+Both hosts matched the detector's eight requests (20,777 prompt tokens);
+all 32 native grammar checks and 464 unit tests passed. Preflight:
+`integrated-detection-preflight-v1.json` (`f517eba8…929724e4`).
+Dispatched `q8-1214-integrated-science-packet-detect-3dc72c2` with
+listeners for the first raw answer and completion.
+
 ## 26 December · packet review saves input tokens but overcorrects
 
 The eight packet calls ended at 09:29 UTC. Both hosts reproduced the
