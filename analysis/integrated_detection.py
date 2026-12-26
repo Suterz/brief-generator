@@ -5,6 +5,7 @@ from pathlib import Path
 
 from analysis import integrated_assessment as assessment
 from briefgen.contracts import digest, read
+from scripts.research_benchmark_scope import check_active_key
 from scripts import research_q8_integrated as experiment
 from scripts.research_q8_diagnostic_ledger import first_write
 
@@ -13,21 +14,42 @@ REFERENCE = "q8-1214-integrated-science-packet-lesson-24e947d"
 REFERENCE_GRADES = "f8419cfb71af7a812076b0db1711121db7a9ad0ece5140897e0e989daf2b6d0d"
 
 
+def obligations(archive, cases, mode):
+    reports = archive / "reports-1214"
+    if mode == "packet-scope-contrasts":
+        folder, pin, _ = experiment.AUTHORED["scope-contrasts"]
+        manifest = read(reports / folder / "manifest.json")
+        keys = read(reports / folder / "grading-key.json")
+        if digest(manifest) != pin or digest(keys) != manifest["keys"]:
+            raise ValueError("different wording contrast key")
+        check_active_key(keys)
+        required = {}
+        for label, source, revision, *_ in cases:
+            item = keys[source["case"]]
+            bundle = read(reports / folder / "bundles" / source["case"] / "bundle.json")
+            if digest(bundle) != item["bundle_sha256"] or source["revision"] != revision.revision:
+                raise ValueError("different wording contrast")
+            required[label] = set(item["material"])
+        return required, pin
+    prior = read(reports / REFERENCE / "scores.json")
+    if digest(prior) != REFERENCE_GRADES:
+        raise ValueError("different lesson-first grading obligations")
+    prior_rows = {digest(row["source"]): row for row in prior["records"].values()}
+    return {label: set(prior_rows[digest(source)]["required"]) for label, source, *_ in cases}, REFERENCE_GRADES
+
+
 def publication(archive, worker, cases, readings):
     panel = archive / worker / "panel"
     configuration = read(panel / "experiment.json")["inventory"]["config"]
     mode = configuration["panel"]
-    if mode not in {"science-packet-detect", "science-packet-challenge"} or not configuration["detection_only"]:
+    modes = {"science-packet-detect", "science-packet-challenge", "packet-scope-contrasts"}
+    if mode not in modes or not configuration["detection_only"]:
         raise ValueError("expected a frozen objection screen")
     originals = experiment.PANELS[mode][2]
     if [(source["block"], source["position"]) for _, source, *_ in cases] != originals:
         raise ValueError("different scientific originals or order")
     complete = read(panel / "complete.json")
-    prior = read(archive / "reports-1214" / REFERENCE / "scores.json")
-    if digest(prior) != REFERENCE_GRADES:
-        raise ValueError("different lesson-first grading obligations")
-    prior_rows = {digest(row["source"]): row for row in prior["records"].values()}
-    required = {label: set(prior_rows[digest(source)]["required"]) for label, source, *_ in cases}
+    required, pin = obligations(archive, cases, mode)
     records, totals = {}, Counter()
     for label, source, inputs, text, decision, audit, identity in cases:
         revision = inputs[0] if configuration.get("challenge") else inputs
@@ -55,10 +77,11 @@ def publication(archive, worker, cases, readings):
         totals.update({**axes, **counts})
         records[label] = {"source": source, "required": sorted(targets), "decision": decision["decision"],
                           "identity": identity, "axes": axes, "counts": counts, "reading": reading}
+    reference = "scope_contrasts" if mode == "packet-scope-contrasts" else "reference_grades"
     result = {"worker": worker, "complete_sha256": digest(complete), "budget": complete["budget"],
-            "reference_grades": REFERENCE_GRADES, "required": sum(map(len, required.values())),
-            "controls": sum(not targets for targets in required.values()),
-            "totals": dict(totals), "records": records, "qualification_credit": 0}
+              reference: pin, "required": sum(map(len, required.values())),
+              "controls": sum(not targets for targets in required.values()),
+              "totals": dict(totals), "records": records, "qualification_credit": 0}
     if mode == "science-packet-challenge":
         result["mode"] = "conditional_objection_check"
     return result
@@ -73,7 +96,8 @@ def main():
     args = parser.parse_args()
     worker = args.worker
     if Path(worker).name != worker or not worker.startswith(
-            ("q8-1214-integrated-science-packet-detect-", "q8-1214-integrated-science-packet-challenge-")):
+            ("q8-1214-integrated-science-packet-detect-", "q8-1214-integrated-science-packet-challenge-",
+             "q8-1214-integrated-packet-scope-contrasts-")):
         parser.error("expected a single objection-screen worker")
     folder = args.archive / "reports-1214" / worker
     cases = list(assessment.answers(args.archive, worker, assessment.upstream(args.tokenizer)))

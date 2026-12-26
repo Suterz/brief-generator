@@ -1,5 +1,26 @@
 # Integrated reviewer research
 
+## 26 December · reject the extra objection check; isolate the remaining distinction
+
+At 22:53 UTC the separate challenge finished at **1/4 strict**. It kept
+both required objections and dismissed three of eight unwarranted ones.
+The four objections premised on simultaneous transfer all survived.
+The valid concentration conditional was also challenged unnecessarily.
+Both hosts verified the published judgments (`detection-scores.json`,
+`98db0d56…ea46e2f7`). The stage added 10,401 prompt tokens and 2,135
+model seconds without resolving the target failure. Do not add it to
+the workflow.
+
+Freeze `PacketScopeContrast/1` to see whether the same detector can
+separate an ordinary description from an explicit universal, and
+equipment sharing from evidence of a joint operation. Use new, short,
+complete lessons on printing and library returns. One comparison per
+topic changes just the conclusion. The other changes just one source
+record and holds every teaching field fixed. Both comparisons were
+verified on the actual semantic inputs. Four controls and four required
+objections; no new prompt intervention or scope change to the originals.
+See `packet-scope-contrasts.md`.
+
 ## 26 December · detection improves restraint; the printing inference persists
 
 At 22:14 UTC the detection-only run finished with **6/8 strict detection**.

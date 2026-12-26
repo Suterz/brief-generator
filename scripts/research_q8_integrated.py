@@ -41,6 +41,9 @@ WEIGHTS = "efa1bace068c06824ca5bcf22a328e40bdb4063179c4a82c433fc46f131d965b"
 INSTALL = "q8-install-1214-a51f315"
 RUBRIC = REPO / "agent-context/integrated-rubric.md"
 TRANSFER = "60494715e4674c0f96e1ab84244ea539496e4c54d048c17090f6b8165020a426"
+SCOPE_CONTRASTS = "3f7a92b9c873670b04bddd7f2d37f2ffcb0c1ce2e521d66ab08e14e37b1eaac2"
+AUTHORED = {"transfer": ("integrated-transfer-v1", TRANSFER, 26),
+            "scope-contrasts": ("integrated-scope-contrasts-v1", SCOPE_CONTRASTS, 8)}
 INITIAL_REQUESTS = "b9f7f77a866af47e71faaf99e630df36d60037f562120425acf271eef898ee8e"
 PACKET_REQUESTS = "ccefc93542d56bc9270c73f793dab683e4424b196faa6105759cc34dec2aeff2"
 # Keep dispatched orders with their generating checkout, including older
@@ -78,6 +81,7 @@ PANELS["science-packet"] = PANELS["science"]
 PANELS["science-packet-lesson"] = PANELS["science"]
 PANELS["science-packet-detect"] = PANELS["science"]
 PANELS["science-packet-challenge"] = (437, 6, list(objections.SOURCES))
+PANELS["packet-scope-contrasts"] = (437, 6, [("scope-contrasts", i) for i in range(1, 9)])
 
 
 def baseline(archive):
@@ -125,10 +129,12 @@ def originals(root, manifest, positions):
 
 def authored(root, positions):
     """Dispatch only the fixed unsealed lessons, in the same form as a persisted web brief."""
-    folder = root.parent / "integrated-transfer-v1"
+    block, = {block for block, _ in positions}
+    bank, pin, count = AUTHORED[block]
+    folder = root.parent / bank
     manifest = read(folder / "manifest.json")
-    if digest(manifest) != TRANSFER or positions != [("transfer", i) for i in range(1, 27)]:
-        raise ValueError("unexpected transfer inventory or order")
+    if digest(manifest) != pin or positions != [(block, i) for i in range(1, count + 1)]:
+        raise ValueError("unexpected authored inventory or order")
     packets = read(folder / "packets.json")
     if digest(packets) != manifest["inputs"]:
         raise ValueError("changed transfer packets")
@@ -161,11 +167,11 @@ def prepare(archive, tokenizer, panel):
     seed, hours, positions = PANELS[panel]
     comparisons = panel == "science-relations"
     challenge = panel == "science-packet-challenge"
-    detection_only = panel == "science-packet-detect" or challenge
+    detection_only = panel in {"science-packet-detect", "packet-scope-contrasts"} or challenge
     lesson_first = panel == "science-packet-lesson" or detection_only
     packet_evidence = panel == "science-packet" or lesson_first
     jobs, renders, sources = {}, {}, {}
-    cases = authored(root, positions) if panel == "transfer" else originals(root, manifest, positions)
+    cases = authored(root, positions) if positions[0][0] in AUTHORED else originals(root, manifest, positions)
     for i, (ref, revision) in enumerate(cases, 1):
         label = f"review-{i:03}"
         messages = reviewer.messages(revision, comparisons=comparisons, packet_evidence=packet_evidence,
@@ -204,6 +210,9 @@ def prepare(archive, tokenizer, panel):
     if challenge:
         config["challenge"] = True
         config["challenge_rubric_sha256"] = sha(RUBRIC.with_name("packet-objections.md"))
+    if panel == "packet-scope-contrasts":
+        config["scope_contrasts"] = SCOPE_CONTRASTS
+        config["scope_contrasts_rubric_sha256"] = sha(RUBRIC.with_name("packet-scope-contrasts.md"))
     inventory = {"config": config, "order": list(jobs), "renders": renders, "sources": sources}
     return inventory, jobs, ids
 
