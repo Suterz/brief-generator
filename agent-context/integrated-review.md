@@ -1,5 +1,35 @@
 # Integrated reviewer research
 
+## 26 December · how much of the work is citation bookkeeping?
+
+At 07:58 UTC the two completed science panels reproduced their scores,
+transactions, cases and measured costs. Neither passed the screen.
+Prediction: shorter prompts alone can save little elapsed time if processing
+the input accounts for a small share of a local call. Estimate that share
+from the original 1214 timings. Hold the reasoning, proposals and wording
+fixed. Count tokens after changing the policy, then the response schema,
+then removing the generated access lists, in that order. These intermediate
+requests are used only by the tokenizer.
+
+| Original prompts | Bound | Packet | Saved by policy / schema / user message |
+|---|---:|---:|---:|
+| All 133 | 341,503 | 286,673 | 4,522 / 13,577 / 36,731 |
+| Eight science requests | 24,441 | 20,717 | 272 / 784 / 2,668 |
+
+The original eight calls spent 401.9 of 7,950.8 model seconds processing
+the input (5.05%). Removing `grounds` and its 35 IDs from the same submitted
+answers saves 347 tokens in canonical JSON. Applying each call's measured
+rates gives 59.9 seconds for the smaller requests and 79.6 seconds for the
+output fields, **139.5 seconds (1.75%) estimated**. Canonical serialization
+differs from the model's actual formatting. Changes in reasoning, actions,
+throughput or follow-up calls can outweigh these savings. Measure those
+separately on the live experiment after the independent readings.
+
+`python3 -B -m analysis.integrated_workload --through science-relations
+--archive <receipts> --tokenizer <tokenizer> --out <file>` produced
+`reports-1214/integrated-workload-v1.json` (`2d0be274…57de61c7`).
+Tests: 444. No inference or qualification credit.
+
 ## 26 December · a statement hint belongs to the original text
 
 At 07:52:37 UTC a packet edit splitting a committee sentence blocked

@@ -2,12 +2,14 @@ from copy import deepcopy
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest import TestCase
 
 from analysis.integrated_assessment import exact_copy, link_readings, obligations, score
 from analysis.integrated_pair import measures, replay
 from analysis.integrated_report import changes, trace
-from briefgen.contracts import digest, save
+from analysis.integrated_workload import projection, summary
+from briefgen.contracts import canonical, digest, save
 from briefgen.reviewer_integrated import decide
 from test_integrated_reviewer import action, attach, revision
 from test_q8_resolution import LOC, READING
@@ -182,3 +184,45 @@ class AssessmentTests(TestCase):
                          [2, 1, 1, 0])
         counts = measures(grade, actions, {LOC: {"sufficient": False, "usable": False}})
         self.assertEqual((counts["necessary_locations_proposed"], counts["sufficient_targets"]), (1, 0))
+
+    def test_workload_reports_ground_fields_separately_from_scientific_credit(self):
+        sample = self.sample()
+        brief, _, _, text, decision, *_ = sample
+        grade = score(*sample)
+        timing = {"final_sha256": digest(text), "execution_verified": True, "reasoning_state": "reported",
+                  "prompt_tokens": 200, "generated_tokens": 100, "reasoning_tokens": 30,
+                  "prompt_ms": 40, "generation_ms": 500, "wall_seconds": .55}
+        row = trace(brief, text, decision, grade)
+        measured = summary(grade, row, decision, timing)
+        self.assertEqual((measured["strict"], measured["copies"], measured["usable"]), (1, 1, 1))
+        fake = SimpleNamespace(encode=lambda s, **_: SimpleNamespace(ids=list(s)))
+        sizes = {"bound": 200, "packet": 150}
+        estimate = projection(text, sizes, timing, fake)
+        # Even an empty grounds field must be generated under the old contract.
+        removed = len('"grounds":[],')
+        self.assertEqual(estimate, {"ground_ids": 0, "canonical_tokens_removed": removed,
+                                    "estimated_prompt_ms_saved": 10, "estimated_output_ms_saved": 5 * removed})
+        other = json.loads(text)
+        other["findings"][0]["grounds"] = ["s1", "s2"]
+        changed = canonical(other).decode()
+        with self.assertRaisesRegex(ValueError, "unmatched"):
+            projection(changed, sizes, timing, fake)
+        updated = projection(changed, sizes, dict(timing, final_sha256=digest(changed)), fake)
+        self.assertEqual(updated["ground_ids"], 2)
+        self.assertEqual(updated["canonical_tokens_removed"], removed + len('"s1","s2"'))
+        with self.assertRaisesRegex(ValueError, "different grade"):
+            summary(grade, row, decision, dict(timing, execution_verified=False))
+
+    def test_capped_work_can_contain_a_sufficient_proposal_but_no_copy(self):
+        brief, key, audit, text, _, note, identity = self.sample()
+        note["science"] = "incomplete"
+        decision = decide(brief, text, execution=False)
+        grade = score(brief, key, dict(audit, execution=False), text, decision, note, identity)
+        row = trace(brief, text, decision, grade)
+        timing = {"final_sha256": digest(text), "execution_verified": False, "reasoning_state": "cap-or-near-cap",
+                  "prompt_tokens": 200, "generated_tokens": 12345, "reasoning_tokens": 12000,
+                  "prompt_ms": 40, "generation_ms": 500, "wall_seconds": .55}
+        values = summary(grade, row, decision, timing)
+        self.assertEqual((values["sufficient_targets"], values["usable"], values["at_reasoning_limit"]), (1, 0, 1))
+        self.assertEqual((values["strict"], values["execution"], values["copies"], values["invalid_actions"]),
+                         (0, 0, 0, 0))
