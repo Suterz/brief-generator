@@ -29,6 +29,14 @@ objections fails. See `packet-objections.md`. Do not add a pipeline stage
 unless it demonstrably improves the decisions and the added cost is
 accounted for.
 
+Dispatched `q8-1214-integrated-science-packet-challenge-de9e844`. Both
+hosts matched the four requests and ten objections (10,401 prompt
+tokens). All 16 native grammar checks and 465 unit tests passed.
+`integrated-objection-challenge-preflight-v1.json` (`a4c46ae6…a661a45a`).
+The scripted scorer passed the exact judgments and rejected both blanket
+dismissal and blanket confirmation. Raw-final and completion listeners
+are active.
+
 ## 26 December · lesson-first helps execution cost; test detection separately
 
 The frozen layout comparison ended at 19:49 UTC with **5/8 strict** and
