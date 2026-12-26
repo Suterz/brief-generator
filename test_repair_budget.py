@@ -103,6 +103,24 @@ class RepairBudgetTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "prior tickets"):
                 bind_budget(after, source=out, returning=True)
 
+    def test_ticket_is_specific_to_the_stage_operation_and_attempt(self):
+        with TemporaryDirectory() as root, patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "3"}):
+            os.environ.pop(ENVIRONMENT_KEY, None)
+            settings = bind_budget(Path(root))
+            ledger = Path(settings["ledger"])
+            job = ("story", "story_revision", 2)
+            self.assertEqual(claim(ledger, *job), 1)
+            self.assertEqual(claim(ledger, "other", "edit", 2), 2)
+            self.assertEqual(claim(ledger, "story", "story_revision", 3), 3)
+            receipt = {"repair_budget": settings, "repair_history": ticket_history(settings)}
+            verify_budget(settings, receipt, charges=[(1, *job), (3, "story", "story_revision", 3)])
+            for row in [(True, *job), (2, *job), (1, "other", *job[1:]), (1, "story", "edit", 2),
+                        (1, "story", "story_revision", 3)]:
+                with self.subTest(row=row), self.assertRaisesRegex(ValueError, "ticket"):
+                    verify_budget(settings, receipt, charges=[row])
+            with self.assertRaisesRegex(ValueError, "ticket"):
+                verify_budget(settings, receipt, charges=[(3, "story", "story_revision", 3), (1, *job)])
+
     def test_public_web_receipt_survives_return_without_resetting_the_ledger(self):
         with TemporaryDirectory() as root, patch.dict(os.environ, {"BRIEFGEN_REPAIR_LIMIT": "1"}):
             os.environ.pop(ENVIRONMENT_KEY, None)

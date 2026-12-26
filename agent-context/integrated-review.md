@@ -1,5 +1,31 @@
 # Integrated reviewer research
 
+## 26 December · bind trial repairs to the reviewed revisions
+
+At 07:39:25 UTC the `56fc382` reader accepted a repaired packet with a
+missing or incorrect ticket after the outer outcome digest was updated.
+At 07:41:58 an otherwise unchanged `24e947d` job with an inherited ticket
+could lose both the history and the ledger. A shortened history is still
+a prefix of the ledger. Testing the prefix alone cannot detect this.
+
+Prediction: the final reservation can fix the expected prefix, including
+inherited spending, before the model answers. Check each charge against
+its ledger position, job directory, operation and resulting brief
+revision. Keep this information outside semantic requests. A later story
+charge can extend the ledger. Older experimental reservations lack this
+check; use their original checkout for reproduction.
+
+The changed reader rejects the lost, substituted and reordered tickets,
+including when the ledger is deleted. The unchanged lesson with inherited
+spending passed with another stage appending a ticket during review. A
+revision-4 brief used tickets 2 and 3 to reach revision 6. The new reader
+recovered the reviewed copy and left no additional repairs. Both 89-call
+packet simulations and both 90-call bound simulations reproduced all
+their requests, decisions and charges. The five prepared request orders
+and `integrated-packet-cost-v1.json` matched. The story comparison
+reproduced all 65 cases. Tests: 434 brief, 142 story. No inference or
+qualification credit.
+
 ## 26 December · isolate the effect of reading the lesson first
 
 At 07:31:22 UTC the first `648ca58` answer removed the unsupported

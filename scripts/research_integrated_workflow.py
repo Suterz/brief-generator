@@ -68,6 +68,9 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, les
         request = {"bundle": bundle, "messages": inputs, "schema": schema}
         token = digest(request)
         reservation = {"token": token, "revision": revision.revision, "bundle_sha256": digest(bundle)}
+        if packet_evidence:
+            # Bind prior reviews and inherited spending outside the model request.
+            reservation["prior_sha256"] = digest([settings, spending["repair_history"], history])
         save(root / "reservation.json", reservation)
         result = invoke(root.name, inputs, schema, token)
         save(root / "return.json", result)
@@ -108,8 +111,10 @@ def trial(bundle, retrieval, out, invoke, *, ledger=None, comparisons=False, les
         if digest(bundle) != decision["candidate_sha256"]:
             raise ValueError("revision changed after application")
     verify_budget(repair_settings(out), spending)
+    # Another stage may append tickets after our final packet reservation.
+    tickets = spending["repair_history"] if packet_evidence else ticket_history(settings)
     report = {"status": status, "history": history, "repair_budget": settings,
-              "repair_history": ticket_history(settings), "qualification_credit": 0, "release": False,
+              "repair_history": tickets, "qualification_credit": 0, "release": False,
               "accepted_sha256": digest(bundle) if status == "accept" else None}
     if packet_evidence:
         report.update(evidence_policy=PACKET, comparisons=comparisons, lesson_first=lesson_first)

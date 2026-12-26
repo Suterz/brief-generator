@@ -55,11 +55,19 @@ def ticket_history(settings):
     return [digest(row) for row in rows]
 
 
-def verify_budget(settings, receipt):
+def verify_budget(settings, receipt, *, charges=()):
+    """Check the saved prefix and each expected (ticket, stage, operation, revision)."""
     history = receipt.get("repair_history")
     if (receipt.get("repair_budget") != settings or not isinstance(history, list)
             or receipt.get("repaired") and not history or ticket_history(settings)[:len(history)] != history):
         raise ValueError("shared repair budget or prior tickets changed")
+    previous = 0
+    for charge in charges:
+        ticket = charge[0]
+        if (type(ticket) is not int or not previous < ticket <= len(history)
+                or history[ticket - 1] != digest(charge)):
+            raise ValueError("repair ticket does not match the recorded operation and revision")
+        previous = ticket
 
 
 def bind_budget(out, *, source=None, returning=False, ledger=None):

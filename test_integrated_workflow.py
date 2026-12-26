@@ -394,6 +394,57 @@ class WorkflowTests(TestCase):
         with self.assertRaisesRegex(ValueError, "prior tickets"):
             read_packet_trial(saved, self.out)
 
+    def test_packet_trial_binds_changes_to_their_own_ordered_tickets(self):
+        self.bundle["brief"]["revision"] = 4
+        self.assertEqual(claim(self.ledger, "previous", "rewrite", 4), 1)
+        changes = [final({"location": LOC, "replacement": text, "reason": "Identify the record."}) for text in
+                   ("The second record shows 50.", "The second record shows a reading of 50.")]
+        result = trial(self.bundle, self.store, self.out, replay(*changes, final()),
+                       packet_evidence=True, lesson_first=True, ledger=self.ledger)
+        doc = read(self.out / "bundle.json")
+        bundle, budget = read_packet_trial(doc, self.out)
+        self.assertEqual(bundle["brief"]["revision"], 6)
+        self.assertEqual([row.get("ticket") for row in result["history"]], [2, 3, None])
+        self.assertIsNone(claim(self.ledger, "next", "story_revision", 2))
+        for tickets in ([1, 2], [3, 2], [2, 2], [None, 3], [2, True], [2, 3, 3]):
+            report = deepcopy(result)
+            for row, ticket in zip(report["history"], tickets):
+                if ticket is None:
+                    del row["ticket"]
+                else:
+                    row["ticket"] = ticket
+            save(self.out / "outcome.json", report)
+            with self.subTest(tickets=tickets), self.assertRaisesRegex(ValueError, "ticket|history"):
+                read_packet_trial(dict(doc, outcome_sha256=digest(report)), self.out)
+        report = dict(result, repair_history=[])
+        save(self.out / "outcome.json", report)
+        with self.assertRaisesRegex(ValueError, "ticket"):
+            read_packet_trial(dict(doc, outcome_sha256=digest(report)), self.out)
+        self.assertEqual(ticket_history(budget), result["repair_history"])
+
+    def test_packet_final_reservation_keeps_inherited_spending_even_without_edits(self):
+        source = self.store.parent
+        budget = bind_budget(source, ledger=self.ledger)
+        self.assertEqual(claim(self.ledger, str(source.resolve()), "earlier", 2), 1)
+        save(source / "terminal.json", {"repair_budget": budget, "repair_history": ticket_history(budget)})
+
+        def accept(label, inputs, schema, token):
+            self.assertEqual(claim(self.ledger, "concurrent", "story_revision", 2), 2)
+            return replay(final())(label, inputs, schema, token)
+
+        result = trial(self.bundle, self.store, self.out, accept, packet_evidence=True)
+        doc = read(self.out / "bundle.json")
+        self.assertEqual(result["repair_history"], ticket_history(budget)[:1])
+        self.assertEqual(read_packet_trial(doc, self.out), (self.bundle, budget))
+        report = dict(result, repair_history=[])
+        save(self.out / "outcome.json", report)
+        for remove in (False, True):
+            if remove:
+                self.ledger.unlink()
+            with self.assertRaisesRegex(ValueError, "final review"):
+                read_packet_trial(dict(doc, outcome_sha256=digest(report)), self.out)
+        self.assertFalse(self.ledger.exists())
+
     def test_packet_key_distinguishes_assumptions_and_excludes_unverified_inputs(self):
         request, pack, draft = (self.bundle[k] for k in ("request", "evidence", "brief"))
         request["material"] = [{"id": status, "text": f"{status} measurement", "status": status}

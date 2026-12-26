@@ -112,16 +112,23 @@ def read_packet_trial(document, directory):
     settings = repair_settings(directory)
     if not (directory / "repair-budget.json").is_file():
         raise ValueError("missing packet trial repair budget")
-    verify_budget(settings, report)
     history = report["history"]
+    if (not isinstance(history, list) or not all(isinstance(row, dict) for row in history)
+            or len(history) > settings["limit"] + 1 or "ticket" in history[-1]):
+        raise ValueError("invalid packet trial review history")
     root = directory / f"review-{len(history):02}"
     revision = bind(bundle, directory / "retrieval")
+    initial_revision = bundle["brief"]["revision"] - len(history) + 1
+    charges = [(row.get("ticket"), str(directory.resolve()), "integrated_revision", initial_revision + n)
+               for n, row in enumerate(history[:-1], 1)]
+    verify_budget(settings, report, charges=charges)
     options = {"comparisons": report["comparisons"], "packet_evidence": True}
     inputs = messages(revision, lesson_first=report["lesson_first"], **options)
     token = digest({"bundle": bundle, "messages": inputs, "schema": schema_for(revision, **options)})
     result = read(root / "return.json")
     last = history[-1]
-    reservation = {"token": token, "revision": revision.revision, "bundle_sha256": digest(bundle)}
+    reservation = {"token": token, "revision": revision.revision, "bundle_sha256": digest(bundle),
+                   "prior_sha256": digest([settings, report["repair_history"], history[:-1]])}
     if (read(root / "reservation.json") != reservation or read(root / "bundle.json") != bundle
             or result.get("execution") is not True
             or last.get("decision") != "accept" or last.get("bundle_sha256") != digest(bundle)
