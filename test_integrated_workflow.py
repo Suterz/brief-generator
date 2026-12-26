@@ -394,6 +394,39 @@ class WorkflowTests(TestCase):
         with self.assertRaisesRegex(ValueError, "prior tickets"):
             read_packet_trial(saved, self.out)
 
+    def test_repair_with_an_existing_local_hint_needs_fresh_review_of_both_sentences(self):
+        self.bundle["brief"]["content"]["conclusion"]["explanation"] = "The scale showed 25."
+        _, draft = evaluate(self.bundle, self.store, digest(self.bundle), final(attach(LOC)), execution=True)
+        first = bind(draft, self.store)
+        correction = {"location": LOC, "reason": "The recorded reading is 50.",
+                      "replacement": "The scale was checked. Its final reading was 50."}
+
+        def invoke(label, inputs, schema, token):
+            user = json.loads(inputs[1]["content"])
+            self.assertEqual(user["retained_excerpts"], first.packet["retained_excerpts"])
+            if label == "review-01":
+                self.assertEqual(user["statement_citations"], {LOC: ["s2"]})
+                return replay(final(correction))(label, inputs, schema, token)
+            self.assertNotIn("statement_citations", user)
+            self.assertIn("conclusion[1]", user["locations"])
+            self.assertEqual(user["complete_brief"]["conclusion"]["explanation"], correction["replacement"])
+            return replay(final())(label, inputs, schema, token)
+
+        result = trial(draft, self.store, self.out, invoke, packet_evidence=True)
+        self.assertEqual([r.get("ticket") for r in result["history"]], [1, None])
+        self.assertEqual(read(self.out / "review-01/bundle.json"), draft)
+        self.assertEqual(draft["schema_version"], "BriefBundle/2")
+        after, _ = read_packet_trial(read(self.out / "bundle.json"), self.out)
+        self.assertNotIn("claim_citations", after)
+        self.assertEqual(after["schema_version"], "BriefBundle/1")
+        self.assertEqual(after["evidence"], draft["evidence"])
+        self.assertEqual(bind(after, self.store).origins, first.origins)
+        self.assertIn(correction["replacement"], (self.out / "explanation.md").read_text())
+        refused = trial(draft, self.store, self.root / "failed", replay(final(correction), "invalid"),
+                        packet_evidence=True)
+        self.assertEqual(refused["status"], "incomplete")
+        self.assertFalse((self.root / "failed/bundle.json").exists())
+
     def test_packet_trial_binds_changes_to_their_own_ordered_tickets(self):
         self.bundle["brief"]["revision"] = 4
         self.assertEqual(claim(self.ledger, "previous", "rewrite", 4), 1)

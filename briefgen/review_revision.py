@@ -186,8 +186,8 @@ class Revision:
                            **deepcopy(self.packet["citation_map"][loc])}
         return result
 
-    def apply(self, revision, items):
-        """Regenerate addresses and rebind old local citations after changes in sentence count."""
+    def apply(self, revision, items, *, packet_evidence=False):
+        """Regenerate addresses and keep each local citation with its original assertion."""
         if revision != self.revision or revision != digest(self.packet):
             raise ValueError("stale brief revision")
         edits = {item["location"]: item for item in items}
@@ -199,9 +199,14 @@ class Revision:
         for loc, target in self.targets.items():
             edit = edits.get(loc, {})
             sources = [e["source"] for e in edit.get("add_evidence", [])]
+            if packet_evidence and sources:
+                raise ValueError("packet review cannot attach citations")
+            # A packet edit replaces the assertion, even when it remains a
+            # single sentence. Keep its old hint only on the parent draft.
+            carry = loc in self.local and not (packet_evidence and "replacement" in edit)
             if loc.startswith("facts/"):
                 get(content, target.path[:-1])["evidence_ids"].extend(sources)
-            elif sources or loc in self.local:
+            elif sources or carry:
                 attachments[loc] = set(sources).union(self.local.get(loc, {}).get("sources", []))
             if "calculation" in edit:
                 old = get(content, target.path)

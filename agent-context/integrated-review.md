@@ -1,5 +1,36 @@
 # Integrated reviewer research
 
+## 26 December · a statement hint belongs to the original text
+
+At 07:52:37 UTC a packet edit splitting a committee sentence blocked
+the correction because the old local citation could attach to either
+new sentence. At 07:53:28 all eight sentence splits on the previously
+linked controls failed the same way. Replacing a statement with an
+unrelated single sentence instead transferred the old hint in all nine
+tests. The author supplied no reference for that new sentence.
+
+Prediction: keep the original hint in the archived input and omit it on
+replacement in packet mode. The new assertions still have all passages.
+Preserve local hints on untouched assertions even when their addresses
+move. Keep legacy editing and native fact dependencies unchanged.
+
+`q8_integrated_hints.py` exercised two scripted replacements at each of
+nine linked targets on five corrected controls. The definition stays one
+target even with two sentences. At `9b469f6` eight trials stopped and ten
+transferred the reference. With the change all 18 completed fresh review,
+none transferred the replaced hint, all 40 neighboring hints survived and
+the story inputs retained the complete quotations. All 18 legacy decisions
+were identical. The tests still reject a merged neighbor, a stale link
+and an invalid follow-up. See `integrated-packet-hints-before-v1.json`
+(`4b4fb35f…ebd75788`) and `integrated-packet-hints-after-v1.json`
+(`ee546b3f…9f41ed42`). No original used by the live experiment has a
+local hint. The generating checkout remains frozen.
+
+The five prepared request orders, original packet comparison apart from
+the checkout pin, lesson presentation, cost, support tests and all 65
+story comparisons matched. Tests: 442 brief and 142 story. No inference
+or qualification credit.
+
 ## 26 December · vary the evidence behind identical teaching
 
 In the eight original citation cases, all necessary records are present.

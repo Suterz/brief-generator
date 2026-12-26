@@ -67,6 +67,34 @@ class PacketTests(TestCase):
         self.assertEqual(submit(rev, attach(LOC))["decision"], "incomplete")
         self.assertEqual(submit(linked, attach("steps/0[0]"))["decision"], "incomplete")
         self.assertNotIn("s2", linked.authorized("facts/f2"))
+        with self.assertRaisesRegex(ValueError, "cannot attach"):
+            rev.apply(rev.revision, [attach(LOC)], packet_evidence=True)
+
+    def test_packet_edits_expire_only_the_changed_assertions_hint(self):
+        packet = revision(True).packet
+        packet["complete_brief"]["conclusion"]["explanation"] = f"{READING} {READING}"
+        neighbor = "conclusion[1]"
+        linked = Revision(review(rebuild(packet), attach(LOC), attach(neighbor))["candidate"]["packet"])
+        frozen = deepcopy(linked.packet)
+        for text, count in (("The scale was checked.", 1), ("The scale was checked. It read 50.", 2)):
+            item = {"location": LOC, "reason": "Identify the scale.", "replacement": text}
+            candidate = submit(linked, item)["candidate"]
+            after = Revision(candidate["packet"])
+            affected = [f"conclusion[{i}]" for i in range(count)]
+            moved = f"conclusion[{count}]"
+            self.assertEqual(candidate["lineage"][LOC], affected)
+            self.assertEqual(candidate["lineage"][neighbor], [moved])
+            self.assertEqual(candidate["authorization_changes"],
+                             {loc: {"added": [], "removed": ["s2"]} for loc in affected})
+            self.assertEqual(after.local, {moved: {"sources": ["s2"],
+                                                  "target_sha256": after.targets[moved].identity(moved)}})
+            self.assertEqual(after.targets[moved].value, READING)
+            self.assertEqual(after.origins, linked.origins)
+            self.assertEqual(after.content["facts"], linked.content["facts"])
+            self.assertEqual(linked.packet, frozen)
+        for bad in ("A phrase without a boundary", READING):
+            self.assertNotIn("candidate", submit(linked, {**item, "replacement": bad}))
+        self.assertIn("ambiguous local citation", review(linked, {**item, "grounds": []})["errors"][0])
 
     def test_lesson_first_recovers_the_actual_draft_and_local_hints(self):
         rev = revision(True)

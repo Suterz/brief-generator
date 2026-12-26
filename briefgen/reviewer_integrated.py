@@ -256,7 +256,7 @@ def decide(revision, final, *, execution, comparisons=False, packet_evidence=Fal
         result["decision"] = "accept"
     else:
         try:
-            result["candidate"] = revision.apply(revision.revision, items)
+            result["candidate"] = revision.apply(revision.revision, items, packet_evidence=packet_evidence)
         except (ValueError, ArithmeticError) as error:
             result["errors"].append(str(error))
             return result
