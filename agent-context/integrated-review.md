@@ -1,5 +1,34 @@
 # Integrated reviewer research
 
+## 26 December · separate authoring cost from review cost
+
+At 08:32:15 UTC `q8_integrated_draft_ids.py` reconstructed the nine
+archived first drafts in `integrated-authoring-v1`. Their 54 facts had
+59 references. All nine native requests require nonempty lists. A
+request that just permits empty lists should cost about the same; a
+request without the field should also save the enumeration of allowed
+IDs. Size the schema change alone with the instruction and user messages
+held fixed. Never send those mixed requests to a model.
+
+| Fixed texts | Required | Empty lists | Field omitted |
+|---|---:|---:|---:|
+| Nine Q8 control prompts | 38,675 | 38,675 | 37,768 |
+| Canonical JSON of nine archived IQ2 drafts | 11,903 | 11,502 | 11,232 |
+
+Omission saves 2.35% of the input and 5.64% of the canonical text. The
+two rows use different model profiles. Neither estimates reasoning or
+elapsed time. All 29 passages, four example references and seven operand
+references remain. In the eight readable drafts, restoring only the
+fact pointers reproduced the review input. The ninth still failed on
+the inexact percentage. Neither the unsupported sequence nor the missing
+distance factor depends on a malformed pointer. Keep the native author
+and its independent experiment fixed. Carry supplied hints into packet
+review without requiring an attachment action.
+
+Receipt `reports-1214/integrated-packet-draft-ids-v1.json`
+(`1ba7002c…b54fc629`), reproduced with the other intake checks on
+`ca12c25`. Offline only. No revised grades or qualification credit.
+
 ## 26 December · distinguish a broken research link from a missing source hint
 
 At 08:28:12 UTC, adding an unknown research ID to a fact or repeating a
