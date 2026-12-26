@@ -26,6 +26,14 @@ lesson-first integrated policy on the exact printing and concentration
 pairs before another policy intervention. Keep this an alternate-stack,
 not model-only comparison; see `packet-alternate.md`.
 
+Both hosts reproduced the four requests, including the unmodified
+lesson-first messages and correction schema. Dispatched
+`q8-1214-alternate-packet-qwen38-7c72e4b` after 465 workstation tests.
+Freeze pin: `31c13698…2bae4faf`. A scripted receipt test accepted an
+uncached natural stop and rejected both nonzero cache use and missing
+cache accounting. `analysis.integrated_alternate_packet` separates raw
+finals, independent readings, candidate inspection and score.
+
 ## 26 December · reject the extra objection check; isolate the remaining distinction
 
 At 22:53 UTC the separate challenge finished at **1/4 strict**. It kept
