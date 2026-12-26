@@ -21,6 +21,12 @@ verified on the actual semantic inputs. Four controls and four required
 objections; no new prompt intervention or scope change to the originals.
 See `packet-scope-contrasts.md`.
 
+Both hosts matched the eight requests (11,065 prompt tokens). All 32
+native grammar checks and 465 tests passed. Dispatched
+`q8-1214-integrated-packet-scope-contrasts-6d5ee14` with the grading key
+kept off the workstation until independent reading. Preflight:
+`integrated-scope-contrasts-preflight-v1.json` (`dca6d879…f8586f4c`).
+
 ## 26 December · detection improves restraint; the printing inference persists
 
 At 22:14 UTC the detection-only run finished with **6/8 strict detection**.
