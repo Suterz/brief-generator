@@ -16,7 +16,7 @@ from scripts.research_q8_diagnostic_ledger import first_write
 def captures(archive, worker):
     root = archive / worker
     panel = root / "panel"
-    plan, jobs = alternate.prepare(archive)
+    plan, jobs = alternate.prepare(archive, read(panel / "experiment.json").get("reasoning_limit"))
     result = alternate.audit(panel, plan, jobs)
     if (read(panel / "complete.json") != result or (root / "exit-code").read_text().strip() != "0"
             or read(root / "ended.json")["code"] != 0):

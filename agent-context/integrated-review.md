@@ -1,5 +1,22 @@
 # Integrated reviewer research
 
+## 27 December · Qwen needs a completion reserve separate from thinking
+
+The installed greedy Qwen stack hit the 4,096 completion limit on all
+four originals and submitted **zero final answers**. All 16,384 generated
+tokens were reasoning; neither prompt truncation, context pressure nor
+cache reuse explains the absence of finals. Each request had at least
+17,358 tokens of spare context beyond its full completion reserve.
+The four calls consumed 4,319 model seconds. This is 0/4 verified
+executions, not a comparison of scientific accuracy. Preserve
+`scores.json` (`d8ad9d87…f8487a69`) and the four empty finals unchanged.
+
+The exact installed runtime supports a separate thinking budget. Test
+the printing pair with a 2,048-token thinking cap while leaving the total
+4,096-token completion limit, model, schema, messages, template and
+greedy sampler fixed. The bounded profile has its own reservation;
+do not replace the first attempts with its results.
+
 ## 26–27 December · the compact contrast finds a scope problem, not a missing capability
 
 The fresh detector screen ended at 23:45 UTC: **6/8 strict** and 8/8

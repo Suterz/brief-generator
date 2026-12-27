@@ -30,3 +30,19 @@ any resulting decisions. A pass buys a fresh comparison on the complete
 unsealed science screen, not production activation or qualification.
 Four first calls, no retries, two total serving hours, zero paid spend,
 no weight downloads, no holdout access, and no applied copies.
+
+## If the response budget is consumed without any final
+
+Use a single bounded-thinking comparison on the printing pair. The installed
+b13146 runtime advertises `--reasoning-budget`. Enforce 2,048 thinking
+tokens inside the unchanged 4,096 total completion limit. Keep the same
+messages, schema, profile, seed, greedy sampler and context. Measure
+whether natural final responses become available and independently
+inspect their factual and educational quality. The switch limits thinking;
+it does not count as natural termination of the reasoning trace.
+
+Prediction: a separate thinking cap should leave room for legible final
+answers. It may do nothing for the printing inference. Require both
+verified executions and both strict lessons before widening the Qwen
+study. Two first calls in the bounded profile, no retries or paid spend;
+do not increase the total completion limit if both profiles fail.

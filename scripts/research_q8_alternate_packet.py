@@ -33,7 +33,7 @@ IDENTITY = {
 }
 
 
-def prepare(archive):
+def prepare(archive, reasoning_limit=None):
     panel = archive / PANEL / "panel"
     spec = read(panel / "experiment.json")
     inventory = spec["inventory"]
@@ -43,9 +43,10 @@ def prepare(archive):
     if release["pin"] != INVENTORY or release["complete_sha256"] != digest(read(panel / "complete.json")):
         raise ValueError("reference execution not authenticated")
     root, manifest, _ = study.baseline(archive)
-    positions = [(inventory["sources"][k]["block"], inventory["sources"][k]["position"]) for k in CASES]
+    order = CASES if reasoning_limit is None else ("review-001", "review-005")
+    positions = [(inventory["sources"][k]["block"], inventory["sources"][k]["position"]) for k in order]
     jobs, requests = {}, {}
-    for label, (ref, revision) in zip(CASES, study.originals(root, manifest, positions), strict=True):
+    for label, (ref, revision) in zip(order, study.originals(root, manifest, positions), strict=True):
         stored, = panel.glob(f"session-*/{label}.request-wire.json")
         old = read(stored)
         source = {**ref, "revision": revision.revision}
@@ -57,15 +58,18 @@ def prepare(archive):
         request = {**old, "temperature": 0, "max_tokens": LIMIT}
         jobs[label] = (request, schema, revision)
         requests[label] = {"source": source, "reference": digest(old), "request": digest(request)}
-    plan = {"reference": INVENTORY, "profile": IDENTITY, "order": list(CASES), "requests": requests,
+    plan = {"reference": INVENTORY, "profile": IDENTITY, "order": list(order), "requests": requests,
             "evidence_policy": "PacketEvidence/1", "completion_limit": LIMIT, "max_seconds": SECONDS,
             "call_timeout_seconds": TIMEOUT, "retries": 0, "api_usd": 0, "qualification_credit": 0}
+    if reasoning_limit is not None:
+        plan["profile"] = {**IDENTITY, "flags": [*IDENTITY["flags"], "--reasoning-budget", str(reasoning_limit)]}
+        plan["reasoning_limit"] = reasoning_limit
     return plan, jobs
 
 
-def checked_capture(out, label, request, schema, ready):
+def checked_capture(out, label, request, schema, ready, profile=IDENTITY):
     receipt = read(out / f"{label}.json")
-    if (read(out / f"{label}.input.json") != {"model": IDENTITY, "request": request}
+    if (read(out / f"{label}.input.json") != {"model": profile, "request": request}
             or read(out / f"{label}.request-wire.json") != request
             or ready["rendered_sha256"] != digest(ready["prompt"])
             or ready["rendered_tokens"] != len(ready["token_ids"])
@@ -73,7 +77,7 @@ def checked_capture(out, label, request, schema, ready):
             or any(m["content"] not in ready["prompt"] for m in request["messages"])):
         raise ValueError("request or rendered input changed")
     wire = (out / f"{label}.request-wire.json").read_text()
-    if receipt["fingerprint"] != digest({"model": IDENTITY, "ordered_request": wire}):
+    if receipt["fingerprint"] != digest({"model": profile, "ordered_request": wire}):
         raise ValueError("different captured request")
     raw_path = out / f"{label}.response.json"
     if not raw_path.is_file():
@@ -94,6 +98,9 @@ def checked_capture(out, label, request, schema, ready):
     timing_cached = raw.get("timings", {}).get("cache_n")
     execution = (complete_capture(receipt, ready, MODEL) and receipt["response_contract"] == "pass"
                  and (cached == 0 or timing_cached == 0) and not (cached or timing_cached))
+    if execution and "--reasoning-budget" in profile["flags"]:
+        limit = int(profile["flags"][profile["flags"].index("--reasoning-budget") + 1])
+        execution = receipt["reasoning_tokens"] <= limit + 16
     return {"execution": execution, "status": receipt["status"], "seconds": receipt["wall_seconds"],
             "response_sha256": sha(raw_path), "final_sha256": digest(final), "raw_id": raw["id"],
             "contract": receipt["response_contract"], "prompt_tokens": receipt["usage"]["prompt_tokens"],
@@ -101,12 +108,13 @@ def checked_capture(out, label, request, schema, ready):
 
 
 def audit(out, plan, jobs):
-    if read(out / "experiment.json") != plan or read(out / "runtime.json")["model"] != IDENTITY:
+    profile = plan["profile"]
+    if read(out / "experiment.json") != plan or read(out / "runtime.json")["model"] != profile:
         raise ValueError("unexpected alternate workload or serving identity")
     rows = {}
     for label, (request, schema, _) in jobs.items():
         ready = read(out / f"{label}.preflight.json")
-        rows[label] = checked_capture(out, label, request, schema, ready)
+        rows[label] = checked_capture(out, label, request, schema, ready, profile)
     ids = [r["raw_id"] for r in rows.values() if "raw_id" in r]
     if len(ids) != len(set(ids)):
         raise ValueError("reused response")
@@ -124,9 +132,11 @@ def run(root, out, plan, jobs):
             print(out.parent.name, file=reservation)
         first_write(out / "experiment.json", plan)
         started = time.monotonic()
-        with safety(root, out / "safety.jsonl", SECONDS), serving(MODEL, root, out, CONTEXT) as call:
+        profile = plan["profile"]
+        with safety(root, out / "safety.jsonl", SECONDS), serving(
+                MODEL, root, out, CONTEXT, qwen38_reasoning_budget=plan.get("reasoning_limit")) as call:
             props = api(call.endpoint, "/props")
-            if (call.identity != IDENTITY or props["total_slots"] != 1
+            if (call.identity != profile or props["total_slots"] != 1
                     or props["default_generation_settings"]["n_ctx"] != CONTEXT):
                 raise ValueError("different runtime, weights, context or slot count")
             process = process_identity(call.runtime_pid)
@@ -138,7 +148,7 @@ def run(root, out, plan, jobs):
                                       response_format=request["response_format"], retain_render=True, preserve_order=True)
                     first_write(out / f"{label}.preflight.json", ready)
                     transact_request(call, label, request, schema, timeout_seconds=TIMEOUT, preserve_order=True)
-                    row = checked_capture(out, label, request, schema, ready)
+                    row = checked_capture(out, label, request, schema, ready, profile)
                     print(label, row["status"], row["execution"], round(row["seconds"], 3), flush=True)
                     if process_identity(call.runtime_pid) != process:
                         raise ValueError("serving process changed")
@@ -153,12 +163,13 @@ def main():
     source.add_argument("--root", type=Path)
     source.add_argument("--archive", type=Path)
     parser.add_argument("--pin")
+    parser.add_argument("--reasoning-limit", type=int, choices=(2048,))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--out", type=Path)
     mode.add_argument("--audit", type=Path)
     args = parser.parse_args()
     archive = args.archive or args.root / "reviewer-v8"
-    plan, jobs = prepare(archive)
+    plan, jobs = prepare(archive, args.reasoning_limit)
     pin = digest(plan)
     print(pin, plan["requests"], flush=True)
     if (args.out or args.audit or args.pin) and pin != args.pin:
