@@ -1,5 +1,38 @@
 # Integrated reviewer research
 
+## 27 December · qualification remains blocked on scientific decisions
+
+The recovered bounded Qwen run verified both finals and the model weights
+before and after serving. Each call used 2,047 reasoning tokens and then
+returned a valid structured final. The two calls took 1,292 model seconds
+versus 2,180 seconds for the matching empty-final calls in the unbounded
+profile. Qwen scored **0/2 strict**: it missed the unsupported keyblock-first
+claim, proposed an optional binder clarification instead, and rewrote the
+sound printing control. The two rewritten sentences in that control also
+dropped their explicit registration link. Both hosts reproduced
+`scores.json` (`0790f4b1…ef9b0b33`) and the startup recovery and release
+receipt (`eea761cf…f968c4e4`). The cause of the earlier buffered-read
+discrepancy remains unknown. Do not widen the Qwen screen.
+
+**Release decision:** keep `PacketEvidence/1` experimental. The original
+scientific run remains 5/8 strict; plain packet review is 4/8, with 15.2%
+fewer prompt tokens, no invalid actions, and 10.0% more model time. The
+lesson-first layout recovered 5/8 and lowered time, but still changed two
+valid controls and passed four harmful drafts into candidates. The
+detection-only and objection-check results identify the scope and
+entailment failures; neither justifies another workflow stage. Restoring
+legitimate legacy references to the same proposals did not reject the
+unsupported edits. Evidence remained available in scripted story
+handoffs; actual downstream sensitivity to it is unproven.
+
+Retain the existing release contracts and independent qualification gates.
+Do not use another layout permutation, extend Qwen's thinking allocation,
+or advance to support, transfer or either holdout on these results.
+Resume live qualification work with a materially different,
+authenticated reviewer that first distinguishes the failed printing
+pair and a different matched topic. Any new profile must show both safe
+corrections and preservation of the sound controls before broader tests.
+
 ## 27 December · Qwen needs a completion reserve separate from thinking
 
 The installed greedy Qwen stack hit the 4,096 completion limit on all
