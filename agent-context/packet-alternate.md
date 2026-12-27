@@ -46,3 +46,14 @@ answers. It may do nothing for the printing inference. Require both
 verified executions and both strict lessons before widening the Qwen
 study. Two first calls in the bounded profile, no retries or paid spend;
 do not increase the total completion limit if both profiles fail.
+
+The bounded worker stopped at weight preflight before starting a server
+or issuing either call. Two buffered hashes disagreed with the pinned
+digest; a direct read of the installed file exactly matched it. Dropping
+only that file's cached pages restored two matching buffered hashes.
+Keep the failed worker and original reservation. A one-time startup
+recovery may use the same plan only if the supervisor exited, the
+predecessor contains no runtime or call artifacts, and the recorded
+failure is the weight verification error. Verify buffered weights again
+after inference before accepting the recovery receipts. The cause of the
+cache discrepancy is not established.

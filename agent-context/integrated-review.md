@@ -17,6 +17,15 @@ the printing pair with a 2,048-token thinking cap while leaving the total
 greedy sampler fixed. The bounded profile has its own reservation;
 do not replace the first attempts with its results.
 
+The bounded worker failed before loading a server. The buffered digest
+was `7665a6e3…3b4a481` in two tools, while a direct read matched the pinned
+`33adc123…672660d7`. The filename, inode, size and write timestamps stayed
+fixed. Dropping only this file's cached pages restored the pinned digest
+in two buffered reads. The cause is unresolved. Keep the original
+reservation and all startup receipts; permit only a single recovery of
+that reservation with verified zero calls in the predecessor. Rehash the
+weights before and after serving. No weight file was changed.
+
 ## 26–27 December · the compact contrast finds a scope problem, not a missing capability
 
 The fresh detector screen ended at 23:45 UTC: **6/8 strict** and 8/8

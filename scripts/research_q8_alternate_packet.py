@@ -111,6 +111,11 @@ def audit(out, plan, jobs):
     profile = plan["profile"]
     if read(out / "experiment.json") != plan or read(out / "runtime.json")["model"] != profile:
         raise ValueError("unexpected alternate workload or serving identity")
+    after = out / "weights-after.json"
+    if plan.get("reasoning_limit") is not None or after.exists():
+        expected = profile["weights_sha256"]
+        if read(after) != {"sha256": expected, "expected": expected}:
+            raise ValueError("post-inference weight verification does not match")
     rows = {}
     for label, (request, schema, _) in jobs.items():
         ready = read(out / f"{label}.preflight.json")
@@ -121,15 +126,38 @@ def audit(out, plan, jobs):
     return {"experiment": digest(plan), "records": rows, "qualification_credit": 0}
 
 
-def run(root, out, plan, jobs):
+def reserve(archive, out, plan, recover_startup):
+    reservation = archive / f"alternate-packet-{digest(plan)}.reserved"
+    if recover_startup is None:
+        with reservation.open("x") as stream:
+            print(out.parent.name, file=stream)
+        return
+    if (Path(recover_startup).name != recover_startup or recover_startup == out.parent.name
+            or reservation.read_text() != recover_startup + "\n"):
+        raise ValueError("recovery must identify the reserved predecessor")
+    prior = archive / recover_startup
+    panel = prior / "panel"
+    launch = read(prior / "launch.json")
+    log = prior / "run.log"
+    if (read(panel / "experiment.json") != plan or (prior / "exit-code").read_text().strip() != "1"
+            or read(prior / "ended.json")["code"] != 1 or process_identity(launch["pid"]) == launch["identity"]
+            or {p.name for p in panel.iterdir()} != {"experiment.json", "safety.jsonl"}
+            or "ValueError: Qwen3.8 Q8 does not match its pinned download receipt" not in log.read_text()):
+        raise ValueError("only the failed weight preflight with zero calls can be recovered")
+    marker = reservation.with_suffix(".startup-recovery.json")
+    first_write(marker, {"experiment": digest(plan), "prior": recover_startup, "run": out.parent.name,
+                         "failed_log_sha256": sha(log), "failed_launch_sha256": sha(prior / "launch.json"),
+                         "prior_model_calls": 0})
+
+
+def run(root, out, plan, jobs, recover_startup=None):
     archive = root / "reviewer-v8"
     if out.name != "panel" or out.parent.parent != archive:
         raise ValueError("use a new workstation supervisor directory")
     out.mkdir()
     with (archive / "integrated.lock").open("a") as guard:
         fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        with (archive / f"alternate-packet-{digest(plan)}.reserved").open("x") as reservation:
-            print(out.parent.name, file=reservation)
+        reserve(archive, out, plan, recover_startup)
         first_write(out / "experiment.json", plan)
         started = time.monotonic()
         profile = plan["profile"]
@@ -152,6 +180,10 @@ def run(root, out, plan, jobs):
                     print(label, row["status"], row["execution"], round(row["seconds"], 3), flush=True)
                     if process_identity(call.runtime_pid) != process:
                         raise ValueError("serving process changed")
+            weights_after = sha(call.weights)
+            first_write(out / "weights-after.json", {"sha256": weights_after, "expected": profile["weights_sha256"]})
+            if weights_after != profile["weights_sha256"]:
+                raise ValueError("Qwen weights failed verification after inference")
         if process_identity(call.runtime_pid) == process or time.monotonic() - started > SECONDS:
             raise ValueError("serving process did not release within budget")
         first_write(out / "complete.json", audit(out, plan, jobs))
@@ -164,6 +196,7 @@ def main():
     source.add_argument("--archive", type=Path)
     parser.add_argument("--pin")
     parser.add_argument("--reasoning-limit", type=int, choices=(2048,))
+    parser.add_argument("--recover-startup")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--out", type=Path)
     mode.add_argument("--audit", type=Path)
@@ -177,7 +210,7 @@ def main():
     if args.out:
         if not args.root:
             parser.error("live inference requires the workstation root")
-        run(args.root, args.out, plan, jobs)
+        run(args.root, args.out, plan, jobs, args.recover_startup)
     elif args.audit:
         result = audit(args.audit, plan, jobs)
         if read(args.audit / "complete.json") != result:
