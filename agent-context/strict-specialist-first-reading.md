@@ -29,8 +29,8 @@ the performance of either configuration across the panel.
 | M9, sound concentration conditional | All three preserve the valid sufficient condition and leave the actual ordering open. |
 
 Raw primary coverage: four of five required locations, three of four
-controls with no proposals, nine warranted and seven unnecessary
-proposals (16 total). One required-location draft contains a misleading
+controls with no proposals, eight warranted and seven unnecessary
+proposals (15 total). One required-location draft contains a misleading
 ratio; three unnecessary proposals introduce unsupported printing detail.
 No submitted unresolved questions. These are proposed actions before
 any writer or candidate replay.
