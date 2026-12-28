@@ -68,10 +68,19 @@ def array(items):
     return {"type": "array", "items": items}
 
 
-def schema_for(revision, *, comparisons=False, packet_evidence=False, detection_only=False, locations=None):
+def schema_for(revision, *, comparisons=False, packet_evidence=False, detection_only=False, locations=None,
+               minimal=False):
     sources = sorted(revision.origins)
     source = {"enum": sources} if sources else TEXT
     location = {"enum": list(revision.targets if locations is None else locations)}
+    if minimal:
+        if not packet_evidence or comparisons or detection_only:
+            raise ValueError("minimal output is for whole-packet correction review")
+        item = obj(location=location, replacement=TEXT)
+        if revision.content["derivations"]:
+            item["properties"]["calculation"] = obj(expression=TEXT, result=TEXT)
+            item["required"] = ["location"]
+        return obj(edits=array(item), unresolved=array(TEXT))
     if detection_only:
         return obj(basis=TEXT, findings=array(obj(location=location, reason=TEXT)), unresolved=array(TEXT))
     if packet_evidence:
@@ -175,7 +184,7 @@ def evidence_witness(source, quote):
     return {"start": start, "end": end, "text": source[start:end]}
 
 
-def validate_item(revision, item, schema, *, packet_evidence=False, detection_only=False):
+def validate_item(revision, item, schema, *, packet_evidence=False, detection_only=False, minimal=False):
     validate(schema, item)
     loc = item["location"]
     target = revision.targets[loc]
@@ -184,8 +193,8 @@ def validate_item(revision, item, schema, *, packet_evidence=False, detection_on
             raise ValueError("missing reason")
         return {"target_sha256": target.identity(loc), "witnesses": {}}
     grounds, additions = item.get("grounds", []), item.get("add_evidence", [])
-    allowed = revision.authorized(loc)
-    if not item["reason"].strip() or len(grounds) != len(set(grounds)) or set(grounds) - allowed:
+    allowed = set() if minimal else revision.authorized(loc)
+    if (not minimal and not item["reason"].strip()) or len(grounds) != len(set(grounds)) or set(grounds) - allowed:
         raise ValueError("missing reason, duplicate or unauthorized grounds")
     if "replacement" not in item and "calculation" not in item and not additions:
         raise ValueError("finding without an action")
@@ -199,10 +208,11 @@ def validate_item(revision, item, schema, *, packet_evidence=False, detection_on
         if "replacement" in item or "calculation" not in item:
             raise ValueError("a derivation requires a structured calculation")
         calc = item["calculation"]
-        if packet_evidence and calc["operands"] != target.value["operands"]:
+        operands = target.value["operands"] if minimal else calc["operands"]
+        if packet_evidence and operands != target.value["operands"]:
             raise ValueError("operand sources changed in a packet review")
-        inputs = set(calc["operands"])
-        if (not inputs or inputs - allowed != witnesses.keys() or len(inputs) != len(calc["operands"])
+        inputs = set(operands)
+        if (not inputs or (not minimal and (inputs - allowed != witnesses.keys() or len(inputs) != len(operands)))
                 or {**target.value, **calc} == target.value):
             raise ValueError("unchanged calculation or unsupported operand change")
         check_equation(calc["expression"], calc["result"], allow_powers=True)
@@ -217,7 +227,8 @@ def validate_item(revision, item, schema, *, packet_evidence=False, detection_on
     return {"target_sha256": target.identity(loc), "witnesses": witnesses}
 
 
-def decide(revision, final, *, execution, comparisons=False, packet_evidence=False, detection_only=False, locations=None):
+def decide(revision, final, *, execution, comparisons=False, packet_evidence=False, detection_only=False,
+           locations=None, minimal=False):
     """Retain every submitted item. Any invalid required action blocks the entire transaction."""
     result = {"revision": revision.revision, "final_sha256": digest(final), "execution": execution,
               "decision": "incomplete", "errors": [], "items": []}
@@ -226,7 +237,8 @@ def decide(revision, final, *, execution, comparisons=False, packet_evidence=Fal
     if not execution:
         result["errors"].append("unverified execution")
     schema = schema_for(revision, comparisons=comparisons, packet_evidence=packet_evidence,
-                        detection_only=detection_only, locations=locations)
+                        detection_only=detection_only, locations=locations, minimal=minimal)
+    edit_key = "edits" if minimal else "findings"
     try:
         answer = json.loads(final, object_pairs_hook=unique, parse_constant=invalid)
     except (TypeError, ValueError) as error:
@@ -235,17 +247,21 @@ def decide(revision, final, *, execution, comparisons=False, packet_evidence=Fal
     # Invalid metadata blocks the whole transaction, including a clearance.
     # Keep assessing any unambiguous list of submitted actions for the audit.
     try:
-        validate(obj(basis=schema["properties"]["basis"], findings=array({}), unresolved=array(TEXT)), answer)
+        fields = {edit_key: array({}), "unresolved": array(TEXT)}
+        if not minimal:
+            fields["basis"] = schema["properties"]["basis"]
+        validate(obj(**fields), answer)
     except ValueError as error:
         result["errors"].append(str(error))
     else:
-        parts = [s for row in answer["basis"] for s in row.values()] if comparisons else [answer["basis"]]
+        parts = [] if minimal else (
+            [s for row in answer["basis"] for s in row.values()] if comparisons else [answer["basis"]])
         if any(not s.strip() for s in parts + answer["unresolved"]):
             result["errors"].append("blank clearance or question")
     if not isinstance(answer, dict):
         return result
     result.update({k: answer[k] for k in ("basis", "unresolved") if k in answer})
-    items = answer.get("findings")
+    items = answer.get(edit_key)
     if not isinstance(items, list):
         return result
     counts = Counter(item["location"] for item in items if isinstance(item, dict)
@@ -254,14 +270,14 @@ def decide(revision, final, *, execution, comparisons=False, packet_evidence=Fal
         row = {"submitted": item, "valid": False}
         result["items"].append(row)
         try:
-            row.update(validate_item(revision, item, schema["properties"]["findings"]["items"],
-                                     packet_evidence=packet_evidence, detection_only=detection_only))
+            row.update(validate_item(revision, item, schema["properties"][edit_key]["items"],
+                                     packet_evidence=packet_evidence, detection_only=detection_only, minimal=minimal))
             if counts[item["location"]] != 1:
                 raise ValueError("conflicting actions: combine findings for one location")
             row["valid"] = True
         except (ValueError, ArithmeticError) as error:
             row["error"] = str(error)
-            result["errors"].append(f"findings/{i}: {error}")
+            result["errors"].append(f"{edit_key}/{i}: {error}")
     if result["errors"]:
         return result
     if answer["unresolved"]:
