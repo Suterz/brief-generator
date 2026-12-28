@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import time
 
 from briefgen.contracts import digest, read
@@ -17,6 +18,7 @@ from briefgen import reviewer_integrated as reviewer
 from briefgen.runtime import process_identity, sha
 from scripts import research_integrated_author as author
 from scripts import research_q8_objections as objections
+from scripts import research_q8_strict as strict
 from scripts.fetch_deepseek_1214 import MODEL
 from scripts.research_benchmark_scope import check_active_request
 from scripts.research_q8_audit import check_sequence, read_session, upstream
@@ -150,6 +152,8 @@ def authored(root, positions):
 
 
 def prepare(archive, tokenizer, panel):
+    if panel in strict.PANELS:
+        return strict.prepare(sys.modules[__name__], archive, tokenizer, panel)
     root, manifest, ids = baseline(archive)
     if panel == "authoring":
         jobs, renders, sources = {}, {}, {}
@@ -297,6 +301,9 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
         final = message.get("content") or ""
         if config["protocol"] == author.PROTOCOL:
             decision = author.generation(inputs, final, execution=audit["execution"])
+        elif config["protocol"] == strict.PROTOCOL:
+            revision, schema, role = inputs
+            decision = strict.parse(final, schema, revision, execution=audit["execution"], writer=role == "writer")
         else:
             revision, locations = inputs if config.get("challenge") else (inputs, None)
             decision = reviewer.decide(revision, final, execution=audit["execution"],
@@ -363,6 +370,8 @@ def run(archive, worker, prepared, tokenizer, *, live):
     spec = launch(archive, worker, inventory, live=live)
     out = worker / "panel"
     if live:
+        if not config["max_calls"]:
+            raise ValueError("no authorized requests")
         order = spec["request_order_sha256"]
         if order in FROZEN_REQUESTS:
             raise ValueError(f"these requests are reserved at {FROZEN_REQUESTS[order]}")
@@ -406,7 +415,7 @@ def main():
     source = cli.add_mutually_exclusive_group(required=True)
     source.add_argument("--root", type=Path)
     source.add_argument("--archive", type=Path)
-    cli.add_argument("--panel", choices=(*PANELS, "authoring"), required=True)
+    cli.add_argument("--panel", choices=(*PANELS, "authoring", *strict.PANELS), required=True)
     cli.add_argument("--tokenizer", type=Path)
     cli.add_argument("--pin")
     mode = cli.add_mutually_exclusive_group()
