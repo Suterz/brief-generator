@@ -293,7 +293,8 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
             ensure_server(live, identity)
         elif read(reservation) != entry:
             raise ValueError("wrong or repeated reservation")
-        event = settlement(folder, entry, request, model, tokenizer, render, ids)
+        event = settlement(folder, entry, request, model, tokenizer, render, ids,
+                           retain_unscorable=config["protocol"] == educational.PROTOCOL)
         audit = event["audit"]
         audits[label] = audit
         ids.add(audit["raw_id"])

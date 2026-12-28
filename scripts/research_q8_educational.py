@@ -8,6 +8,7 @@ from briefgen import reviewer_integrated as review
 from briefgen.runtime import sha
 from scripts.research_benchmark_scope import check_active_request
 from scripts.research_q8_capture import body
+from scripts import research_q8_diagnostic_ledger as ledger
 from scripts.research_q8_inputs import offline_render
 
 
@@ -132,6 +133,7 @@ def prepare(study, archive, tokenizer, panel):
     config = {"protocol": PROTOCOL, "panel": panel, "seed": 437, "model": study.MODEL,
               "model_sha256": study.WEIGHTS, "implementation": study.implementation(),
               "study_sha256": sha(Path(__file__)), "runner_sha256": sha(Path(study.__file__)),
+              "ledger_sha256": sha(Path(ledger.__file__)),
               "rubric_sha256": sha(RUBRIC), "retries": 0, "api_usd": 0, "qualification_credit": 0,
               "checkpoint_calls": 18, "checkpoint_seconds": 4 * 3600, "max_seconds": 8 * 3600,
               "max_calls": len(jobs), "minimal": profile >= 5}

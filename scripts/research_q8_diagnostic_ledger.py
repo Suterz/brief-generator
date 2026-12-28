@@ -137,7 +137,8 @@ class Budget:
         setattr(self, kind, getattr(self, kind) + 1)
         self.model_seconds += event["wall_seconds"]
         for key in ("prompt_tokens", "generated_tokens", "reasoning_tokens"):
-            setattr(self, key, getattr(self, key) + event[key])
+            if key != "reasoning_tokens" or event[key] is not None:
+                setattr(self, key, getattr(self, key) + event[key])
         self.head = digest(event)
 
     def close(self, identity):
@@ -176,7 +177,7 @@ def attempt(budget, folder, index, label, kind, request):
             "label": label, "kind": kind, "request_sha256": digest(request), "before": asdict(budget)}
 
 
-def settlement(folder, entry, request, model, tokenizer, render, ids):
+def settlement(folder, entry, request, model, tokenizer, render, ids, *, retain_unscorable=False):
     """Independently check the live transaction. An invalid JSON answer is still a first attempt."""
     label = entry["label"]
     audit = audit_call(folder, label, request, model, tokenizer=tokenizer)
@@ -187,9 +188,12 @@ def settlement(folder, entry, request, model, tokenizer, render, ids):
     raw = read(folder / f"{label}.response.json")
     record = read(folder / f"{label}.json")
     usage, timings = raw["usage"], raw.get("timings", {})
+    unreported = (retain_unscorable and not audit["execution"] and audit["reasoning_state"] == "not-reported"
+                  and record["reasoning_tokens"] is None and record["reasoning_chars"] == 0
+                  and record["finish_reason"] == "stop")
     if (record["server_truncated"] or record["status"] not in {"complete", "truncated"}
             or record["finish_reason"] not in {"stop", "length"} or not record["wall_seconds"] > 0
-            or record["reasoning_tokens"] is None or usage["prompt_tokens"] != render["tokens"]
+            or (record["reasoning_tokens"] is None and not unreported) or usage["prompt_tokens"] != render["tokens"]
             or (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0) or timings.get("cache_n")
             or not 0 < usage["completion_tokens"] <= request["max_tokens"]
             or not all(timings.get(k, 0) > 0 for k in ("prompt_ms", "predicted_ms"))):

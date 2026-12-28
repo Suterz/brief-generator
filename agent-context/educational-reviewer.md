@@ -1,6 +1,6 @@
 # Phase B: educational review diagnostic
 
-Execution baseline `f03a7cb`; independent branch root `5f4c98a`. See
+Reviewer and rubric freeze `f03a7cb`; independent branch root `5f4c98a`. See
 `benchmarks/educational-reviewer-diagnostic.md` for the frozen assessment.
 The short and long minimal-output profiles stand or fall on teaching
 quality, restraint and cost. A shorter answer and a lower input count are
@@ -14,7 +14,7 @@ python -B -m scripts.research_q8_integrated --archive "$ARCHIVE" \
 ```
 
 Run only the frozen profiles and only after Phase A has stopped. The existing
-workstation supervisor uses checkout `f03a7cb`, module `research_q8_integrated`,
+workstation supervisor uses the checkout generating the pins below, module `research_q8_integrated`,
 worker name `1214-integrated-educational-r6` and the arguments
 `--panel educational-r6 --pin PIN`. Use the matching name and pin for each
 profile; replace the short Git revision with the full revision when checking
@@ -24,13 +24,22 @@ archive. Do not retry a previously reserved order.
 
 | Profile | Frozen inventory pin | Live calls | Live input tokens |
 |---|---|---:|---:|
-| R0 | `cf9c8f99b26faa27121b1a3ac5375e5b8a6a13b4a4e766d43931ca9d57699ce6` | 5 | 9,055 |
-| R1 | `796909caa2f0f96675b0dd71b29176821b58d8f1667d4a7d94569712924b5e7b` | 12 | 24,831 |
-| R2 | `31c31b37c4073ea489204f34fe320aed150a7b8a8434945d8b67292be8997c08` | 12 | 25,371 |
-| R3 | `4bb8d12f802e903d3ddc8ce0b4f3e650b42e5c73b90b55f8e5dcba6e7721d7cd` | 12 | 25,683 |
-| R4 | `53dfa51229830680d9415956ba324939a00bf10030b6619fa1cd147ea11fa21b` | 12 | 23,631 |
-| R5 | `6ea9a0af7a98da939dcdbe66549b81dbcad28c4ab66c600ca339bf2d1ad3c35c` | 12 | 22,215 |
-| R6 | `35b6009ddb0108a82e7be29d530960179fec97b0732cb2def28da848a4c17d60` | 12 | 20,787 |
+| R0 | `fe46a9893dab21bed3212eaa3d77c19ee5dfb1fe6518b44dc305d1687a997bca` | 5 | 9,055 |
+| R1 | `d39d20e6ab0a17cd32b6592e4d0a47b6a6ebf081cf1e3dad7155dbaafd00d3fc` | 12 | 24,831 |
+| R2 | `56d4296f1cbc486fc82244e61738870c083a61b78432ea7e5f43ba1125565996` | 12 | 25,371 |
+| R3 | `10906258c0be8861bacc82d4a1453e97d17b82cf058f419d23864ae26c653572` | 12 | 25,683 |
+| R4 | `e532171b2b79a814f3890ce0698516426179038b5db14881a1084340ab32c59d` | 12 | 23,631 |
+| R5 | `f2bf9d3318940e946c9c56f8150bca8f3187ef4d1b4b892ce898f0d88154ce01` | 12 | 22,215 |
+| R6 | `8f43cc0893e571078945165989a1da749c3c35423ff50c3fbb7f0d38a6f3e452` | 12 | 20,787 |
+
+Before dispatch, Phase A exposed an operational failure: the server can
+return a complete, uncached final at a natural stop with no reasoning
+count or trace. The educational runner records and charges that attempt as
+unscorable, keeps the reasoning count unset and continues with the next
+distinct case. The budget's reasoning number is the sum of measured
+counts. The original verification rule and fail-closed decision remain in
+force. Offline replay of the actual writer receipt confirmed this
+difference. No reviewer inputs, scientific labels or prior receipts changed.
 
 `python -B -m analysis.educational_reviewer_results finals --archive
 "$ARCHIVE" --tokenizer "$TOKENIZER" --panel PROFILE` shows the submitted
