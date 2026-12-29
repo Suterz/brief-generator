@@ -326,12 +326,12 @@ def segment(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, 
     return audits
 
 
-def execute(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions):
+def execute(archive, folder, inventory, jobs, tokenizer, budget, ids, sessions, *, monitor=safety):
     config = inventory["config"]
     remaining = config["max_seconds"] - max(budget.session_seconds, budget.model_seconds)
     finish = None
     try:
-        with safety(archive.parent, folder.with_suffix(".safety.jsonl"), remaining):
+        with monitor(archive.parent, folder.with_suffix(".safety.jsonl"), remaining):
             with session(archive.parent, folder, MODEL) as call:
                 finish = {"pid": call.runtime_pid, "process": process_identity(call.runtime_pid), "completed": False}
                 first_write(folder / "study.json", config)

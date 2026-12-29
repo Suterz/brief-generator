@@ -22,16 +22,26 @@ class StopCampaign(BaseException):
     """Do not let a safety stop turn into an ordinary failed model answer."""
 
 
-def resources(root, owner):
+def resources(root, owner, *, gpu=None, detail=False):
     host = {key: int(value.split()[0]) for line in Path("/proc/meminfo").read_text().splitlines()
             for key, value in (line.split(":", 1),) if key in {"MemAvailable", "SwapTotal", "SwapFree"}}
     vm = {k: int(v) for k, v in (line.split() for line in Path("/proc/vmstat").read_text().splitlines())
           if k in {"pswpin", "pswpout", "oom_kill"}}
-    raw = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.used,memory.total,temperature.gpu",
-                                   "--format=csv,noheader,nounits"], timeout=10, text=True)
-    used, total, temp = map(int, raw.strip().split(","))
+    if gpu is None:
+        raw = subprocess.check_output(["nvidia-smi", "--query-gpu=memory.used,memory.total,temperature.gpu",
+                                       "--format=csv,noheader,nounits"], timeout=10, text=True)
+        gpu = tuple(map(int, raw.strip().split(",")))
+    used, total, temp = gpu
     row = {"epoch": time.time(), **host, **vm, "used_mib": used, "total_mib": total, "temperature_c": temp,
            "free_bytes": shutil.disk_usage(root).free}
+    fields = {"VmRSS", "VmHWM", "VmSwap"}
+    if detail:
+        fields.update(("RssAnon", "RssFile", "RssShmem", "VmData"))
+        row.update({k: int(v) for k, v in (line.split() for line in Path("/proc/vmstat").read_text().splitlines())
+                    if k.startswith(("pgscan_", "allocstall", "workingset_refault"))})
+        pressure = Path("/proc/pressure/memory")
+        if pressure.exists():
+            row["memory_pressure"] = pressure.read_text().splitlines()
     if owner.is_file():
         try:
             pid = read(owner)["pid"]
@@ -40,7 +50,7 @@ def resources(root, owner):
             pass  # process started or exited during a sample
         else:
             row.update(pid=pid, **{k: int(v.split()[0]) for k, v in (line.split(":", 1)
-                       for line in status.splitlines()) if k in {"VmRSS", "VmHWM", "VmSwap"}})
+                       for line in status.splitlines()) if k in fields})
     return row
 
 
@@ -57,7 +67,7 @@ def hazard(row, baseline):
 
 
 @contextmanager
-def safety(root, path, remaining):
+def safety(root, path, remaining, *, fast=False):
     """Bound the whole serving interval, including startup. Allow time for orderly teardown."""
     if remaining <= 30:
         raise StopCampaign("model-hour limit")
@@ -69,15 +79,24 @@ def safety(root, path, remaining):
 
     def observe(stream):
         initial = None
+        gpu = None
+        sampled = 0
         try:
             while not stop.is_set():
-                row = resources(root, owner)
+                now = time.monotonic()
+                if fast:
+                    row = resources(root, owner, gpu=gpu if now - sampled < 5 else None, detail=True)
+                    if now - sampled >= 5:
+                        gpu = row["used_mib"], row["total_mib"], row["temperature_c"]
+                        sampled = now
+                else:
+                    row = resources(root, owner)
                 initial = initial or row
                 error = hazard(row, initial)
                 print(json.dumps({**row, "hazard": error}), file=stream, flush=True)
                 if error:
                     raise ValueError(error)
-                stop.wait(5 if "pid" in row else 1)
+                stop.wait(1 if fast or "pid" not in row else 5)
         except Exception as error:
             faults.append(str(error))
             if not stop.is_set():
