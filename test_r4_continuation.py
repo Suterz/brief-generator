@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+from analysis.r4_continuation_results import combine
 from briefgen.contracts import canonical
 from briefgen.review_bundle import bind
 from briefgen.reviewer_integrated import decide
@@ -116,3 +117,15 @@ class R4ContinuationTests(TestCase):
         seal(file, {"original": True})
         with self.assertRaisesRegex(ValueError, "changed continuation record"):
             seal(file, {"original": False})
+
+    def test_partial_report_preserves_archived_and_undispatched_denominators(self):
+        initial = {"cases": {
+            "review-001": {"archive_disposition": "material_correction", "candidate": "one"},
+            "review-002": {"archive_disposition": "material_correction", "candidate": "two"},
+            "review-003": {"archive_disposition": "accept", "archive_revision": "three"},
+        }}
+        outcome = {"cases": {"review-002": {"status": "withhold", "revision": "two", "reviews": []}}}
+        result = combine(initial, [outcome])
+        self.assertEqual({label: row["status"] for label, row in result["cases"].items()},
+                         {"review-001": "undispatched", "review-002": "withhold", "review-003": "accept"})
+        self.assertFalse(result["release"])
