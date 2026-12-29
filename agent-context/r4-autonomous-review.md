@@ -1,5 +1,90 @@
 # R4 autonomous continuation
 
+## Stages 2–3 — Complete: 12/12 educationally sound
+
+The unchanged R4 continuation passed `EducationalWorkflowAssessment/1`
+on this development panel. All twelve terminal outcomes reproduce, and
+independent reading of the submitted finals and actual teaching found all
+seven consequential defects resolved. No case was released. The frozen
+first-pass scores remain 9/12 binary and 10/12 under
+`EducationalReviewerAssessment/2`. Retrospective first-copy correctness
+was 11/12; 12/12 is the separate autonomous workflow outcome.
+
+| Case | Independently inspected terminal result | New reviews | Total repair tickets |
+|---|---|---:|---:|
+| 01 | Shared kentô marks explain registration; no fixed order or unsupported simultaneous transfer. | 1 | 1 |
+| 02 | Incomplete stress statement removed; fixed-distance condition, stiffness and maximum-load limits preserved. | 2 | 2 |
+| 03 | Correct chronology accepted unchanged in Phase B. | 0 | 0 |
+| 04 | Actual concentration ordering left open; the volume condition is correct. | 1 | 1 |
+| 05 | Ordinary separate-block example and registration mechanism preserved unchanged. | 0 | 0 |
+| 06 | 1842 workshop opening precedes the 1861 school founding. | 1 | 1 |
+| 07 | Correct dependence of stress on both `y` and `I`, and support-dependent stiffness; magnitude remains a reported figure. | 1 | 1 |
+| 08 | Equal-volume conditional is sufficient and preserved unchanged. | 0 | 0 |
+| 09 | Actual 84 g and the effect of zeroing preserved; unnecessary supported repetition in `facts/f2`. | 2 | 2 |
+| 10 | Pivot, opposite movement and pin clearance preserved unchanged. | 0 | 0 |
+| 11 | Correct 48 g from the retained record, accepted unchanged in Phase B. | 0 | 0 |
+| 12 | Pivot, opposite movement and pin clearance supply the missing causal chain. | 1 | 1 |
+
+Five of the six Stage 2 candidates cleared on their first fresh review.
+The other, case 09, already explained why the display gives the dry
+sample's mass and stated the correct number in the conclusion. The reviewer
+incorrectly called that conclusion unsupported *within the brief*, while
+identifying the signed record `s3` that supplies the number. The extra
+replacement states the supported reading accurately. It neither adds
+evidence nor changes the outcome and was reviewed anew. Only the exact
+updated revision received final clearance. No evidence-sufficiency finding
+triggered research. Case 07's shorthand “midsurface/neutral axis” warrants
+editorial care, but the surrounding cross-sectional explanation and
+explicit stress condition remain scientifically sufficient at this scope.
+
+The first archived reviews intervened in 6/6 defective briefs, but
+supplied sufficient localized repairs for 6/7 defects. The sole surviving
+defect (case 02a) was removed in the continuation; the submitted reason
+framed the problem as accessibility rather than identifying the omitted
+distance dependency, so the repair does not establish explicit detection
+of that dependency. Report both observations. There were zero initial
+false acceptances on the six defective originals, zero residual false
+acceptances on the revised trajectories, and zero consequential factual or
+evidence regressions in applied copies. The folding clearance's imprecise
+reason and the 84 g overcorrection remain recorded. There were no terminal
+withholds, unanswered cases, execution failures, retries or repair-budget
+violations. Nine new proposed edits were applied across two transactions
+and freshly reviewed; the 18 archived edits remain recorded separately.
+
+| Wave | Calls | Input | Generated | Reasoning | Inference | Serving |
+|---|---:|---:|---:|---:|---:|---:|
+| Archived R4 first reviews | 12 | 23,631 | 30,850 | 27,627 | 123.41 min | 124.09 min |
+| Stage 1 folding | 2 | 8,128 | 13,939 | 12,992 | 54.06 min | 55.29 min |
+| Stage 2 remaining six | 7 | 13,500 | 18,086 | 17,183 | 73.19 min | 77.30 min |
+| Stage 3 consolidation | 0 | 0 | 0 | 0 | 0 | 0 |
+| New live work | 9 | 21,628 | 32,025 | 30,175 | 127.26 min | 132.59 min |
+
+Stage 2 peak RSS 57.50 GiB, peak VRAM 23,706 MiB, minimum available RAM
+9.63 GiB, peak process swap 165,988 KiB (safety sampler), peak host swap
+0.3616 GiB and peak GPU temperature 66 °C. Across both new stages,
+the largest process swap sample was 166,468 KiB. All nine sessions stopped
+cleanly; the GPU was idle and workstation leases were available after
+completion. Expenditure was $0.
+
+Both worker directories matched their workstation mirrors by checksum.
+Stage 2 report digest:
+`06e7c57c9e1b08d0f02a83ddf008309dd342f9dd0b08ce7334983daeefa1129a`.
+With both worker names in stage order, run
+`python -B -m analysis.r4_continuation_results audit --archive "$ARCHIVE"
+--tokenizer "$TOKENIZER" "$FOLDING_WORKER" "$REMAINING_WORKER"` with the
+pinned tokenizer library and both stage journals present. Expected
+canonical consolidated report digest:
+`727b65fc87956453b28df7e4ebdbdf98a80fde76275167d14aca1d384fb125ad`.
+Use `finals` for the raw submissions and `copies` for the applied teaching.
+
+**Decision:** retain R4 and stop at the authorized development gate.
+This archived-first panel does not establish repeatability, first-pass
+recall on independent briefs, or correct research and withholding on
+genuinely missing evidence. The two holdouts and retired material remain
+excluded. Plan those next diagnostics separately before broader qualification;
+there is no demonstrated need to implement the multistage verification
+candidate from this result.
+
 ## Stage 1 — Folding converged; Stage 2 dispatched
 
 The archived input still asserted that bending stress is proportional to
