@@ -1,5 +1,22 @@
 # R4 repeatability · Stage 0 and A
 
+## Stage A — panel 1 dispatched
+
+The Phase B R4 audit reproduced `3cf8676f…2094` (12 first reviews,
+7,404.565 model seconds, 7,445.566 serving seconds, $0). The two continuation
+audits and their consolidated report reproduced `727b65fc…125ad`. All 486
+offline tests passed on both hosts. The new tests distinguish a ticket-free
+original acceptance, a fresh review after ticket three, changed seeds,
+uncertain reservations, and a consequential applied regression despite a
+sound terminal lesson.
+
+Execution commit `b19cd98efe9e3c5ca37e7bb4512c1fbe9447cfad`; prospective
+inventory `d6b94936333a9305f41200168f58dd68b9d0b3345a55249e28dd666e918577cb`,
+matched on both hosts. Workstation `q8-1214-r4-repeat-a01-b19cd98` launched
+panel 1 at seed 437 and reserved the original folding brief first. This
+panel is capped at eight serving hours. The other five panels are gated
+by independent readings; the launch is not evidence of a scientific pass.
+
 ## Stage 0 — fresh starts and registered execution
 
 The historical result is 12/12 sound terminal lessons, 7/7 consequential
