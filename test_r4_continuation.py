@@ -99,6 +99,29 @@ class R4ContinuationTests(TestCase):
             self.assertEqual(result["status"], expectation)
             self.assertEqual(result["repairs"], 1)
 
+    def test_fresh_rounds_start_at_original_and_review_after_third_repair(self):
+        changes = iter(["The reading was 48.", "The reading was 49.", "The reading was 50.", None])
+        seen = []
+
+        def review(label, revision):
+            seen.append((label, revision.revision))
+            return self.answer(revision, next(changes)), {}
+
+        original = self.original.revision
+        result = trajectory(self.state, 2, original, self.original, review, write=True, fresh=True)
+        self.assertEqual(seen[0], ("case-02-review-01", original))
+        self.assertEqual(len({revision for _, revision in seen}), 4)
+        self.assertEqual([row.get("ticket") for row in result["reviews"]], [1, 2, 3, None])
+        self.assertEqual(result["status"], "accept")
+
+    def test_fresh_review_accepts_original_without_ticket_and_changes_only_seed(self):
+        request = request_for(self.original, 4)
+        self.assertEqual(request_for(self.original, 4, seed=2437), {**request, "seed": 2437})
+        result = trajectory(self.state, 2, self.original.revision, self.original,
+                            lambda _, rev: (self.answer(rev), {}), write=True, fresh=True)
+        self.assertEqual(result["repairs"], 0)
+        self.assertFalse((self.state / "repair.sqlite3").exists())
+
     def test_interrupted_reservation_cannot_dispatch_again(self):
         worker = self.root / "q8-1214-r4-folding-sample"
         worker.mkdir()

@@ -152,10 +152,10 @@ def prior_gate(archive, pin, gate):
     return report
 
 
-def one_review(archive, folder, name, revision, tokenizer, ids, sessions, remaining, *, live):
-    request = educational.request_for(revision, 4)
+def one_review(archive, folder, name, revision, tokenizer, ids, sessions, remaining, *, live, seed=437):
+    request = educational.request_for(revision, 4, seed=seed)
     render = {**study.offline_render(tokenizer, request), "request_sha256": digest(request)}
-    config = {"seed": 437, "protocol": educational.PROTOCOL, "minimal": False, "max_seconds": remaining,
+    config = {"seed": seed, "protocol": educational.PROTOCOL, "minimal": False, "max_seconds": remaining,
               "checkpoint_calls": 1, "checkpoint_seconds": 4 * 3600}
     inventory = {"config": config, "order": [name], "renders": {name: render}}
     jobs = {name: (request, revision)}
@@ -173,13 +173,13 @@ def one_review(archive, folder, name, revision, tokenizer, ids, sessions, remain
     return decision, metrics
 
 
-def trajectory(state, position, original_sha, revision, review, *, write):
+def trajectory(state, position, original_sha, revision, review, *, write, campaign=CAMPAIGN, fresh=False):
     """Replay exact decisions; reserve before serving. The ledger operation is idempotent."""
     if write:
         state.mkdir(exist_ok=True)
     ledger = state / "repair.sqlite3"
     policy = {"limit": 3, "ledger": str(ledger)}
-    owner = f"{CAMPAIGN}/case-{position:02}"
+    owner = f"{campaign}/case-{position:02}"
     expected = []
 
     def ticket(operation, number):
@@ -190,10 +190,14 @@ def trajectory(state, position, original_sha, revision, review, *, write):
         if history[:len(expected)] != expected:
             raise ValueError("repair ticket history changed")
 
-    ticket("archived_r4_correction", 1)
+    if fresh:
+        if revision.revision != original_sha:
+            raise ValueError("fresh trajectory must start at its original")
+    else:
+        ticket("archived_r4_correction", 1)
     seen = {original_sha, revision.revision}
     rows = []
-    for number in range(2, 5):
+    for number in range(1 if fresh else 2, 5):
         name = f"case-{position:02}-review-{number:02}"
         decision, metrics = review(name, revision)
         status = decision["decision"]

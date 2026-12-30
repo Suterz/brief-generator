@@ -63,7 +63,7 @@ def policy(profile):
     return LONG if profile == 5 else SHORT
 
 
-def request_for(revision, profile):
+def request_for(revision, profile, *, seed=437):
     base = review.messages(revision, packet_evidence=True)
     if profile:
         projected = json.loads(base[1]["content"])
@@ -73,7 +73,7 @@ def request_for(revision, profile):
         base[1]["content"] = json.dumps(projected, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     base[0]["content"] = policy(profile)
     check_active_request(base)
-    return body(base, schema=review.schema_for(revision, packet_evidence=True, minimal=profile >= 5), seed=437)
+    return body(base, schema=review.schema_for(revision, packet_evidence=True, minimal=profile >= 5), seed=seed)
 
 
 def panel_cases(study, archive, root, manifest):
