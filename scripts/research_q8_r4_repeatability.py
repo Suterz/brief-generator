@@ -2,6 +2,7 @@
 import argparse
 from contextlib import ExitStack
 import fcntl
+import math
 import os
 from pathlib import Path
 import re
@@ -12,9 +13,10 @@ from briefgen.runtime import process_identity, sha
 from scripts import research_q8_educational as educational
 from scripts import research_q8_integrated as study
 from scripts import research_q8_r4_continuation as continuation
+from scripts.research_q8_diagnostic_inventory import index_files
 
 
-CAMPAIGN = "r4-repeatability-v1"
+CAMPAIGN = "r4-repeatability-v2"
 ASSESSMENT = study.REPO / "benchmarks/r4-repeatability-assessment.md"
 POLICY = "7da8648768d4aa9a7036917a9691b8b30306d20b00f49b7436ff8a561dba2df6"
 PANELS = ((437, False), (1437, True), (2437, False),
@@ -23,6 +25,10 @@ ORDER = (2, 11, 1, 8, 6, 10, 7, 9, 5, 4, 3, 12)
 FIRST_SECONDS = 8 * 3600
 TOTAL_SECONDS = 48 * 3600
 OBLIGATIONS = {1: ["01"], 2: ["02a", "02b"], 4: ["04"], 6: ["06"], 9: ["09"], 12: ["12"]}
+PREFLIGHT_STOP = {
+    "q8-1214-r4-repeat-a01-b19cd98": "bcc5ce1de9a5b1fa7ffe1cd475ee3faf3656b92feee20207fe7f61ed8d680ff4",
+    "r4-repeatability-v1": "2f862fbbc457eafbbb9ce4a22b04be4895fad0852d3d921aaad68d696d359b2d",
+}
 WORKERS = {
     continuation.ARCHIVED: "3cf8676f4abe2ec83bdf8364c48ed9a21900273505da17ab46732de523ff2094",
     "q8-1214-r4-folding-0625691": "585c28601e34f4eb575633121acfe38c4aeecff368b71aa7c1c590657e517426",
@@ -35,19 +41,26 @@ def panel_order(number):
     return seed, ORDER[::-1] if reverse else ORDER
 
 
+def prior_startup(archive):
+    """Charge the audited pre-dispatch stop; never reopen its reservation."""
+    if {name: digest(index_files(archive / name)) for name in PREFLIGHT_STOP} != PREFLIGHT_STOP:
+        raise ValueError("original Stage A preflight stop changed")
+    worker = archive / "q8-1214-r4-repeat-a01-b19cd98"
+    elapsed = read(worker / "exit.json")["ended"] - read(worker / "launch.json")["started"]
+    return math.ceil(elapsed)
+
+
 def preflight(archive, tokenizer):
     from hashlib import sha256
 
     if sha256(educational.policy(4).encode()).hexdigest() != POLICY:
         raise ValueError("the reference R4 instructions changed")
     root, manifest, ids = study.baseline(archive)
-    archived = {}
     for name, pin in WORKERS.items():
         report = read(archive / name / "panel/complete.json")
         if digest(report) != pin or ids.intersection(report["raw_ids"]):
             raise ValueError("changed historical receipt or repeated identity")
         ids.update(report["raw_ids"])
-        archived[name] = report
     first = archive / continuation.ARCHIVED / "panel/session-01"
     cases, entries = {}, {}
     for number, (_, revision) in enumerate(educational.panel_cases(study, archive, root, manifest), 1):
@@ -68,6 +81,7 @@ def preflight(archive, tokenizer):
     spec = {"campaign": CAMPAIGN, "assessment": sha(ASSESSMENT), "policy": POLICY,
             "model": study.WEIGHTS, "implementation": study.implementation(),
             "historical": WORKERS, "cases": entries,
+            "startup_stop": PREFLIGHT_STOP, "startup_seconds": prior_startup(archive),
             "panels": [panel_order(n) for n in range(1, 7)],
             "first_seconds": FIRST_SECONDS, "total_seconds": TOTAL_SECONDS, "retries": 0,
             "release": False, "qualification_credit": 0}
@@ -114,7 +128,7 @@ def panel(archive, state, worker, number, pin, cases, tokenizer, ids, sessions, 
     seed, order = panel_order(number)
     accum = {"input": 0, "generated": 0, "known_reasoning": 0, "model_seconds": 0.0,
              "serving_seconds": 0.0, "api_usd": 0}
-    limit = FIRST_SECONDS if number == 1 else TOTAL_SECONDS - earlier
+    limit = (FIRST_SECONDS if number == 1 else TOTAL_SECONDS) - earlier
     before = set(ids)
     if live:
         state.mkdir(parents=True, exist_ok=True)
@@ -172,7 +186,7 @@ def run(archive, spec, cases, ids, tokenizer, number, *, worker=None):
         continuation.seal(root / "experiment.json", spec)
     if digest(read(root / "experiment.json")) != pin:
         raise ValueError("changed campaign specification")
-    sessions, earlier = [], 0.0
+    sessions, earlier = [], float(spec["startup_seconds"])
     for n in range(1, number + 1):
         state = root / f"panel-{n:02}"
         dispatch = live and n == number
@@ -195,11 +209,13 @@ def run(archive, spec, cases, ids, tokenizer, number, *, worker=None):
 def worker_check(archive, out, major, pin):
     worker = out.parent
     launch = read(worker / "launch.json")
+    started = read(worker / "started.json")
     cmd = launch["cmd"]
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=study.REPO, text=True).strip()
     if (worker.parent != archive or not re.fullmatch(r"q8-1214-r4-repeat-[a-z0-9-]+", worker.name)
             or out.name != "panel" or launch["pid"] != os.getppid()
             or launch["identity"] != process_identity(os.getppid()) or launch["revision"] != commit
+            or started != {"epoch": launch["started"], "cmd": cmd, "prior": "-"}
             or cmd[1:] != ["-B", "-u", "-m", "scripts.research_q8_r4_repeatability",
                            "--root", str(archive.parent), "--out", str(out),
                            "--panel", str(major), "--pin", pin]):

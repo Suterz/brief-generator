@@ -32,6 +32,7 @@ def supervise(root, worker, revision, panel, pin):
                                   "revision": revision, "started": start})
     code = 1
     try:
+        seal(worker / "started.json", {"epoch": start, "cmd": cmd, "prior": "-"})
         code = subprocess.run(cmd, check=False).returncode
     finally:
         seal(worker / "exit.json", {"code": code, "ended": time.time()})

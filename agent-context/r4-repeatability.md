@@ -1,5 +1,23 @@
 # R4 repeatability · Stage 0 and A
 
+## Stage A — pre-dispatch failure and supervisor correction
+
+The first worker exited before sending any inference. `checked_model()`
+reads `started.json` before the session can create its first attempt or
+call `capture()`. The new supervisor supplied `launch.json` but omitted
+that start record. The stopped session contains no attempt, response,
+request wire or model slot task; it shut down without a safety hazard.
+Both directories were mirrored and checked. Worker file-index digest
+`bcc5ce1d…0ff4`; original campaign journal digest `2f862fbb…ab65`.
+
+The supervisor now seals the compatible start record before launching the
+runner, and the runner checks it before any dispatch. The regression test
+asserts the record exists at the actual subprocess boundary. Leave the
+original reservation untouched. The corrected `r4-repeatability-v2` journal
+binds the complete original file indexes and charges 34 seconds of startup
+against both serving limits. The candidate and all six model-facing panel
+definitions remain unchanged.
+
 ## Stage A — panel 1 dispatched
 
 The Phase B R4 audit reproduced `3cf8676f…2094` (12 first reviews,
@@ -57,7 +75,7 @@ python -B -m scripts.research_q8_r4_station wait --root "$ROOT" --worker "$WORKE
 
 The `start` command uses a new worker name beginning `q8-1214-r4-repeat-`.
 Disconnecting the observer does not stop or restart the worker. Mirror both
-the worker and shared `r4-repeatability-v1` journal, then checksum them against
+the worker and shared `r4-repeatability-v2` journal, then checksum them against
 the workstation. Use the analysis module `analysis.r4_repeatability` with
 `finals`, `terminal`, `copies` or `score`. Inspect finals before parsed
 decisions; terminal mode hides R4's decisions. Supply an independently

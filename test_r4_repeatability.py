@@ -3,12 +3,34 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from briefgen.contracts import digest
+from briefgen.contracts import digest, read
 from briefgen.runtime import sha
 from scripts import research_q8_r4_repeatability as repeat
+from scripts import research_q8_r4_station as station
+from scripts.research_q8_r4_continuation import seal
 
 
 class R4RepeatabilityTests(TestCase):
+    def test_detached_supervisor_publishes_runtime_audit_start_before_launch(self):
+        with TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            worker = root / "worker"
+            worker.mkdir()
+            seal(worker / "reservation.json", {"revision": "commit", "panel": 1, "pin": "pin"})
+
+            def launch(cmd, check):
+                from types import SimpleNamespace
+
+                self.assertFalse(check)
+                self.assertEqual(read(worker / "started.json"), {
+                    "epoch": read(worker / "launch.json")["started"], "cmd": cmd, "prior": "-",
+                })
+                return SimpleNamespace(returncode=0)
+
+            with patch.object(station.subprocess, "run", side_effect=launch):
+                self.assertEqual(station.supervise(root, worker, "commit", 1, "pin"), 0)
+            self.assertEqual(read(worker / "exit.json")["code"], 0)
+
     def test_registered_orders_are_exact_reversals_for_each_seed(self):
         for seed in (437, 1437, 2437):
             forward, reverse = [order for s, order in map(repeat.panel_order, range(1, 7)) if s == seed]
