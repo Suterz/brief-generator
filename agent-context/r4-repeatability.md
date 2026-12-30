@@ -1,5 +1,16 @@
 # R4 repeatability · Stage 0 and A
 
+## Stage A — panel 1 relaunched after the pre-dispatch stop
+
+Commit `b97ebfd` passed all 487 tests on both hosts. Inventory
+`a41f2352b8abca7cb12a61e812447f54a52f0d291bec6ca98aca8fc5fdaae26a`
+matched before starting `q8-1214-r4-repeat-a01-b97ebfd`. All four leases
+and the GPU were verified free before relaunch. The original stop used
+zero inference calls and $0. Startup took 25.33 seconds; the safety
+samples reached 48.56 GiB RSS, 23,164 MiB VRAM and 51°C, with 11.10 GiB
+minimum available RAM, no process swap and 0.0011 GiB additional host
+swap. These are startup readings, not serving measurements.
+
 ## Stage A — pre-dispatch failure and supervisor correction
 
 The first worker exited before sending any inference. `checked_model()`
