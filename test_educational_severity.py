@@ -86,7 +86,8 @@ class EducationalSeverityTests(TestCase):
                  "budget": {"serving_seconds": 3500}}
         second = {"panel": 2, "budget": {"serving_seconds": 1200}}
         spec = {"earlier_seconds": 3000}
-        collection = {"panels": [2, 3, 4, 5, 6]}
+        collection = {"panels": [{"number": n, "seed": seed, "order": list(repeat.ORDER)}
+                                 for n, seed in enumerate(campaign.SEEDS, 1)]}
         with TemporaryDirectory() as temp:
             archive = Path(temp)
             state = archive / campaign.CAMPAIGN
@@ -114,5 +115,7 @@ class EducationalSeverityTests(TestCase):
                     self.assertEqual(replay.call_args.args[-1], 6500 + (1200 if have_reading else 0))
                     self.assertTrue(replay.call_args.kwargs["live"])
                     self.assertIs(replay.call_args.kwargs["build_request"], campaign.request_for)
+                    self.assertEqual(replay.call_args.kwargs["registration"],
+                                     (campaign.SEEDS[number - 1], list(repeat.ORDER)))
                     self.assertEqual(read(state / f"panel-{number:02}/complete.json"), report)
             self.assertEqual(read(state / "panel-01/complete.json"), first)

@@ -19,10 +19,12 @@ STUDY = repeat.study
 POLICY = STUDY.REPO / "skills/evaluate/educational-severity/v1/SKILL.md"
 REFERENCE = STUDY.REPO / "benchmarks/r4-repeatability-educational-v1.md"
 CALIBRATION = STUDY.REPO / "agent-context/r4-educational-calibration.md"
+SEED_PROTOCOL = STUDY.REPO / "benchmarks/r4-repeatability-six-seeds.md"
 DIAGNOSTIC_WORKER = "q8-1214-r4-repeat-s2-24ec359"
 DIAGNOSTIC_PIN = "592ba49155eeaaba5548c8255df7d982f8c0d70c8c95d28ddeafc17d3ce75e64"
 FIRST_INVENTORY = "3c628936e82cf5955e80b721b23b6fff039d401d0e67c4837c154c00a3177c9f"
 FIRST_IMPLEMENTATION = "5a16088a62b670edf541a3d0b2b11b7b350ee322bb15db0dbce0a92165b75582"
+SEEDS = (437, 1437, 2437, 3437, 4437, 5437)
 OBLIGATIONS = {f"case-{n:02}": ids for n, ids in repeat.OBLIGATIONS.items()}
 
 
@@ -90,10 +92,35 @@ def preflight(archive, tokenizer):
     spec = json.loads(canonical(spec))
     if digest(spec) != FIRST_INVENTORY:
         raise ValueError("the original prospective inventory no longer reproduces")
-    collection = {"campaign": CAMPAIGN, "original_inventory": FIRST_INVENTORY,
-                  "implementation": STUDY.implementation(), "progression": "verified-execution",
-                  "panels": [2, 3, 4, 5, 6]}
+    collection = {
+        "campaign": CAMPAIGN, "original_inventory": FIRST_INVENTORY,
+        "implementation": STUDY.implementation(), "progression": "verified-execution",
+        "protocol": sha(SEED_PROTOCOL), "panels": [
+            {"number": n, "seed": seed, "order": list(repeat.ORDER)}
+            for n, seed in enumerate(SEEDS, 1)
+        ],
+        "additional_requests": additional_requests(originals, cases, tokenizer),
+    }
     return spec, collection, originals, ids, sessions
+
+
+def additional_requests(originals, cases, tokenizer):
+    extra = {}
+    for n in repeat.ORDER:
+        label = f"review-{n:03}"
+        revision = originals[n]
+        anchored = request_for(revision, SEEDS[0])
+        original = cases[label]["requests"][str(SEEDS[0])]
+        extra[label] = {}
+        for seed in SEEDS[3:]:
+            request = request_for(revision, seed)
+            if request != {**anchored, "seed": seed}:
+                raise ValueError(f"{label}: additional request changes more than seed")
+            render = STUDY.offline_render(tokenizer, request)
+            if {**render, "request": original["request"]} != original:
+                raise ValueError(f"{label}: seed changes the original prompt rendering")
+            extra[label][str(seed)] = {**render, "request": digest(request)}
+    return extra
 
 
 def grade(report, reading, spec):
@@ -119,7 +146,7 @@ def run(archive, spec, collection, originals, ids, sessions, tokenizer, number, 
         raise ValueError("changed campaign specification")
     control = root / "collection.json"
     if worker:
-        if number not in collection["panels"]:
+        if number == 1:
             raise ValueError("the collection amendment cannot dispatch panel 1 again")
         repeat.continuation.seal(control, collection)
     if (number > 1 or control.exists()) and read(control) != collection:
@@ -131,8 +158,10 @@ def run(archive, spec, collection, originals, ids, sessions, tokenizer, number, 
         if dispatch and (state / "complete.json").exists():
             raise ValueError("panel already completed; audit it instead")
         panel_pin = FIRST_INVENTORY if n == 1 else pin
+        registration = collection["panels"][n - 1]
         report = repeat.panel(archive, state, worker, n, panel_pin, originals, tokenizer, ids, sessions,
-                              earlier, live=dispatch, campaign=CAMPAIGN, build_request=request_for)
+                              earlier, live=dispatch, campaign=CAMPAIGN, build_request=request_for,
+                              registration=(registration["seed"], registration["order"]))
         if dispatch:
             repeat.continuation.seal(state / "complete.json", report)
             repeat.continuation.seal(worker / "panel/complete.json", report)
@@ -169,7 +198,7 @@ def main():
         cli.error("requires a registered panel and exact inventory pin")
     state = archive / CAMPAIGN / f"panel-{args.panel:02}"
     if args.out:
-        if args.panel not in collection["panels"]:
+        if args.panel == 1:
             cli.error("the collection amendment dispatches panels 2–6 only")
         if not args.root or args.tokenizer or {"BRIEFGEN_REPAIR_LIMIT", "BRIEFGEN_REPAIR_LEDGER"} & os.environ.keys():
             cli.error("live review requires workstation inputs and the unchanged isolated budget")

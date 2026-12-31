@@ -1,5 +1,16 @@
 # R4 repeatability · Stage 0 and A
 
+## Stage A amended to six distinct seeds
+
+The owner prioritized robustness across stochastic generations. Frozen
+[schedule and protocol](../benchmarks/r4-repeatability-six-seeds.md):
+437, 1437, 2437, 3437, 4437 and 5437, all in the original forward order.
+Only panel 1 was running at the change. Retired the local launch queue
+for the repeating-seed schedule without signaling the detached worker.
+The collection pin binds the schedule and the additional requests to the
+original inventory. Both assessment versions remain unchanged, and no
+scientific outcome gates execution of a later panel.
+
 ## Stage A collection amendment — all six panels
 
 Panel 1 stays on its original execution checkout and inventory. The campaign

@@ -189,9 +189,9 @@ def grade(report, reading):
 
 
 def panel(archive, state, worker, number, pin, cases, tokenizer, ids, sessions, earlier, *, live,
-          campaign=CAMPAIGN, build_request=None):
+          campaign=CAMPAIGN, build_request=None, registration=None):
     build_request = build_request or request_for
-    seed, order = panel_order(number)
+    seed, order = panel_order(number) if registration is None else registration
     accum = {"input": 0, "generated": 0, "known_reasoning": 0, "model_seconds": 0.0,
              "serving_seconds": 0.0, "api_usd": 0}
     stage_limit = DIAGNOSTIC_SECONDS if number == DIAGNOSTIC else FIRST_SECONDS if number == 1 else TOTAL_SECONDS
