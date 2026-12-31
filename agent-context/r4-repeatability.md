@@ -1,5 +1,29 @@
 # R4 repeatability · Stage 0 and A
 
+## Stage A collection amendment — all six panels
+
+Panel 1 stays on its original execution checkout and inventory. The campaign
+retains the same twelve originals, exact R4 requests, registered seed/order
+pairs, zero inferred response reuse, and cumulative budget. The separate
+`r4-repeatability-educational-v1/collection.json` receipt pins only the
+execution-control amendment for panels 2–6. It references the unchanged
+original inventory; each panel preserves its own exact launch pin.
+
+An authenticated completed panel unlocks collection of the next panel even
+if either scientific assessment fails or is not yet available. The detached
+supervisor, budget replay, GPU ownership and monitoring, and refusal to
+redispatch uncertain requests still gate every launch. Independently assess
+and seal each completed panel while later panels run. A scientific failure
+remains a failure in the report; a completed dataset does not itself
+establish that R4 meets the educational repeatability criterion.
+
+For the amended checkout, use the `research_q8_r4_educational` inventory
+command in the benchmark instructions to obtain the new collection pin.
+Use that pin for launches of panels 2–6 and all offline reading commands
+from the amended checkout, including panel 1. The runner still verifies
+panel 1 by its original pin. Do not mirror with deletion or copy
+`readings.json` back over an independently sealed local file.
+
 ## Prospective panel 1 launched
 
 The replacement-scope diagnostic ended with five sound autonomous

@@ -21,6 +21,8 @@ REFERENCE = STUDY.REPO / "benchmarks/r4-repeatability-educational-v1.md"
 CALIBRATION = STUDY.REPO / "agent-context/r4-educational-calibration.md"
 DIAGNOSTIC_WORKER = "q8-1214-r4-repeat-s2-24ec359"
 DIAGNOSTIC_PIN = "592ba49155eeaaba5548c8255df7d982f8c0d70c8c95d28ddeafc17d3ce75e64"
+FIRST_INVENTORY = "3c628936e82cf5955e80b721b23b6fff039d401d0e67c4837c154c00a3177c9f"
+FIRST_IMPLEMENTATION = "5a16088a62b670edf541a3d0b2b11b7b350ee322bb15db0dbce0a92165b75582"
 OBLIGATIONS = {f"case-{n:02}": ids for n, ids in repeat.OBLIGATIONS.items()}
 
 
@@ -75,7 +77,7 @@ def preflight(archive, tokenizer):
         cases[label] = expected
     spec = {
         "campaign": CAMPAIGN, "model": STUDY.WEIGHTS, "reviewer_policy": repeat.POLICY,
-        "implementation": STUDY.implementation(),
+        "implementation": FIRST_IMPLEMENTATION,
         "scorer": sha(Path(educational_severity.__file__)), "policy": sha(POLICY),
         "reference": sha(REFERENCE), "strict": sha(repeat.ASSESSMENT),
         "calibration": sha(CALIBRATION), "diagnostic": {"strict": strict, "educational": revised},
@@ -85,7 +87,13 @@ def preflight(archive, tokenizer):
         "first_seconds": repeat.FIRST_SECONDS, "total_seconds": repeat.TOTAL_SECONDS,
         "repairs": 3, "retries": 0, "release": False,
     }
-    return json.loads(canonical(spec)), originals, ids, sessions
+    spec = json.loads(canonical(spec))
+    if digest(spec) != FIRST_INVENTORY:
+        raise ValueError("the original prospective inventory no longer reproduces")
+    collection = {"campaign": CAMPAIGN, "original_inventory": FIRST_INVENTORY,
+                  "implementation": STUDY.implementation(), "progression": "verified-execution",
+                  "panels": [2, 3, 4, 5, 6]}
+    return spec, collection, originals, ids, sessions
 
 
 def grade(report, reading, spec):
@@ -104,31 +112,34 @@ def both_grades(report, reading, spec):
             "educational": grade(report, reading["educational"], spec)}
 
 
-def run(archive, spec, originals, ids, sessions, tokenizer, number, *, worker=None):
-    pin = digest(spec)
+def run(archive, spec, collection, originals, ids, sessions, tokenizer, number, *, worker=None):
+    pin = digest(collection)
     root = archive / CAMPAIGN
-    if worker:
-        root.mkdir(exist_ok=True)
-        repeat.continuation.seal(root / "experiment.json", spec)
     if read(root / "experiment.json") != spec:
         raise ValueError("changed campaign specification")
+    control = root / "collection.json"
+    if worker:
+        if number not in collection["panels"]:
+            raise ValueError("the collection amendment cannot dispatch panel 1 again")
+        repeat.continuation.seal(control, collection)
+    if (number > 1 or control.exists()) and read(control) != collection:
+        raise ValueError("changed collection amendment")
     earlier = spec["earlier_seconds"]
     for n in range(1, number + 1):
         state = root / f"panel-{n:02}"
         dispatch = worker is not None and n == number
         if dispatch and (state / "complete.json").exists():
             raise ValueError("panel already completed; audit it instead")
-        report = repeat.panel(archive, state, worker, n, pin, originals, tokenizer, ids, sessions,
+        panel_pin = FIRST_INVENTORY if n == 1 else pin
+        report = repeat.panel(archive, state, worker, n, panel_pin, originals, tokenizer, ids, sessions,
                               earlier, live=dispatch, campaign=CAMPAIGN, build_request=request_for)
         if dispatch:
             repeat.continuation.seal(state / "complete.json", report)
             repeat.continuation.seal(worker / "panel/complete.json", report)
         elif read(state / "complete.json") != report:
             raise ValueError("panel does not reproduce")
-        if n != number:
-            result = both_grades(report, read(state / "readings.json"), spec)
-            if not result["educational"]["passed"]:
-                raise ValueError(f"panel {n} has no passing independent educational assessment")
+        # Readings are offline artifacts. A failed scientific/educational
+        # result remains part of the sample; receipt replay still gates dispatch.
         earlier += report["budget"]["serving_seconds"]
     return report
 
@@ -149,15 +160,17 @@ def main():
     os.umask(0o077)
     archive = (args.archive or args.root / "reviewer-v8").resolve()
     tokenizer = STUDY.upstream(args.tokenizer) if args.tokenizer else STUDY.station_tokenizer(archive)
-    spec, originals, ids, sessions = preflight(archive, tokenizer)
-    pin = digest(spec)
+    spec, collection, originals, ids, sessions = preflight(archive, tokenizer)
+    pin = digest(collection)
     if not (args.out or args.assess or args.read):
-        print(canonical({"pin": pin, "spec": spec}).decode())
+        print(canonical({"pin": pin, "collection": collection, "spec": spec}).decode())
         return
     if not args.panel or args.pin != pin:
         cli.error("requires a registered panel and exact inventory pin")
     state = archive / CAMPAIGN / f"panel-{args.panel:02}"
     if args.out:
+        if args.panel not in collection["panels"]:
+            cli.error("the collection amendment dispatches panels 2–6 only")
         if not args.root or args.tokenizer or {"BRIEFGEN_REPAIR_LIMIT", "BRIEFGEN_REPAIR_LEDGER"} & os.environ.keys():
             cli.error("live review requires workstation inputs and the unchanged isolated budget")
         worker = repeat.worker_check(archive, args.out.resolve(), args.panel, pin, MODULE)
@@ -166,10 +179,10 @@ def main():
                 lock = locks.enter_context((archive / name).open("a"))
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             args.out.mkdir()
-            report = run(archive, spec, originals, ids, sessions, tokenizer, args.panel, worker=worker)
+            report = run(archive, spec, collection, originals, ids, sessions, tokenizer, args.panel, worker=worker)
         print("verified", digest(report), report["budget"], flush=True)
         return
-    report = run(archive, spec, originals, ids, sessions, tokenizer, args.panel)
+    report = run(archive, spec, collection, originals, ids, sessions, tokenizer, args.panel)
     if args.assess or args.read == "score":
         reading = read(args.assess or state / "readings.json")
         result = both_grades(report, reading, spec)

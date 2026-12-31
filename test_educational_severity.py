@@ -1,9 +1,11 @@
 from copy import deepcopy
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
 from analysis.educational_severity import grade
-from briefgen.contracts import digest
+from briefgen.contracts import digest, read
 from scripts import research_q8_r4_educational as campaign
 from scripts import research_q8_r4_repeatability as repeat
 
@@ -78,3 +80,39 @@ class EducationalSeverityTests(TestCase):
              patch.object(repeat.educational, "request_for", return_value=deepcopy(expected)) as build:
             self.assertEqual(campaign.request_for(original, 2437), expected)
             build.assert_called_once_with(original, 4, seed=2437)
+
+    def test_collection_dispatches_after_failed_or_missing_readings(self):
+        first = {"panel": 1, "cases": {"case-05": {"status": "incomplete"}},
+                 "budget": {"serving_seconds": 3500}}
+        second = {"panel": 2, "budget": {"serving_seconds": 1200}}
+        spec = {"earlier_seconds": 3000}
+        collection = {"panels": [2, 3, 4, 5, 6]}
+        with TemporaryDirectory() as temp:
+            archive = Path(temp)
+            state = archive / campaign.CAMPAIGN
+            (state / "panel-01").mkdir(parents=True)
+            worker = archive / "worker"
+            (worker / "panel").mkdir(parents=True)
+            seal = repeat.continuation.seal
+            seal(state / "experiment.json", spec)
+            seal(state / "panel-01/complete.json", first)
+            for have_reading in (False, True):
+                number = 3 if have_reading else 2
+                (state / f"panel-{number:02}").mkdir()
+                if have_reading:
+                    seal(state / "panel-01/readings.json", {"passed": False})
+                    worker = archive / "next-worker"
+                    (worker / "panel").mkdir(parents=True)
+                report = {"panel": number, "budget": second["budget"]}
+                history = [first, second] if have_reading else [first]
+                with patch.object(repeat, "panel", side_effect=[*history, report]) as replay:
+                    self.assertEqual(campaign.run(archive, spec, collection, {}, set(), [], None,
+                                                  number, worker=worker), report)
+                    self.assertEqual(replay.call_args_list[0].args[4], campaign.FIRST_INVENTORY)
+                    self.assertFalse(replay.call_args_list[0].kwargs["live"])
+                    self.assertEqual(replay.call_args.args[4], digest(collection))
+                    self.assertEqual(replay.call_args.args[-1], 6500 + (1200 if have_reading else 0))
+                    self.assertTrue(replay.call_args.kwargs["live"])
+                    self.assertIs(replay.call_args.kwargs["build_request"], campaign.request_for)
+                    self.assertEqual(read(state / f"panel-{number:02}/complete.json"), report)
+            self.assertEqual(read(state / "panel-01/complete.json"), first)
