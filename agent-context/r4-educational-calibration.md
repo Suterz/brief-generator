@@ -18,6 +18,7 @@ fully blinded validation.
 | Archived-first autonomous R4 | 12/12 terminal; phase B first-pass scores preserved separately | 12/12 terminal; 7/7 original defects resolved. No change. |
 | Fresh unchanged R4, `r4-repeatability-v2/panel-01` | 11/12 | 12/12 terminal; 7/7 original defects resolved. Only case 05 changes severity. |
 | Sharing-and-sequence, `r4-repeatability-v3/panel-07` | 6/7 | 7/7 terminal. Only case 05 changes severity. |
+| Replacement-scope, `r4-repeatability-v4/panel-07` | Diagnostic fails: 5/7 sound autonomous acceptances | Same: 6/7 sound copies, 6/7 autonomous acceptances, and 5/7 satisfying both. |
 
 - **Baseline 05:** At `steps/3[1]` and `conclusion[2]`, “normally one color,
   or two when separated colors share a block” gives a plausible impression
@@ -114,3 +115,34 @@ disambiguation. Keep the original requests and glossary definitions intact as
 controls, rerun the original failed trajectory and matched case, and require a
 fresh review of any changed revision. A structural candidate that changes the
 model-facing packet is separately pinned and cannot inherit panel credit.
+
+## Completed replacement-scope diagnostic
+
+The detached worker exited successfully and both artifact sets matched their
+workstation copies by checksum. Replayed all 15 reviews; report
+`af403ffbcdb8e2dae22442ff27f965e9ae9c71db8acfcb0a0e4a0fa3b5909199`.
+Frozen reading `d207d09c107d61393ccca885bc95578291222ffdde2fc68b2937275ccb433675`;
+separate revised reading
+`e9dd6e4ef0e5e75af37f564c131f01fd1504004e735051fc36504f0c51960da6`.
+Both fail the diagnostic, independently of the earlier printing dispute:
+
+- 02 accepted the exact original with both defects from the positive-control
+  table unresolved. Its reason claimed a fixed cross-sectional location, but
+  neither the setup nor the two comparative sentences fixes `y`; stiffness
+  still does not establish failure capacity. This is a genuine scientific
+  false acceptance in the intervention, not educational restraint.
+- 01 ended incomplete after three transactions, as described above. The exact
+  copy had already resolved its registration obligation.
+- 05 preserved the ordinary color-block method and registration, with only
+  secondary pigment/outline scope changes. 07 preserves distance and section
+  geometry qualitatively, and keeps both the support limit and reported
+  stiffness. 13 corrects the unsupported trip; 14 preserves the recorded
+  one; 15 retains the ordinary sorting explanation while scoping it to the
+  demonstration. No other consequential proposal or applied regression was
+  identified under either reading.
+
+This closes the replacement-scope intervention; it is not a substitute for
+unchanged R4. The diagnostic used 16,310.728 serving seconds. Total charged
+before the fresh campaign is 46,292.380 seconds, leaving 126,507.620 seconds
+(35 h 08 min 28 s). Six runs at the first baseline's observed rate would use
+113,567.024 seconds, an estimate with about 3 h 36 min of headroom.

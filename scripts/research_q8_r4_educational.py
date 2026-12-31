@@ -46,6 +46,11 @@ def preflight(archive, tokenizer):
     if read(worker / "exit.json")["code"] != 0 or read(worker / "panel/complete.json") != report:
         raise ValueError("the diagnostic has no authenticated completion")
     strict = repeat.grade(report, read(state / "assessment.json"))
+    revised = educational_severity.grade(
+        report, read(archive / "r4-second-intervention-educational-v1.json"),
+        policy=sha(POLICY), reference=sha(REFERENCE), obligations=OBLIGATIONS,
+        expected=[f"case-{n:02}" for n in repeat.DIAGNOSTIC_ORDER],
+    )
     archived = [read(archive / name / "panel/complete.json") for name in repeat.PRIOR_PANELS]
     reports = [*archived, report]
     sessions = [row["session"] for history in reports for case in history["cases"].values()
@@ -73,7 +78,7 @@ def preflight(archive, tokenizer):
         "implementation": STUDY.implementation(),
         "scorer": sha(Path(educational_severity.__file__)), "policy": sha(POLICY),
         "reference": sha(REFERENCE), "strict": sha(repeat.ASSESSMENT),
-        "calibration": sha(CALIBRATION), "diagnostic": strict,
+        "calibration": sha(CALIBRATION), "diagnostic": {"strict": strict, "educational": revised},
         "baseline_inventory": digest(baseline), "cases": cases,
         "panels": [repeat.panel_order(n) for n in range(1, 7)],
         "earlier_seconds": report["earlier_serving_seconds"] + report["budget"]["serving_seconds"],
