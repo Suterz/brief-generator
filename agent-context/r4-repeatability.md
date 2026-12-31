@@ -11,6 +11,15 @@ The collection pin binds the schedule and the additional requests to the
 original inventory. Both assessment versions remain unchanged, and no
 scientific outcome gates execution of a later panel.
 
+Amended checkout `413cf0ec09011da5ccabf337d746460adfb5be60`; both hosts
+passed all 493 tests and matched collection pin
+`efac17f9b29d1214c619f9ab814c83e2942df601db09bdafde73d0ae3c903d66`.
+The new queue starts at panel 2 after the original panel 1 exits and
+mirrors cleanly. The preflight compared all 72 first requests, including
+36 new seed–brief combinations, with the authenticated original inputs and
+render identities. The old repeating-seed collection pin below is historical
+and did not dispatch a panel.
+
 ## Stage A collection amendment — all six panels
 
 Panel 1 stays on its original execution checkout and inventory. The campaign
