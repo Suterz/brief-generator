@@ -19,13 +19,18 @@ def worker_path(root, name):
     return root / "reviewer-v8" / name
 
 
-def supervise(root, worker, revision, panel, pin):
+def supervise(root, worker, revision, panel, pin, *, educational=False):
     if read(worker / "reservation.json") != {"revision": revision, "panel": panel, "pin": pin}:
         raise ValueError("supervisor arguments differ from the launch reservation")
+    mode = worker / "campaign.json"
+    expected = {"mode": "educational"} if educational else None
+    if (read(mode) if mode.exists() else None) != expected:
+        raise ValueError("supervisor mode differs from the launch reservation")
     identity = process_identity(os.getpid())
     if identity is None:
         raise RuntimeError("cannot identify the detached supervisor")
-    cmd = [sys.executable, "-B", "-u", "-m", "scripts.research_q8_r4_repeatability",
+    module = "research_q8_r4_educational" if educational else "research_q8_r4_repeatability"
+    cmd = [sys.executable, "-B", "-u", "-m", f"scripts.{module}",
            "--root", str(root), "--out", str(worker / "panel"), "--panel", str(panel), "--pin", pin]
     start = time.time()
     seal(worker / "launch.json", {"pid": os.getpid(), "identity": identity, "cmd": cmd,
@@ -68,6 +73,7 @@ def main():
     parser.add_argument("--worker", required=True)
     parser.add_argument("--panel", type=int, choices=range(1, 8))
     parser.add_argument("--pin")
+    parser.add_argument("--educational", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     root = args.root.resolve()
@@ -78,18 +84,23 @@ def main():
         return 0 if result["code"] == 0 else 1
     if not args.panel or not re.fullmatch(r"[0-9a-f]{64}", args.pin or ""):
         parser.error("requires the exact registered panel and inventory pin")
+    if args.educational and args.panel == 7:
+        parser.error("the educational campaign only runs panels 1–6")
     repo = Path(__file__).resolve().parents[1]
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=repo, text=True).strip():
         raise ValueError("workstation checkout is not clean")
     if args.mode == "supervise":
-        return supervise(root, worker, revision, args.panel, args.pin)
+        return supervise(root, worker, revision, args.panel, args.pin, educational=args.educational)
     worker.mkdir()
     seal(worker / "reservation.json", {"revision": revision, "panel": args.panel, "pin": args.pin})
+    if args.educational:
+        seal(worker / "campaign.json", {"mode": "educational"})
     with (worker / "run.log").open("xb") as log:
         detached = subprocess.Popen(
             [sys.executable, "-B", "-u", "-m", __spec__.name, "supervise",
-             "--root", str(root), "--worker", args.worker, "--panel", str(args.panel), "--pin", args.pin],
+             "--root", str(root), "--worker", args.worker, "--panel", str(args.panel), "--pin", args.pin,
+             *(["--educational"] if args.educational else [])],
             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=repo, start_new_session=True,
         )
     print("launched", detached.pid, worker, flush=True)

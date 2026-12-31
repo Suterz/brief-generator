@@ -188,7 +188,9 @@ def grade(report, reading):
     return {"report": digest(report), "reading": digest(reading), "passed": passed}
 
 
-def panel(archive, state, worker, number, pin, cases, tokenizer, ids, sessions, earlier, *, live):
+def panel(archive, state, worker, number, pin, cases, tokenizer, ids, sessions, earlier, *, live,
+          campaign=CAMPAIGN, build_request=None):
+    build_request = build_request or request_for
     seed, order = panel_order(number)
     accum = {"input": 0, "generated": 0, "known_reasoning": 0, "model_seconds": 0.0,
              "serving_seconds": 0.0, "api_usd": 0}
@@ -199,7 +201,7 @@ def panel(archive, state, worker, number, pin, cases, tokenizer, ids, sessions, 
         state.mkdir(parents=True, exist_ok=True)
 
     def review(name, revision):
-        request = request_for(revision, seed)
+        request = build_request(revision, seed)
         remaining = limit - accum["serving_seconds"]
         path = state / f"{name}.json"
         dispatch = live and not path.exists()
@@ -235,7 +237,7 @@ def panel(archive, state, worker, number, pin, cases, tokenizer, ids, sessions, 
         original = cases[position]
         result = continuation.trajectory(state / f"case-{position:02}", position, original.revision,
                                          original, review, write=live, fresh=True,
-                                         campaign=f"{CAMPAIGN}/panel-{number:02}")
+                                         campaign=f"{campaign}/panel-{number:02}")
         results[f"case-{position:02}"] = result
     return {"pin": pin, "panel": number, "seed": seed, "order": list(order), "cases": results,
             "raw_ids": sorted(ids - before), "budget": accum, "earlier_serving_seconds": earlier,
@@ -275,7 +277,7 @@ def run(archive, spec, cases, ids, tokenizer, number, *, worker=None):
     return report
 
 
-def worker_check(archive, out, major, pin):
+def worker_check(archive, out, major, pin, module="scripts.research_q8_r4_repeatability"):
     worker = out.parent
     launch = read(worker / "launch.json")
     started = read(worker / "started.json")
@@ -285,7 +287,7 @@ def worker_check(archive, out, major, pin):
             or out.name != "panel" or launch["pid"] != os.getppid()
             or launch["identity"] != process_identity(os.getppid()) or launch["revision"] != commit
             or started != {"epoch": launch["started"], "cmd": cmd, "prior": "-"}
-            or cmd[1:] != ["-B", "-u", "-m", "scripts.research_q8_r4_repeatability",
+            or cmd[1:] != ["-B", "-u", "-m", module,
                            "--root", str(archive.parent), "--out", str(out),
                            "--panel", str(major), "--pin", pin]):
         raise ValueError("live review requires the authenticated detached supervisor")

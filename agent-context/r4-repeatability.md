@@ -1,5 +1,16 @@
 # R4 repeatability · Stage 0 and A
 
+## Stage A — independent educational assessment
+
+The approved prospective [educational assessment](../benchmarks/r4-repeatability-educational-v1.md)
+uses a [reusable independent evaluator](../skills/evaluate/educational-severity/v1/SKILL.md).
+The [offline calibration](r4-educational-calibration.md) records retrospective
+differences without changing previous scores. The new campaign uses the exact
+unchanged baseline R4 requests, authenticates earlier diagnostics and charges
+their serving time. Both independent readings are required between panels;
+the educational disposition gates progression. The second intervention's
+glossary fault remains a separate transaction failure.
+
 ## Stage A — first scientific intervention fails; test replacement scope
 
 `R4-sharing-and-sequence/1` produced **6/7 sound lessons** on matched and
