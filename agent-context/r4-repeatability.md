@@ -1,5 +1,33 @@
 # R4 repeatability · Stage 0 and A
 
+## Six-seed collection: panel 2 assessed, panel 3 running
+
+Seed 1437 replayed at
+`543e0b5a0a0a78bc64ace2f1d612e92df522d1fe92c20c4d24d954a0890b7dd3`.
+All seven original consequential defects were fixed in the first applied
+copies. EducationalSeverity/1 found **12/12 sound copies, 11/12 sound
+autonomous acceptances**, and no scientific false acceptance. The strict
+comparator found **11/12 sound copies, 10/12 sound autonomous acceptances**:
+it also counts case 01's adjacent block-sharing and “color area or areas”
+language as the same unsupported inference charged to the first
+intervention. The educational reading considers that wording a reasonable
+description of the printed regions; it does not require transferring all
+carved regions or all colors in one impression. Case 05 passed untouched.
+
+The one incomplete trajectory in both readings is case 07. After a sound
+but unnecessary rewrite, the final review reached exactly 12,000 reasoning
+tokens. It returned valid JSON and ended naturally, but the existing
+`cap-or-near-cap` rule made the execution unscorable. This is a settled
+execution failure, not an uncertain request or a scientific error in the
+applied copy. No acceptance or retry was credited.
+
+Strict reading `737895d89db34d1b6093e0ecdfcb72ea390bb0b2ad2a06f9e48227cc8708793b`;
+educational reading `ebc75daa17454688f20e656e810e1f8ab9ff5e72851e1a9e5eec727e561eb8d2`.
+23 reviews, 11 transactions, 23 applied edits, 16,410.476 serving seconds;
+90,599.569 seconds (25 h 10 min) remained. Both readings were sealed and
+checksum-matched. Seed 2437 launched on the fixed forward order with the
+same collection pin, without waiting for the scientific assessments.
+
 ## Six-seed collection: panel 1 assessed, panel 2 running
 
 Seed 437 (panel 1) replayed at
