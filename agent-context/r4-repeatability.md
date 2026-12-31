@@ -1,5 +1,27 @@
 # R4 repeatability · Stage 0 and A
 
+## Six-seed collection: panel 1 assessed, panel 2 running
+
+Seed 437 (panel 1) replayed at
+`83b11020eefcbb3853ead2677d03384265c0a17c543790a7066a73cdfa104c59`.
+All 12 trajectories accepted autonomously; all seven original defects
+resolved in the first applied revisions. The strict reading
+`e5d1889aaf63d7a5b23a7516346f0bd21205be60c4c33408aab03ad195991516`
+scores **11/12**, while the educational reading
+`70fffb9ce13c6c3e237f1bebe881790fae866a2064241e216e00ec98c6498828`
+scores **12/12** with no false acceptance or consequential applied regression.
+The difference is case 05: the exact copy says that a single block can
+*occasionally* print two separated colors in one impression. The retained
+excerpt establishes block sharing only; the qualified general technique is
+historically accurate and secondary under EducationalSeverity/1. Cases 07,
+09 and 11 also show unnecessary rewrites or support duplication.
+
+25 reviews, 13 repair transactions, 31 applied edits and 19,497.576 serving
+seconds. The remaining balance is 107,010.044 seconds (29 h 43 min 30 s).
+Both panel readings are sealed locally and checksum-matched to the
+workstation. Seed 1437 (panel 2) began under
+`q8-1214-r4-repeat-ed1-a02-413cf0e` independently of those readings.
+
 ## Stage A amended to six distinct seeds
 
 The owner prioritized robustness across stochastic generations. Frozen
