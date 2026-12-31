@@ -1,5 +1,23 @@
 # R4 repeatability · Stage 0 and A
 
+## Prospective panel 1 launched
+
+The replacement-scope diagnostic ended with five sound autonomous
+acceptances in seven trajectories under both assessments. It accepted the
+two original folding defects and separately ended incomplete on case 01's
+glossary transaction. Both readings and the 16,310.728-second charge are
+bound to the campaign inventory; neither intervention is the candidate.
+
+Execution checkout `6509a6039c1b53e9e927772fca8f190544a4fdd1`; both hosts
+passed all 492 tests and reproduced inventory
+`3c628936e82cf5955e80b721b23b6fff039d401d0e67c4837c154c00a3177c9f`.
+Detached worker `q8-1214-r4-repeat-ed1-a01-6509a60` launched panel 1
+(437 forward) after confirming an idle GPU and free leases. The completion
+observer mirrors and checksums the worker and
+`r4-repeatability-educational-v1` journal. This launch earns no panel credit.
+The next dispatch requires both independent readings of the exact completed
+panel and a passing educational reading.
+
 ## Stage A — independent educational assessment
 
 The approved prospective [educational assessment](../benchmarks/r4-repeatability-educational-v1.md)
