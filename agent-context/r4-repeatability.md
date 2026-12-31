@@ -24,6 +24,14 @@ from the amended checkout, including panel 1. The runner still verifies
 panel 1 by its original pin. Do not mirror with deletion or copy
 `readings.json` back over an independently sealed local file.
 
+Execution-control checkout `e7c4e52dcbb04be4ddc2511a4217bcfd7c5a44f0`;
+both hosts passed 493 tests and matched collection pin
+`09d32f5ab806c4c0daea4607f6353227449d45ee86e827dbce3cd1641f115c3d`.
+Collection is queued behind the already detached panel 1. It waits for
+each worker's successful exit and checksums each mirror before dispatching
+the next; it emits a separate completion notice for offline reading of each
+panel. No scientific verdict enters those dispatch decisions.
+
 ## Prospective panel 1 launched
 
 The replacement-scope diagnostic ended with five sound autonomous
