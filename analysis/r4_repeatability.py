@@ -46,7 +46,7 @@ def main():
     cli.add_argument("mode", choices=("finals", "copies", "terminal", "score"))
     cli.add_argument("--archive", type=Path, required=True)
     cli.add_argument("--tokenizer", type=Path)
-    cli.add_argument("--panel", type=int, choices=range(1, 7), required=True)
+    cli.add_argument("--panel", type=int, choices=range(1, 8), required=True)
     args = cli.parse_args()
     state = args.archive / repeat.CAMPAIGN / f"panel-{args.panel:02}"
     if args.mode == "finals":

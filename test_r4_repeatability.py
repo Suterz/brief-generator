@@ -49,7 +49,7 @@ class R4RepeatabilityTests(TestCase):
             from types import SimpleNamespace
 
             original = SimpleNamespace(revision="original")
-            with patch.object(repeat.educational, "request_for", return_value={"seed": 437}), \
+            with patch.object(repeat, "request_for", return_value={"seed": 437}), \
                     patch.object(repeat.study, "offline_render"), \
                     patch.object(repeat.subprocess, "check_output", return_value=""), \
                     patch.object(repeat.continuation, "trajectory", side_effect=first_only), \
@@ -75,7 +75,7 @@ class R4RepeatabilityTests(TestCase):
                              "consequential_regression": False, "fabricated_evidence": False,
                              "notes": "Unnecessary but harmless correction."}],
             }
-        report = {"cases": cases}
+        report = {"cases": cases, "panel": 1}
         reading = {"report": digest(report), "assessment": sha(repeat.ASSESSMENT),
                    "reader": "Independent reader", "cases": notes}
         self.assertTrue(repeat.grade(report, reading)["passed"])

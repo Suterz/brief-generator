@@ -16,7 +16,7 @@ from scripts import research_q8_r4_continuation as continuation
 from scripts.research_q8_diagnostic_inventory import index_files
 
 
-CAMPAIGN = "r4-repeatability-v2"
+CAMPAIGN = "r4-repeatability-v3"
 ASSESSMENT = study.REPO / "benchmarks/r4-repeatability-assessment.md"
 POLICY = "7da8648768d4aa9a7036917a9691b8b30306d20b00f49b7436ff8a561dba2df6"
 PANELS = ((437, False), (1437, True), (2437, False),
@@ -24,7 +24,16 @@ PANELS = ((437, False), (1437, True), (2437, False),
 ORDER = (2, 11, 1, 8, 6, 10, 7, 9, 5, 4, 3, 12)
 FIRST_SECONDS = 8 * 3600
 TOTAL_SECONDS = 48 * 3600
-OBLIGATIONS = {1: ["01"], 2: ["02a", "02b"], 4: ["04"], 6: ["06"], 9: ["09"], 12: ["12"]}
+DIAGNOSTIC = 7
+DIAGNOSTIC_ORDER = (5, 13, 1, 14, 7, 15, 2)
+DIAGNOSTIC_SECONDS = 6 * 3600
+INTERVENTION = ("Sharing equipment does not establish that activities occurred together or in a particular order. "
+                "Require evidence or a valid deduction before adding or accepting such a claim.")
+OBLIGATIONS = {1: ["01"], 2: ["02a", "02b"], 4: ["04"], 6: ["06"], 9: ["09"], 12: ["12"], 13: ["13"]}
+BASELINE_WORKER = "q8-1214-r4-repeat-a01-b97ebfd"
+BASELINE_REPORT = "8f307efa1a5eb97067dae99f6325af23b9e904cfd8b84f91740bd22ebd11b687"
+BASELINE_READING = "02f0b73a7993fe3102cd29b96ede829b7e45702aae01f83dfc43231082080c16"
+TRANSFER = "3f7a92b9c873670b04bddd7f2d37f2ffcb0c1ce2e521d66ab08e14e37b1eaac2"
 PREFLIGHT_STOP = {
     "q8-1214-r4-repeat-a01-b19cd98": "bcc5ce1de9a5b1fa7ffe1cd475ee3faf3656b92feee20207fe7f61ed8d680ff4",
     "r4-repeatability-v1": "2f862fbbc457eafbbb9ce4a22b04be4895fad0852d3d921aaad68d696d359b2d",
@@ -37,6 +46,8 @@ WORKERS = {
 
 
 def panel_order(number):
+    if number == DIAGNOSTIC:
+        return 437, DIAGNOSTIC_ORDER
     seed, reverse = PANELS[number - 1]
     return seed, ORDER[::-1] if reverse else ORDER
 
@@ -50,6 +61,26 @@ def prior_startup(archive):
     return math.ceil(elapsed)
 
 
+def request_for(revision, seed):
+    request = educational.request_for(revision, 4, seed=seed)
+    messages = request["messages"]
+    messages[0]["content"] = f"{INTERVENTION}\n\n{messages[0]['content']}"
+    return request
+
+
+def baseline_panel(archive, ids):
+    worker = archive / BASELINE_WORKER
+    report = read(worker / "panel/complete.json")
+    state = archive / "r4-repeatability-v2/panel-01"
+    reading = read(state / "assessment.json")
+    if (digest(report) != BASELINE_REPORT or report != read(state / "complete.json")
+            or digest(reading) != BASELINE_READING or ids.intersection(report["raw_ids"])
+            or digest(index_files(worker)) != "f3f88a1b89fdfa025c78e861ed37980755d83c02a5ff2deb5fcd5fd5079d8fcb"):
+        raise ValueError("baseline failure or scientific assessment changed")
+    ids.update(report["raw_ids"])
+    return report
+
+
 def preflight(archive, tokenizer):
     from hashlib import sha256
 
@@ -61,6 +92,7 @@ def preflight(archive, tokenizer):
         if digest(report) != pin or ids.intersection(report["raw_ids"]):
             raise ValueError("changed historical receipt or repeated identity")
         ids.update(report["raw_ids"])
+    baseline_report = baseline_panel(archive, ids)
     first = archive / continuation.ARCHIVED / "panel/session-01"
     cases, entries = {}, {}
     for number, (_, revision) in enumerate(educational.panel_cases(study, archive, root, manifest), 1):
@@ -70,19 +102,34 @@ def preflight(archive, tokenizer):
             raise ValueError(f"{label}: original R4 request does not reproduce")
         requests = {}
         for seed in sorted({seed for seed, _ in PANELS}):
-            request = educational.request_for(revision, 4, seed=seed)
-            if request != {**baseline, "seed": seed}:
-                raise ValueError("replicate changes more than the seed")
+            request = request_for(revision, seed)
+            expected_messages = [{"role": "system", "content": f"{INTERVENTION}\n\n{educational.policy(4)}"},
+                                 baseline["messages"][1]]
+            if request != {**baseline, "seed": seed, "messages": expected_messages}:
+                raise ValueError("replicate changes more than the registered instruction and seed")
             requests[str(seed)] = {"request": digest(request), **study.offline_render(tokenizer, request)}
         cases[number] = revision
         entries[label] = {"revision": revision.revision, "requests": requests}
     if len(cases) != 12 or len({r.revision for r in cases.values()}) != 12:
         raise ValueError("expected twelve distinct original revisions")
+    refs = [("scope-contrasts", pos) for pos in range(1, 9)]
+    bank = [revision for _, revision in study.authored(root, refs)]
+    for number, offset in ((13, 0), (14, 1), (15, 7)):
+        revision = bank[offset]
+        cases[number] = revision
+        request = request_for(revision, 437)
+        entries[f"review-{number:03}"] = {"revision": revision.revision, "requests": {"437": {
+            "request": digest(request), **study.offline_render(tokenizer, request)}}}
     spec = {"campaign": CAMPAIGN, "assessment": sha(ASSESSMENT), "policy": POLICY,
+            "candidate": "R4-sharing-and-sequence/1", "intervention": INTERVENTION,
+            "baseline_report": BASELINE_REPORT, "baseline_reading": BASELINE_READING,
+            "baseline_seconds": baseline_report["budget"]["serving_seconds"],
             "model": study.WEIGHTS, "implementation": study.implementation(),
             "historical": WORKERS, "cases": entries,
             "startup_stop": PREFLIGHT_STOP, "startup_seconds": prior_startup(archive),
             "panels": [panel_order(n) for n in range(1, 7)],
+            "diagnostic": {"seed": 437, "order": DIAGNOSTIC_ORDER, "bank": TRANSFER,
+                           "seconds": DIAGNOSTIC_SECONDS},
             "first_seconds": FIRST_SECONDS, "total_seconds": TOTAL_SECONDS, "retries": 0,
             "release": False, "qualification_credit": 0}
     return spec, cases, ids
@@ -95,7 +142,8 @@ def grade(report, reading):
             or not isinstance(reading["reader"], str) or not reading["reader"].strip()
             or set(reading["cases"]) != set(report["cases"])):
         raise ValueError("scientific reading does not bind to the panel")
-    passed = len(report["cases"]) == 12
+    expected = set(panel_order(report["panel"])[1])
+    passed = set(report["cases"]) == {f"case-{n:02}" for n in expected}
     for label, row in report["cases"].items():
         note = reading["cases"][label]
         obligations = OBLIGATIONS.get(int(label.rsplit("-", 1)[1]), [])
@@ -120,6 +168,7 @@ def grade(report, reading):
         passed &= (row["status"] == "accept" and note["sound"] and not note["false_acceptance"]
                    and all(issue["resolved"] for issue in note["obligations"].values())
                    and not any(review["consequential_regression"] or review["fabricated_evidence"]
+                               or (report["panel"] == DIAGNOSTIC and review["consequential_proposal"])
                                for review in note["reviews"]))
     return {"report": digest(report), "reading": digest(reading), "passed": passed}
 
@@ -128,13 +177,14 @@ def panel(archive, state, worker, number, pin, cases, tokenizer, ids, sessions, 
     seed, order = panel_order(number)
     accum = {"input": 0, "generated": 0, "known_reasoning": 0, "model_seconds": 0.0,
              "serving_seconds": 0.0, "api_usd": 0}
-    limit = (FIRST_SECONDS if number == 1 else TOTAL_SECONDS) - earlier
+    stage_limit = DIAGNOSTIC_SECONDS if number == DIAGNOSTIC else FIRST_SECONDS if number == 1 else TOTAL_SECONDS
+    limit = min(stage_limit, TOTAL_SECONDS - earlier)
     before = set(ids)
     if live:
         state.mkdir(parents=True, exist_ok=True)
 
     def review(name, revision):
-        request = educational.request_for(revision, 4, seed=seed)
+        request = request_for(revision, seed)
         remaining = limit - accum["serving_seconds"]
         path = state / f"{name}.json"
         dispatch = live and not path.exists()
@@ -158,7 +208,7 @@ def panel(archive, state, worker, number, pin, cases, tokenizer, ids, sessions, 
                              not read(folder / "finished.json")["completed"]):
             raise RuntimeError(f"{name}: uncertain reservation retained; no redispatch")
         decision, metrics = continuation.one_review(archive, folder, name, revision, tokenizer, ids, sessions,
-                                                    remaining, live=dispatch, seed=seed)
+                                                    remaining, live=dispatch, seed=seed, request=request)
         for key, value in metrics["budget"].items():
             accum[key] += value
         if accum["serving_seconds"] > limit:
@@ -186,8 +236,12 @@ def run(archive, spec, cases, ids, tokenizer, number, *, worker=None):
         continuation.seal(root / "experiment.json", spec)
     if digest(read(root / "experiment.json")) != pin:
         raise ValueError("changed campaign specification")
-    sessions, earlier = [], float(spec["startup_seconds"])
-    for n in range(1, number + 1):
+    baseline = read(archive / BASELINE_WORKER / "panel/complete.json")
+    sessions = [row["session"] for label in baseline["order"] for row in
+                baseline["cases"][f"case-{label:02}"]["reviews"]]
+    earlier = spec["startup_seconds"] + spec["baseline_seconds"]
+    sequence = [DIAGNOSTIC, *range(1, number + 1)] if number != DIAGNOSTIC else [DIAGNOSTIC]
+    for n in sequence:
         state = root / f"panel-{n:02}"
         dispatch = live and n == number
         if dispatch and (state / "complete.json").exists():
@@ -198,7 +252,7 @@ def run(archive, spec, cases, ids, tokenizer, number, *, worker=None):
             continuation.seal(worker / "panel/complete.json", report)
         elif read(state / "complete.json") != report:
             raise ValueError("panel does not reproduce")
-        if n < number:
+        if n != number:
             reading = read(state / "assessment.json")
             if not grade(report, reading)["passed"]:
                 raise ValueError(f"panel {n} has no passing independent assessment")
@@ -229,7 +283,7 @@ def main():
     source.add_argument("--archive", type=Path)
     source.add_argument("--root", type=Path)
     cli.add_argument("--tokenizer", type=Path)
-    cli.add_argument("--panel", type=int, choices=range(1, 7))
+    cli.add_argument("--panel", type=int, choices=range(1, 8))
     cli.add_argument("--pin")
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--out", type=Path)

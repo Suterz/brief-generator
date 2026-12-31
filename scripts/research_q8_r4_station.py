@@ -66,7 +66,7 @@ def main():
     parser.add_argument("mode", choices=("start", "wait", "supervise"))
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--worker", required=True)
-    parser.add_argument("--panel", type=int, choices=range(1, 7))
+    parser.add_argument("--panel", type=int, choices=range(1, 8))
     parser.add_argument("--pin")
     args = parser.parse_args()
     os.umask(0o077)

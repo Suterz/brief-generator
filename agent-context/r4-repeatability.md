@@ -1,5 +1,48 @@
 # R4 repeatability · Stage 0 and A
 
+## Stage A — original R4 failed the first fresh panel
+
+The independently audited result is **11/12 sound lessons**, with all seven
+original consequential defects recognized, localized and repaired in the
+first transaction. R4 accepted all twelve mechanically. In case 05 it
+changed an adequate ordinary-method explanation, and two applied assertions
+teach that separated colors on one block transfer in a single impression.
+The retained packet establishes block sharing, not the number of impressions.
+Later reviews preserved the additions; the acceptance rationale described
+block sharing without checking the stronger assertion. This is one new
+consequential applied regression and one terminal false acceptance, not
+excessive editing alone. No evidence artifact was modified. The matched
+printing defect in case 01 was corrected and accepted soundly.
+
+Initial and terminal findings used separate readings from exact copies.
+Report `8f307efa…b687`; independent assessment `02f0b73a…c16`. The baseline
+used 24 reviews, 12 repair rounds, 31 applied edits, 18,091.331 inference
+seconds, 18,927.837 serving seconds and 18,930.727 seconds workstation
+elapsed, plus the separately charged 34-second startup stop. Prompt /
+generated / reasoning tokens: 54,029 / 73,888 / 68,140. Peak RSS 57.75 GiB,
+VRAM 23,706 MiB, process swap 166,420 KiB, absolute host swap 0.407 GiB,
+minimum available RAM 8.60 GiB and peak 60°C. Paid spend $0.
+
+Stop repetitions of the baseline. Hypothesis: R4 overreads ordinary wording,
+then equates common equipment with simultaneous operation when it tries to
+introduce an exception. The same conclusion recurs in multiple submitted
+finals, with complete source evidence and faithful application, so a faulty
+parser, truncation or an unavailable record do not explain it.
+
+Test `R4-sharing-and-sequence/1`, differing only by a short instruction to
+require evidence for joint activities or sequence when equipment is shared.
+Test exact original 05, matched 01, folding 02/07 and the three shelving
+scope/evidence contrasts. In the matched shelving pair, one retained
+record says whether the two stacks travelled together and the other does not.
+Prediction: preserve the printing mechanism without a single-impression
+inference; make the shelving verdict depend on the actual record, while
+retaining the prior folding correction and sound teaching. The diagnostic
+is panel 7 in a separate journal (`r4-repeatability-v3`) and earns no panel
+credit. It is limited to six serving hours; all charges carry over from the
+baseline and the setup stop. Restart panels 1–6 only if the diagnostic
+passes independently. If it fails, retain the original comparator and
+investigate the earliest artifact before a second intervention.
+
 ## Stage A — panel 1 relaunched after the pre-dispatch stop
 
 Commit `b97ebfd` passed all 487 tests on both hosts. Inventory

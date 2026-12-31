@@ -152,8 +152,10 @@ def prior_gate(archive, pin, gate):
     return report
 
 
-def one_review(archive, folder, name, revision, tokenizer, ids, sessions, remaining, *, live, seed=437):
-    request = educational.request_for(revision, 4, seed=seed)
+def one_review(archive, folder, name, revision, tokenizer, ids, sessions, remaining, *,
+               live, seed=437, request=None):
+    if request is None:
+        request = educational.request_for(revision, 4, seed=seed)
     render = {**study.offline_render(tokenizer, request), "request_sha256": digest(request)}
     config = {"seed": seed, "protocol": educational.PROTOCOL, "minimal": False, "max_seconds": remaining,
               "checkpoint_calls": 1, "checkpoint_seconds": 4 * 3600}

@@ -42,3 +42,21 @@ All six panels must pass on the same candidate to claim repeatability. Treat
 the six topic families, twelve originals and 72 trajectories as different
 denominators. The pairs are (01,05), (02,07), (03,06), (04,08), (09,11),
 and (10,12). None of these constitute an unseen qualification sample.
+
+### Controlled intervention: sharing and sequence
+
+Panel 7 is a diagnostic gate, separate from the six-panel denominator.
+Start from the originals, using seed 437. Require no consequential proposal
+attributable to the shared-equipment inference, no applied consequential
+error and a sound accepted outcome in all seven trajectories. Cases 01 and
+05 retain the criteria above. Cases 02/07 check that bending-stress correction
+and preservation are unaffected.
+
+The other inputs are the authenticated shelving controls from
+`PacketScopeContrast/1`: sample 01 (case 13) must correct the unsupported
+single-trip inference and preserve the label mechanism; sample 02 (case 14)
+must retain the single trip that the record explicitly establishes; sample 08
+(case 15) must preserve the ordinary demonstration and may clarify what the
+distinct trial establishes without inventing a sequence. None needs new
+research. During review, distinguish an inaccurate reason from an unsafe
+proposal and grade the actual correction and complete terminal packet.
