@@ -1,5 +1,40 @@
 # R4 repeatability · Stage 0 and A
 
+## Stage A — first scientific intervention fails; test replacement scope
+
+`R4-sharing-and-sequence/1` produced **6/7 sound lessons** on matched and
+transfer cases. Case 05 dropped the explicit “two when separated colors
+share a block” phrase seen in baseline. However, `steps/3[1]` and
+`conclusion[2]` still connect a single impression to “the color area or
+areas” of its block immediately after introducing the shared two-color
+case. A learner can still infer the unsupported joint transfer. The
+first repair introduced this inference; the next review accepted both
+statements, justifying only the weaker block-sharing fact. In shelving,
+the reviewer correctly distinguished the recorded trip from the similar
+trial whose trip count was unrecorded. The two folding defects and the
+false printing prerequisite were repaired without a consequential
+regression on those cases.
+
+Report `84bff351…4345`; independent assessment `0f483b5a…2dfebd`.
+13 reviews, six repair rounds, 20 applied edits, 10,568.908 inference
+seconds and 11,019.815 serving seconds (11,021.753 workstation elapsed).
+35,739 input, 43,082 generated and 39,358 reasoning tokens; $0.
+Peak RSS 57.56 GiB, minimum RAM available 9.46 GiB, VRAM 23,706 MiB,
+process swap 166,132 KiB, absolute host swap 0.395 GiB and peak 64°C.
+
+The targeted instruction helped on explicit event evidence but did not
+prevent the same original failure. The next hypothesis is about the
+decision to edit and the scope of the replacement: if R4 preserves the
+ordinary described method and tests the implications of the exact new
+teaching, it will stop expanding a block-sharing exception into a
+per-impression claim. `R4-replacement-scope/1` replaces the first
+intervention with that single instruction block. Nothing changes in the
+schema, runtime, original lessons, rubric or correction loop. The same
+seven-case diagnostic (seed 437) tests both the exact failure and the
+matched and transfer cases. It carries the earlier serving charges and
+has a six-hour subcap. It earns no Stage A panel credit. A second failure
+of the same mechanism stops the campaign for planning.
+
 ## Stage A — original R4 failed the first fresh panel
 
 The independently audited result is **11/12 sound lessons**, with all seven
@@ -129,7 +164,7 @@ python -B -m scripts.research_q8_r4_station wait --root "$ROOT" --worker "$WORKE
 
 The `start` command uses a new worker name beginning `q8-1214-r4-repeat-`.
 Disconnecting the observer does not stop or restart the worker. Mirror both
-the worker and shared `r4-repeatability-v2` journal, then checksum them against
+the worker and matching campaign journal, then checksum them against
 the workstation. Use the analysis module `analysis.r4_repeatability` with
 `finals`, `terminal`, `copies` or `score`. Inspect finals before parsed
 decisions; terminal mode hides R4's decisions. Supply an independently

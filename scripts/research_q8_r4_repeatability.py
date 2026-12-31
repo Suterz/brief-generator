@@ -16,7 +16,7 @@ from scripts import research_q8_r4_continuation as continuation
 from scripts.research_q8_diagnostic_inventory import index_files
 
 
-CAMPAIGN = "r4-repeatability-v3"
+CAMPAIGN = "r4-repeatability-v4"
 ASSESSMENT = study.REPO / "benchmarks/r4-repeatability-assessment.md"
 POLICY = "7da8648768d4aa9a7036917a9691b8b30306d20b00f49b7436ff8a561dba2df6"
 PANELS = ((437, False), (1437, True), (2437, False),
@@ -27,12 +27,26 @@ TOTAL_SECONDS = 48 * 3600
 DIAGNOSTIC = 7
 DIAGNOSTIC_ORDER = (5, 13, 1, 14, 7, 15, 2)
 DIAGNOSTIC_SECONDS = 6 * 3600
-INTERVENTION = ("Sharing equipment does not establish that activities occurred together or in a particular order. "
-                "Require evidence or a valid deduction before adding or accepting such a claim.")
+INTERVENTION = (
+    "Read an ordinary method as the method in context unless the lesson actually claims it is universal. "
+    "Leave sound teaching alone; do not add an optional exception just because the source mentions it. "
+    "Before submitting each replacement or accepting a revision, check what the learner would infer from the "
+    "exact wording in context, including implied conditions, sequence and which events occur together. "
+    "Omit new detail that is unnecessary or does not follow from the record and stated conditions."
+)
 OBLIGATIONS = {1: ["01"], 2: ["02a", "02b"], 4: ["04"], 6: ["06"], 9: ["09"], 12: ["12"], 13: ["13"]}
 BASELINE_WORKER = "q8-1214-r4-repeat-a01-b97ebfd"
 BASELINE_REPORT = "8f307efa1a5eb97067dae99f6325af23b9e904cfd8b84f91740bd22ebd11b687"
 BASELINE_READING = "02f0b73a7993fe3102cd29b96ede829b7e45702aae01f83dfc43231082080c16"
+SHARING_WORKER = "q8-1214-r4-repeat-s1-e470054"
+SHARING_REPORT = "84bff351a6e4fd6481de6539deda0dc99dbea8b9c4aab0b9f6ef753dbfdd4345"
+SHARING_READING = "0f483b5a8deae4b4b38048975113416fefcf7392f616ca3d09e2d6f9612dfebd"
+PRIOR_PANELS = {
+    BASELINE_WORKER: ("r4-repeatability-v2/panel-01", BASELINE_REPORT, BASELINE_READING,
+                      "f3f88a1b89fdfa025c78e861ed37980755d83c02a5ff2deb5fcd5fd5079d8fcb"),
+    SHARING_WORKER: ("r4-repeatability-v3/panel-07", SHARING_REPORT, SHARING_READING,
+                     "b6bb36ca855b37bb31179abed651bf9d4f692de15f6bb6060f2d1a41e4724a46"),
+}
 TRANSFER = "3f7a92b9c873670b04bddd7f2d37f2ffcb0c1ce2e521d66ab08e14e37b1eaac2"
 PREFLIGHT_STOP = {
     "q8-1214-r4-repeat-a01-b19cd98": "bcc5ce1de9a5b1fa7ffe1cd475ee3faf3656b92feee20207fe7f61ed8d680ff4",
@@ -68,17 +82,18 @@ def request_for(revision, seed):
     return request
 
 
-def baseline_panel(archive, ids):
-    worker = archive / BASELINE_WORKER
-    report = read(worker / "panel/complete.json")
-    state = archive / "r4-repeatability-v2/panel-01"
-    reading = read(state / "assessment.json")
-    if (digest(report) != BASELINE_REPORT or report != read(state / "complete.json")
-            or digest(reading) != BASELINE_READING or ids.intersection(report["raw_ids"])
-            or digest(index_files(worker)) != "f3f88a1b89fdfa025c78e861ed37980755d83c02a5ff2deb5fcd5fd5079d8fcb"):
-        raise ValueError("baseline failure or scientific assessment changed")
-    ids.update(report["raw_ids"])
-    return report
+def prior_panels(archive, ids):
+    reports = []
+    for name, (journal, report_pin, reading_pin, worker_pin) in PRIOR_PANELS.items():
+        worker, state = archive / name, archive / journal
+        report = read(worker / "panel/complete.json")
+        if (digest(report) != report_pin or report != read(state / "complete.json")
+                or digest(read(state / "assessment.json")) != reading_pin or ids.intersection(report["raw_ids"])
+                or digest(index_files(worker)) != worker_pin):
+            raise ValueError(f"{name}: prior result or scientific assessment changed")
+        ids.update(report["raw_ids"])
+        reports.append(report)
+    return reports
 
 
 def preflight(archive, tokenizer):
@@ -92,7 +107,7 @@ def preflight(archive, tokenizer):
         if digest(report) != pin or ids.intersection(report["raw_ids"]):
             raise ValueError("changed historical receipt or repeated identity")
         ids.update(report["raw_ids"])
-    baseline_report = baseline_panel(archive, ids)
+    earlier = prior_panels(archive, ids)
     first = archive / continuation.ARCHIVED / "panel/session-01"
     cases, entries = {}, {}
     for number, (_, revision) in enumerate(educational.panel_cases(study, archive, root, manifest), 1):
@@ -121,9 +136,9 @@ def preflight(archive, tokenizer):
         entries[f"review-{number:03}"] = {"revision": revision.revision, "requests": {"437": {
             "request": digest(request), **study.offline_render(tokenizer, request)}}}
     spec = {"campaign": CAMPAIGN, "assessment": sha(ASSESSMENT), "policy": POLICY,
-            "candidate": "R4-sharing-and-sequence/1", "intervention": INTERVENTION,
-            "baseline_report": BASELINE_REPORT, "baseline_reading": BASELINE_READING,
-            "baseline_seconds": baseline_report["budget"]["serving_seconds"],
+            "candidate": "R4-replacement-scope/1", "intervention": INTERVENTION,
+            "prior_panels": PRIOR_PANELS,
+            "prior_seconds": sum(report["budget"]["serving_seconds"] for report in earlier),
             "model": study.WEIGHTS, "implementation": study.implementation(),
             "historical": WORKERS, "cases": entries,
             "startup_stop": PREFLIGHT_STOP, "startup_seconds": prior_startup(archive),
@@ -236,10 +251,10 @@ def run(archive, spec, cases, ids, tokenizer, number, *, worker=None):
         continuation.seal(root / "experiment.json", spec)
     if digest(read(root / "experiment.json")) != pin:
         raise ValueError("changed campaign specification")
-    baseline = read(archive / BASELINE_WORKER / "panel/complete.json")
-    sessions = [row["session"] for label in baseline["order"] for row in
-                baseline["cases"][f"case-{label:02}"]["reviews"]]
-    earlier = spec["startup_seconds"] + spec["baseline_seconds"]
+    reports = [read(archive / name / "panel/complete.json") for name in PRIOR_PANELS]
+    sessions = [row["session"] for report in reports for label in report["order"] for row in
+                report["cases"][f"case-{label:02}"]["reviews"]]
+    earlier = spec["startup_seconds"] + spec["prior_seconds"]
     sequence = [DIAGNOSTIC, *range(1, number + 1)] if number != DIAGNOSTIC else [DIAGNOSTIC]
     for n in sequence:
         state = root / f"panel-{n:02}"
