@@ -1,5 +1,32 @@
 # R4 repeatability · Stage 0 and A
 
+## Six-seed collection: panel 3 assessed, panel 4 running
+
+Seed 2437 replayed at
+`bd28d50a2f6b5de4d0ce524988153fffd811fb457f64d55c0082163886dd5a8c`.
+All 12 trajectories autonomously accepted; six of seven original
+obligations were resolved. EducationalSeverity/1 scored **11/12**:
+case 02 removed its incomplete stress equation but still inferred, “So
+the corrugated sheet can support more across the gap than the flat
+sheet” from reduced bending. No serviceability limit or failure-capacity
+condition is given. This is a residual original defect and scientific
+false acceptance, not a new regression or an execution failure.
+
+The strict comparator scored **9/12**, also counting the added
+same-impression wording in cases 01 and 05 as packet-scope regressions.
+Both revised printing lessons preserve shared-mark registration and
+describe a historically possible, occasional technique; the “when”
+parenthetical in 05 remains secondary imprecision under the educational
+reading. Strict reading
+`ca9ea5a4195b9a4386ddefc48db6cffd800149edf69eaea4ea90455e530d000f`;
+educational reading
+`314f924c67bd840a08af252219af5eddd16cc4501f45c5566fb7750020764312`.
+
+22 reviews, 10 repair transactions, 28 applied edits, 15,348.858 serving
+seconds. Both readings were sealed and checksum-matched. The cumulative
+balance is 75,250.711 seconds (20 h 54 min). Seed 3437 is running
+unchanged; the collection continues regardless of these scores.
+
 ## Six-seed collection: panel 2 assessed, panel 3 running
 
 Seed 1437 replayed at
