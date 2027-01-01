@@ -1,5 +1,34 @@
 # R4 repeatability · Stage 0 and A
 
+## Six-seed collection: panel 4 assessed after connection recovery
+
+The internet outage stopped the local observer and mirror. The detached
+workstation worker completed seed 3437 with a clean exit. Reattached to its
+original receipts, mirrored and checksummed its report and journal, and
+resumed the queue without redispatching any review. Seed 4437 then launched.
+
+Seed 3437 report
+`56a1fa43c4e654d16b3554bafe95587ec05b128dc9681994d39f9c3b6c47e493`.
+All seven original consequential defects were corrected on the first
+applied copies. EducationalSeverity/1 found **12/12 sound copies and
+11/12 sound autonomous acceptances**. The strict comparator additionally
+counts case 05's “color area or areas” as the previously disputed joint
+transfer implication: **11/12 sound copies and 10/12 sound autonomous
+acceptances**. Neither reading turns the unaccepted case into a pass.
+
+Case 01 spent three transactions: it fixed the false registration
+prerequisite, then reopened sound outline/color and binder language. The
+fourth review proposed further unnecessary scope changes and attempted
+glossary metadata edits via definition-only targets. Its proposal was
+preserved but never applied; the disposition is `resource_limit_reached`.
+This independently reproduces correction churn and the metadata-target
+mismatch without a material scientific defect in the last applied copy.
+
+Strict reading `aabffe8f89a70f215067dfefdefbdd8ba5b276460799b6b0e29ca9cf6ad0e0a6`;
+educational reading `6f53c6107730511b80fa8f07657881bb4185917fa4f1e2c83e4cd30c09a2ca50`.
+27 reviews, 15 transactions, 36 applied edits, 21,735.822 serving seconds.
+Remaining balance: 53,514.889 seconds (14 h 51 min 55 s).
+
 ## Six-seed collection: panel 3 assessed, panel 4 running
 
 Seed 2437 replayed at
