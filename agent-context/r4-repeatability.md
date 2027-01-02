@@ -1,5 +1,32 @@
 # R4 repeatability · Stage 0 and A
 
+## Six-seed collection: panel 5 assessed, final panel running
+
+Seed 4437 replayed at
+`f5d79229368c004975265daefc9f78db34e859d15f0353300ba3a6173ce96be8`.
+EducationalSeverity/1 found **12/12 sound autonomous terminal
+acceptances** and all seven original obligations eventually resolved,
+but the panel fails the progression-quality criterion because case 02
+introduced a consequential error before recovering. The first repair fixed
+the incomplete stress law but retained the load-capacity inference. The
+second applied copy said lower stress at fixed distance meant the sheet
+could carry more before the paper was overstressed. The third repair
+correctly accounted for the largest distance to the neutral axis and
+separated failure capacity from stiffness. The fresh fourth review
+accepted that sound copy. This recovered applied regression is separate
+from seed 2437's unresolved false acceptance.
+
+The frozen strict comparator scored **11/12** sound autonomous terminal
+acceptances because case 05 adds occasional joint transfer from one
+block. Strict reading
+`4188e3356053f5f12bc4eb569304173221bed730581d37b609f3a8bbb63c07af`;
+educational reading
+`28cb9b46f0d707ae6e811f44d325e1d4dd7b1da4419aa6000973b91630995eb0`.
+Both readings were sealed and checksum-matched. 24 reviews, 12 repair
+transactions, 30 applied edits, 15,438.779 serving seconds. The balance
+is 38,076.110 seconds (10 h 34 min 36 s). The final seed, 5437, is running
+under the unchanged collection inventory.
+
 ## Six-seed collection: panel 4 assessed after connection recovery
 
 The internet outage stopped the local observer and mirror. The detached
