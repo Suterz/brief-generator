@@ -1,5 +1,25 @@
 # R4 repeatability · Stage 0 and A
 
+## Six-seed collection complete — repeatability not established
+
+All 72 trajectories and 149 distinct reviews were authenticated and
+replayed. The [consolidated Stage A report](r4-stage-a-six-seed-results.md)
+records **70/72 sound copies, 68/72 sound autonomous acceptances and
+1/6 passing panels** under EducationalSeverity/1. The frozen strict
+comparator records 63/72 sound copies, 61/72 sound autonomous acceptances and
+0/6 passing panels. All 72 trajectories remain available for offline
+reassessment; there was no inference reuse or redispatch.
+
+The final seed, 5437, replayed at
+`de4723ccb95f046b50e0f3871a55622bfb2fa866a0ef3dcfca32aa67fadf7b6f`.
+All 12 trajectories accepted, but case 02 left both the incomplete stress
+law and the invalid capacity inference in the terminal copy, so educational
+soundness was 11/12. Strict soundness was 10/12, also counting case 05's
+packet-scope issue. 28 reviews, 16 repair transactions, 43 applied edits,
+22,590.717 serving seconds. All six paired readings are sealed and synced.
+Total Stage A charges were 43 h 41 min 55 s including earlier experiments;
+4 h 18 min 05 s remained. No progression beyond Stage A.
+
 ## Six-seed collection: panel 5 assessed, final panel running
 
 Seed 4437 replayed at
